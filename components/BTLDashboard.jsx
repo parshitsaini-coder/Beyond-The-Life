@@ -12,7 +12,7 @@ import {
   Users, Clock, PieChart as PieChartIcon, Bell, BellOff, Square,
   AlarmClock, Volume2, Play, Pause, Waves, Gauge,
   Dumbbell, Info, Timer, Flower2, Wind, KeyRound, HelpCircle, ShieldAlert, CalendarClock,
-  ArrowLeftRight, Droplets,
+  ArrowLeftRight, Droplets, Monitor, Smartphone,
 } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ComposedChart, Bar, Area, Legend, PieChart, Pie, Cell } from "recharts";
 import { motion, AnimatePresence, Reorder, animate, useDragControls } from "framer-motion";
@@ -25,6 +25,8 @@ import BTLLoadingScreen from "@/components/BTLLoadingScreen";
 import LiquidBackground, { LIQUID_BG_DEFAULT_COLORS } from "@/components/LiquidBackground";
 import { isCustomSoundId, customSoundUrl, customSoundName, loadCustomSounds, useCustomSounds, addCustomSound, removeCustomSound, CUSTOM_SOUND_MAX_BYTES } from "@/components/customSounds";
 import RadialDialMenu from "@/components/RadialDialMenu";
+import DesktopModeFx from "@/components/DesktopModeFx";
+import { readDesktopMode, writeDesktopMode } from "@/components/desktopMode";
 import RadialPanel from "@/components/RadialPanel";
 import {
   WaterReminderWidget, WaterRingModal, normalizeWater, waterMarkDone, waterDayKey, notifyWaterDue,
@@ -15513,6 +15515,15 @@ function BTLDashboardInner() {
   // 3D card-flip transition on the widget content below it.
   const [swapPulse, setSwapPulse] = useState(0);
   const isMobileView = useIsMobileView(); // this update: gates which of desktop/mobile trees actually mounts (perf)
+  // Desktop Mode (this update): header button -> 4s animation -> the DESKTOP layout is
+  // forced on this device (page laid out 1024px wide and scaled to fit). The flag lives in
+  // localStorage; app/layout.jsx's head script re-applies it on every page load.
+  const [desktopForced, setDesktopForced] = useState(false);
+  const [deskFx, setDeskFx] = useState(null); // null | { to: boolean }
+  useEffect(() => { setDesktopForced(readDesktopMode()); }, []);
+  const toggleDesktopMode = useCallback(() => {
+    setDeskFx((cur) => (cur ? cur : { to: !desktopForced }));
+  }, [desktopForced]);
   // Step 7 — mobile radial nav. Only "widget" kind items (Daily Goal, Entry Goals,
   // Life Big Goals, Clock & Alarm, Life Rules, Timer, Time Table, Calendar) need this:
   // they don't have a full-screen or modal presentation today, so selecting one opens
@@ -16381,7 +16392,7 @@ function BTLDashboardInner() {
             display: flex; align-items: center; justify-content: space-between;
             flex-shrink: 0; padding: calc(6px + env(safe-area-inset-top, 0px)) 2px 6px;
           }
-          .btl-mobile-quicknav { display: flex; align-items: center; gap: 8px; }
+          .btl-mobile-quicknav { display: flex; align-items: center; gap: 6px; }
           .btl-mobile-quicknav-btn {
             width: 36px; height: 36px; min-width: 40px; min-height: 40px; border: none; border-radius: 50%;
             background: var(--btl-radial-dark); color: #fffcf2; display: flex; align-items: center;
@@ -16468,6 +16479,13 @@ function BTLDashboardInner() {
       `}</style>
 
       <ShineOverlay active={shine} />
+      {deskFx && (
+        <DesktopModeFx
+          kind={deskFx.to ? "desktop" : "phone"}
+          onApply={() => { writeDesktopMode(deskFx.to); setDesktopForced(deskFx.to); }}
+          onDone={() => setDeskFx(null)}
+        />
+      )}
       <Confetti active={confetti} />
       <RibbonCelebration active={ribbonCelebrate} />
       <MilestoneBanner streak={milestoneStreak} visible={!!milestoneStreak} />
@@ -16539,6 +16557,9 @@ function BTLDashboardInner() {
               </button>
               <button type="button" className="btl-mobile-quicknav-btn" aria-label="Fitness" onClick={() => setTab("fitness")}>
                 <Dumbbell size={17} />
+              </button>
+              <button type="button" className="btl-mobile-quicknav-btn" aria-label="Desktop Mode" onClick={toggleDesktopMode}>
+                <Monitor size={17} />
               </button>
             </div>
             <div style={{ position: "relative" }}>
@@ -16772,6 +16793,11 @@ function BTLDashboardInner() {
               </div>
               <GlowIconButton icon={BarChart3} label="Analytics" active={tab === "analytics"} color="#4f5d75" onClick={() => setTab("analytics")} />
               <GlowIconButton icon={LayoutGrid} label="Layout" active={tab === "layout"} color={C.dark} onClick={() => setTab("layout")} />
+              <GlowIconButton
+                icon={desktopForced ? Smartphone : Monitor}
+                label={desktopForced ? "Phone Mode" : "Desktop Mode"}
+                active={desktopForced} color="#2a9d8f" onClick={toggleDesktopMode}
+              />
             </div>
 
 

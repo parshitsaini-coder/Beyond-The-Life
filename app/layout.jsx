@@ -34,12 +34,16 @@ export const viewport = {
 const TABLET_VIEWPORT_SCRIPT = `
 (function () {
   var DESKTOP_W = 1024;
+  // "Desktop Mode" button (dashboard header): same effect on any touch device.
+  function forced() {
+    try { return window.localStorage.getItem("btl-desktop-mode") === "1"; } catch (e) { return false; }
+  }
   function apply() {
     try {
       var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
       var minSide = Math.min(window.screen.width, window.screen.height);
       var tablet = coarse && minSide >= 600;
-      var content = tablet && window.screen.width < DESKTOP_W
+      var content = (tablet || forced()) && window.screen.width < DESKTOP_W
         ? "width=" + DESKTOP_W
         : "width=device-width, initial-scale=1";
       var m = document.querySelector('meta[name="viewport"]');
@@ -47,6 +51,7 @@ const TABLET_VIEWPORT_SCRIPT = `
       if (m.getAttribute("content") !== content) m.setAttribute("content", content);
     } catch (e) {}
   }
+  window.__btlApplyViewport = apply;
   apply();
   document.addEventListener("DOMContentLoaded", apply);
   window.addEventListener("orientationchange", function () { setTimeout(apply, 120); });
