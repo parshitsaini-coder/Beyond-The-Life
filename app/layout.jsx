@@ -25,10 +25,40 @@ export const viewport = {
 };
 
 
+// Tablet = a touch device whose SHORT side is >= 600 CSS px (phones are <= ~430,
+// iPads / Android tablets are 600+). On those, the page is laid out as a 1024px
+// wide desktop page (the browser scales it to fit the screen), so the tablet gets
+// the exact desktop dashboard instead of the phone layout. The dashboard's
+// 768px breakpoint then never matches on a tablet. Phones and real desktop
+// browsers are left completely untouched.
+const TABLET_VIEWPORT_SCRIPT = `
+(function () {
+  var DESKTOP_W = 1024;
+  function apply() {
+    try {
+      var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      var minSide = Math.min(window.screen.width, window.screen.height);
+      var tablet = coarse && minSide >= 600;
+      var content = tablet && window.screen.width < DESKTOP_W
+        ? "width=" + DESKTOP_W
+        : "width=device-width, initial-scale=1";
+      var m = document.querySelector('meta[name="viewport"]');
+      if (!m) { m = document.createElement("meta"); m.setAttribute("name", "viewport"); document.head.appendChild(m); }
+      if (m.getAttribute("content") !== content) m.setAttribute("content", content);
+    } catch (e) {}
+  }
+  apply();
+  document.addEventListener("DOMContentLoaded", apply);
+  window.addEventListener("orientationchange", function () { setTimeout(apply, 120); });
+  window.addEventListener("resize", apply);
+})();
+`;
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: TABLET_VIEWPORT_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
