@@ -1,6 +1,6 @@
 // Tablet Mode — a per-device switch for TABLETS ONLY (Acer One 8, iPad, Android tabs...).
 //
-// A "tablet" = a touch device whose SHORT screen side is 600–999 CSS px.
+// A "tablet" = a touch device whose SHORT screen side is 500–999 CSS px.
 // Phones (short side < 600) and real desktop browsers (mouse pointer) are never
 // touched: the button is not shown there and the layout code below never runs.
 //
@@ -18,7 +18,7 @@ export function isTabletDevice() {
     if (typeof window === "undefined") return false;
     const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     const minSide = Math.min(window.screen.width, window.screen.height);
-    return !!coarse && minSide >= 600 && minSide < 1000;
+    return !!coarse && minSide >= 500 && minSide < 1000;
   } catch (e) {
     return false;
   }

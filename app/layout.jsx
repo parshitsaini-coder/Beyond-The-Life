@@ -39,7 +39,7 @@ const TABLET_VIEWPORT_SCRIPT = `
     try {
       var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
       var minSide = Math.min(window.screen.width, window.screen.height);
-      return !!coarse && minSide >= 600 && minSide < 1000;
+      return !!coarse && minSide >= 500 && minSide < 1000;
     } catch (e) { return false; }
   }
   function enabled() {

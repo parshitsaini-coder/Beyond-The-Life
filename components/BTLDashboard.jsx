@@ -15612,7 +15612,7 @@ function BTLDashboardInner() {
   const [swapPulse, setSwapPulse] = useState(0);
   const isMobileView = useIsMobileView(); // this update: gates which of desktop/mobile trees actually mounts (perf)
   // Tablet Mode (this update): replaces the old "Desktop Mode". Only ever shown on a tablet
-  // (touch device, short side 600-999px). It is ON by default there; the header button ->
+  // (touch device, short side 500-999px). It is ON by default there; the header button ->
   // 4s animation -> switches it off/on. The flag lives in localStorage and
   // app/layout.jsx's head script mirrors it onto <html data-btl-tablet="1"> on every load.
   // Phones and desktops never see the button and never get the tablet layout.
