@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 /* ---------------------------------------------------------------------------
-   Desktop Mode — full-screen 4 second animation.
+   Tablet Mode — full-screen 4 second animation.
 
    Timeline (all CSS keyframes, compositor friendly: only opacity / transform /
    stroke-dashoffset animate):
@@ -19,8 +19,9 @@ import { createPortal } from "react-dom";
      3.40 – 4.00s  backdrop fades out, revealing the new layout
      4.00s         onDone()
 
-   kind="desktop" draws a monitor, kind="phone" draws a phone (used when
-   switching back).
+   kind="tablet" draws a tablet (Tablet Mode ON), kind="normal" draws a
+   monitor (Tablet Mode OFF -> standard layout). "desktop" / "phone" are kept
+   for backwards compatibility.
 --------------------------------------------------------------------------- */
 
 export const DESKTOP_FX_MS = 4000;
@@ -42,6 +43,15 @@ const PHONE_TILES = [
   [119, 63, 82, 52, "#98c1d9"],
   [119, 119, 82, 34, "#c9c2b2"],
   [119, 157, 82, 36, "#403d39"],
+];
+
+// A miniature of the TABLET layout: header strip + 2-column rows of widgets.
+const TABLET_TILES = [
+  [114, 24, 92, 8, "#fffcf2"],
+  [114, 36, 44, 20, "#fca311"], [162, 36, 44, 20, "#98c1d9"],
+  [114, 60, 44, 38, "#c9c2b2"], [162, 60, 44, 38, "#403d39"],
+  [114, 102, 44, 42, "#98c1d9"], [162, 102, 44, 42, "#b083f0"],
+  [114, 148, 44, 42, "#9bb08e"], [162, 148, 44, 42, "#e85d4c"],
 ];
 
 const SPARKS = [
@@ -137,6 +147,32 @@ function DesktopArt() {
   );
 }
 
+function TabletArt() {
+  return (
+    <svg className="btl-dm-svg" viewBox="0 0 320 214" aria-hidden="true">
+      <defs>
+        <clipPath id="btlDmClipT"><rect x="110" y="18" width="100" height="178" rx="6" /></clipPath>
+        <linearGradient id="btlDmSweepT" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" />
+          <stop offset=".5" stopColor="#fff" stopOpacity=".55" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect className="btl-dm-screen" x="110" y="18" width="100" height="178" rx="6" />
+      <rect className="btl-dm-frame" x="98" y="6" width="124" height="202" rx="16" />
+      <circle className="btl-dm-tile" cx="160" cy="12" r="1.8" fill="#fffcf2" style={{ animationDelay: "1.1s" }} />
+      {TABLET_TILES.map(([x, y, w, h, f], i) => (
+        <rect key={i} className="btl-dm-tile" x={x} y={y} width={w} height={h} rx="3" fill={f}
+          style={{ animationDelay: `${1.25 + i * 0.1}s` }} />
+      ))}
+      <g clipPath="url(#btlDmClipT)">
+        <rect className="btl-dm-sweep" x="110" y="18" width="40" height="178" fill="url(#btlDmSweepT)" style={{ animationName: "btlDmSweepT" }} />
+      </g>
+      <style>{`@keyframes btlDmSweepT{0%{opacity:0;transform:translateX(-60px)}15%{opacity:.9}85%{opacity:.9}100%{opacity:0;transform:translateX(200px)}}`}</style>
+    </svg>
+  );
+}
+
 function PhoneArt() {
   return (
     <svg className="btl-dm-svg" viewBox="0 0 320 214" aria-hidden="true">
@@ -162,7 +198,7 @@ function PhoneArt() {
   );
 }
 
-export default function DesktopModeFx({ kind = "desktop", onApply, onDone }) {
+export default function DesktopModeFx({ kind = "tablet", onApply, onDone }) {
   const applyRef = useRef(onApply);
   const doneRef = useRef(onDone);
   applyRef.current = onApply;
@@ -175,7 +211,15 @@ export default function DesktopModeFx({ kind = "desktop", onApply, onDone }) {
   }, []);
 
   if (typeof document === "undefined") return null;
-  const isDesktop = kind !== "phone";
+
+  const COPY = {
+    tablet: { title: "Tablet Mode", sub: "Saare widgets tablet screen ke hisaab se adjust ho rahe hain…", done: "✓ Tablet view ready", Art: TabletArt },
+    normal: { title: "Normal Mode", sub: "Standard layout set ho raha hai…", done: "✓ Normal view ready", Art: DesktopArt },
+    desktop: { title: "Desktop Mode", sub: "Saare widgets screen ke hisaab se adjust ho rahe hain…", done: "✓ Desktop view ready", Art: DesktopArt },
+    phone: { title: "Phone Mode", sub: "Layout phone ke hisaab se set ho raha hai…", done: "✓ Phone view ready", Art: PhoneArt },
+  };
+  const c = COPY[kind] || COPY.tablet;
+  const Art = c.Art;
 
   return createPortal(
     <div className="btl-dm-fx" role="status" aria-live="polite">
@@ -185,14 +229,12 @@ export default function DesktopModeFx({ kind = "desktop", onApply, onDone }) {
         <span key={i} className="btl-dm-spark" style={{ left: s.l, top: s.t, width: s.s, height: s.s, animationDelay: `${s.d}s` }} />
       ))}
       <div className="btl-dm-stage">
-        {isDesktop ? <DesktopArt /> : <PhoneArt />}
+        <Art />
       </div>
       <div className="btl-dm-text">
-        <h2 className="btl-dm-title">{isDesktop ? "Desktop Mode" : "Phone Mode"}</h2>
-        <p className="btl-dm-sub btl-dm-sub1">
-          {isDesktop ? "Saare widgets screen ke hisaab se adjust ho rahe hain…" : "Layout phone ke hisaab se set ho raha hai…"}
-        </p>
-        <p className="btl-dm-sub btl-dm-sub2">{isDesktop ? "✓ Desktop view ready" : "✓ Phone view ready"}</p>
+        <h2 className="btl-dm-title">{c.title}</h2>
+        <p className="btl-dm-sub btl-dm-sub1">{c.sub}</p>
+        <p className="btl-dm-sub btl-dm-sub2">{c.done}</p>
       </div>
       <div className="btl-dm-bar"><i /></div>
     </div>,

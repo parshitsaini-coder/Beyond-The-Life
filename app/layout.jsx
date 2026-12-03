@@ -25,30 +25,39 @@ export const viewport = {
 };
 
 
-// Tablet = a touch device whose SHORT side is >= 600 CSS px (phones are <= ~430,
-// iPads / Android tablets are 600+). On those, the page is laid out as a 1024px
-// wide desktop page (the browser scales it to fit the screen), so the tablet gets
-// the exact desktop dashboard instead of the phone layout. The dashboard's
-// 768px breakpoint then never matches on a tablet. Phones and real desktop
-// browsers are left completely untouched.
+// Tablet Mode (tablets only). A tablet = a touch device whose SHORT side is 600-999 CSS px.
+// On a tablet we (1) make sure the page is at least 800px wide (a real, readable tablet
+// layout instead of a zoomed-out 1024px desktop page) and (2) set <html data-btl-tablet="1">,
+// which the dashboard's tablet CSS / tablet widget grid key off. The flag is ON by default on
+// tablets and can be switched off from the header button (localStorage "btl-tablet-mode" = "0").
+// Phones and real desktop browsers are left completely untouched.
 const TABLET_VIEWPORT_SCRIPT = `
 (function () {
-  var DESKTOP_W = 1024;
-  // "Desktop Mode" button (dashboard header): same effect on any touch device.
-  function forced() {
-    try { return window.localStorage.getItem("btl-desktop-mode") === "1"; } catch (e) { return false; }
-  }
-  function apply() {
+  var MIN_W = 800;
+  var KEY = "btl-tablet-mode";
+  function isTablet() {
     try {
       var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
       var minSide = Math.min(window.screen.width, window.screen.height);
-      var tablet = coarse && minSide >= 600;
-      var content = (tablet || forced()) && window.screen.width < DESKTOP_W
-        ? "width=" + DESKTOP_W
+      return !!coarse && minSide >= 600 && minSide < 1000;
+    } catch (e) { return false; }
+  }
+  function enabled() {
+    try { return window.localStorage.getItem(KEY) !== "0"; } catch (e) { return true; }
+  }
+  function apply() {
+    try {
+      var on = isTablet() && enabled();
+      var root = document.documentElement;
+      var was = root.getAttribute("data-btl-tablet") === "1";
+      if (on) root.setAttribute("data-btl-tablet", "1"); else root.removeAttribute("data-btl-tablet");
+      var content = on && window.screen.width < MIN_W
+        ? "width=" + MIN_W
         : "width=device-width, initial-scale=1";
       var m = document.querySelector('meta[name="viewport"]');
       if (!m) { m = document.createElement("meta"); m.setAttribute("name", "viewport"); document.head.appendChild(m); }
       if (m.getAttribute("content") !== content) m.setAttribute("content", content);
+      if (was !== on) { try { window.dispatchEvent(new Event("btl-tablet-change")); } catch (e) {} }
     } catch (e) {}
   }
   window.__btlApplyViewport = apply;
@@ -61,7 +70,7 @@ const TABLET_VIEWPORT_SCRIPT = `
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: TABLET_VIEWPORT_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
