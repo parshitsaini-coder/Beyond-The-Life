@@ -9706,7 +9706,9 @@ function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, on
   };
 
   if (tablet && !editable) {
-    const rows = buildTabletRows(layout, tabletWidth || 800);
+    // The grid is magnified by --btl-tablet-zoom, so judge portrait/landscape by the un-zoomed width.
+    const zoomVar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--btl-tablet-zoom")) || 1;
+    const rows = buildTabletRows(layout, (tabletWidth ? window.innerWidth : 800) / zoomVar);
     let n = 0;
     return (
       <div
@@ -16499,6 +16501,7 @@ function BTLDashboardInner() {
                                        row 3 = save / streaks .................. rings        */
         .btl-hdr-break { display: none; }
         html[data-btl-tablet="1"] .btl-desktop-header { column-gap: 8px !important; row-gap: 8px !important; align-items: center !important; }
+        html[data-btl-tablet="1"] .btl-desktop-header { zoom: var(--btl-tablet-zoom, 1); }
         html[data-btl-tablet="1"] .btl-hdr-spacer { display: none !important; }
         html[data-btl-tablet="1"] .btl-hdr-right { display: contents !important; }
         html[data-btl-tablet="1"] .btl-hdr-title { order: 1; }
@@ -17031,7 +17034,13 @@ function BTLDashboardInner() {
               {!isMobileView && (
               <div className="btl-desktop-only-grid" style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
                 <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }} className="btl-scroll">
-                  <WidgetGrid layout={state.layout} widgets={widgetsMap} onExpand={setExpandedWidgetId} tablet={tabletOn} />
+                  {tabletOn ? (
+                    <div style={{ zoom: "var(--btl-tablet-zoom, 1)" }}>
+                      <WidgetGrid layout={state.layout} widgets={widgetsMap} onExpand={setExpandedWidgetId} tablet />
+                    </div>
+                  ) : (
+                    <WidgetGrid layout={state.layout} widgets={widgetsMap} onExpand={setExpandedWidgetId} />
+                  )}
                 </div>
               </div>
               )}

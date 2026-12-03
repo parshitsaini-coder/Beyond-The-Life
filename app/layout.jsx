@@ -61,6 +61,11 @@ const TABLET_VIEWPORT_SCRIPT = `
       var root = document.documentElement;
       var was = root.getAttribute("data-btl-tablet") === "1";
       if (on) root.setAttribute("data-btl-tablet", "1"); else root.removeAttribute("data-btl-tablet");
+      // Text/controls size on tablets: the page is laid out ~640px wide and magnified to the screen
+      // (zoom 1.0 - 1.4), so text and buttons look big instead of tiny.
+      var vw = window.screen.width < MIN_W ? MIN_W : window.screen.width;
+      var z = Math.min(1.4, Math.max(1, vw / 640));
+      if (on) root.style.setProperty("--btl-tablet-zoom", z.toFixed(2)); else root.style.removeProperty("--btl-tablet-zoom");
       var content = on && window.screen.width < MIN_W
         ? "width=" + MIN_W
         : "width=device-width, initial-scale=1";
