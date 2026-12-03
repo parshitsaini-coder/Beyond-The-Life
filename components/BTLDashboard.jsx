@@ -9628,22 +9628,20 @@ function WidgetExpandModal({ title, onClose, children }) {
    desktop layout, which leaves holes and tiny widgets on an 800px screen). Instead each
    widget gets a fixed, hand-tuned slot in a 12-column grid, row by row, with equal heights
    inside a row so nothing is left hanging:
-     portrait  (< 900px wide, e.g. Acer One 8 upright)  -> 2 widgets per row
-     landscape (>= 900px wide)                           -> 3 widgets per row where it fits
+     portrait  (< 900px wide, e.g. Acer One 8 upright)  -> 3 widgets per row (like the desktop look)
+     landscape (>= 900px wide)                           -> 3-4 widgets per row
    Hidden widgets are skipped and the rest of that row stretches to fill the width.
    The user's saved desktop layout (order / sizes) is never read or changed by this. */
 const TABLET_ROWS_PORTRAIT = [
-  { h: 176, items: [["bigGoals", 6], ["lifeRules", 6]] },
-  { h: 300, items: [["dailyGoals", 6], ["extryGoals", 6]] },
-  { h: 350, items: [["timeTable", 6], ["earnMoney", 6]] },
-  { h: 350, items: [["calendar", 6], ["clock", 6]] },
-  { h: 470, items: [["focusTimer", 6], ["water", 6]] },
+  { h: 150, items: [["bigGoals", 6], ["lifeRules", 6]] },
+  { h: 300, items: [["dailyGoals", 4], ["extryGoals", 4], ["timeTable", 4]] },
+  { h: 300, items: [["earnMoney", 4], ["calendar", 4], ["clock", 4]] },
+  { h: 410, items: [["focusTimer", 6], ["water", 6]] },
 ];
 const TABLET_ROWS_LANDSCAPE = [
-  { h: 160, items: [["bigGoals", 6], ["lifeRules", 6]] },
+  { h: 200, items: [["bigGoals", 4], ["lifeRules", 4], ["clock", 4]] },
   { h: 330, items: [["dailyGoals", 4], ["extryGoals", 4], ["timeTable", 4]] },
-  { h: 350, items: [["earnMoney", 4], ["calendar", 4], ["clock", 4]] },
-  { h: 440, items: [["focusTimer", 6], ["water", 6]] },
+  { h: 420, items: [["earnMoney", 3], ["calendar", 3], ["focusTimer", 3], ["water", 3]] },
 ];
 const TABLET_LANDSCAPE_MIN_W = 900;
 
@@ -9672,7 +9670,7 @@ function buildTabletRows(layout, width) {
   };
   const base = width >= TABLET_LANDSCAPE_MIN_W ? TABLET_ROWS_LANDSCAPE : TABLET_ROWS_PORTRAIT;
   const rows = [];
-  if (isShown("analyticsSummary")) rows.push({ h: 230, items: [["analyticsSummary", 12]] });
+  if (isShown("analyticsSummary")) rows.push({ h: 200, items: [["analyticsSummary", 12]] });
   base.forEach((row) => {
     const items = row.items.filter(([id]) => isShown(id));
     if (!items.length) return;

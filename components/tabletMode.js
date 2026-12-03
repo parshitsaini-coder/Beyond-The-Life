@@ -16,9 +16,12 @@ export const TABLET_MODE_KEY = "btl-tablet-mode"; // "0" = switched off, anythin
 export function isTabletDevice() {
   try {
     if (typeof window === "undefined") return false;
-    const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    try { if (window.localStorage.getItem("btl-tablet-force") === "1") return true; } catch (e) {}
+    const mm = window.matchMedia;
+    const touch = (mm && (mm("(pointer: coarse)").matches || mm("(hover: none)").matches)) ||
+      /Android|iPad|Tablet/i.test(navigator.userAgent || "");
     const minSide = Math.min(window.screen.width, window.screen.height);
-    return !!coarse && minSide >= 500 && minSide < 1000;
+    return !!touch && minSide >= 500 && minSide < 1000;
   } catch (e) {
     return false;
   }

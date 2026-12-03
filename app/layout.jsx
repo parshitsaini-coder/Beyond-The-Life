@@ -35,11 +35,21 @@ const TABLET_VIEWPORT_SCRIPT = `
 (function () {
   var MIN_W = 800;
   var KEY = "btl-tablet-mode";
+  var FORCE = "btl-tablet-force";
+  // Manual switch for testing / odd devices:  open the site with ?tablet=1 (force ON) or ?tablet=0 (off).
+  try {
+    var q = new URLSearchParams(window.location.search).get("tablet");
+    if (q === "1") { window.localStorage.setItem(FORCE, "1"); window.localStorage.setItem(KEY, "1"); }
+    else if (q === "0") { window.localStorage.removeItem(FORCE); window.localStorage.setItem(KEY, "0"); }
+  } catch (e) {}
   function isTablet() {
     try {
-      var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      try { if (window.localStorage.getItem(FORCE) === "1") return true; } catch (e) {}
+      var mm = window.matchMedia;
+      var touch = (mm && (mm("(pointer: coarse)").matches || mm("(hover: none)").matches)) ||
+        /Android|iPad|Tablet/i.test(navigator.userAgent || "");
       var minSide = Math.min(window.screen.width, window.screen.height);
-      return !!coarse && minSide >= 500 && minSide < 1000;
+      return !!touch && minSide >= 500 && minSide < 1000;
     } catch (e) { return false; }
   }
   function enabled() {
