@@ -39,6 +39,7 @@ export function isTabletModeActive() {
 export function writeTabletMode(on) {
   try {
     window.localStorage.setItem(TABLET_MODE_KEY, on ? "1" : "0");
+    if (on) window.localStorage.setItem("btl-tablet-force", "1"); // remember: this device is a tablet
   } catch (e) { /* private mode / blocked storage: the switch just won't persist */ }
   try {
     if (typeof window.__btlApplyViewport === "function") window.__btlApplyViewport();

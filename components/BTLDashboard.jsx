@@ -15616,9 +15616,16 @@ function BTLDashboardInner() {
   // Phones and desktops never see the button and never get the tablet layout.
   const [tabletCapable, setTabletCapable] = useState(false);
   const [tabletOn, setTabletOn] = useState(false);
+  // Shown in the phone-layout top bar on any screen whose short side is >= 500px (a tablet that
+  // detection missed). Real phones (< 500px) never see it, so the phone UI stays untouched.
+  const [tabletOffer, setTabletOffer] = useState(false);
   const [deskFx, setDeskFx] = useState(null); // null | { to: boolean }
   useEffect(() => {
-    const sync = () => { setTabletCapable(isTabletDevice()); setTabletOn(isTabletModeActive()); };
+    const sync = () => {
+      setTabletCapable(isTabletDevice());
+      setTabletOn(isTabletModeActive());
+      try { setTabletOffer(Math.min(window.screen.width, window.screen.height) >= 500); } catch (e) { /* ignore */ }
+    };
     sync();
     window.addEventListener("btl-tablet-change", sync);
     window.addEventListener("resize", sync);
@@ -16625,7 +16632,11 @@ function BTLDashboardInner() {
       {deskFx && (
         <DesktopModeFx
           kind={deskFx.to ? "tablet" : "normal"}
-          onApply={() => { writeTabletMode(deskFx.to); }}
+          onApply={() => {
+            writeTabletMode(deskFx.to);
+            // Phone-layout tree is still mounted (viewport not widened yet): reload once so the tablet layout loads cleanly.
+            if (deskFx.to) setTimeout(() => { try { if (window.innerWidth <= 768) window.location.reload(); } catch (e) { /* ignore */ } }, 700);
+          }}
           onDone={() => setDeskFx(null)}
         />
       )}
@@ -16701,6 +16712,11 @@ function BTLDashboardInner() {
               <button type="button" className="btl-mobile-quicknav-btn" aria-label="Fitness" onClick={() => setTab("fitness")}>
                 <Dumbbell size={17} />
               </button>
+              {tabletOffer && (
+                <button type="button" className="btl-mobile-quicknav-btn" aria-label="Tablet Mode" title="Tablet Mode" onClick={toggleTabletMode}>
+                  <Tablet size={17} />
+                </button>
+              )}
             </div>
             <div style={{ position: "relative" }}>
               <ProfileButton user={fbUser} open={profileOpen} onToggle={() => setProfileOpen((v) => !v)} />
