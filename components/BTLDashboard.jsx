@@ -1230,6 +1230,9 @@ function makeDefaultState() {
     // existing installs keep looking exactly as they did before this field
     // existed.
     liquidBg: { colors: [...LIQUID_BG_DEFAULT_COLORS], speed: 1, enabled: true },
+    // Side Frame FX ("Aurora Rim" around the dashboard) — its OWN switch, independent of the
+    // liquid background above, so turning that off no longer hides it. On by default.
+    sideFx: { enabled: true },
     layout: defaultLayout(),
     theme: defaultTheme(),
   };
@@ -1293,6 +1296,7 @@ async function loadState(user) {
       // disappears just because they saved state before this toggle existed.
       enabled: typeof s.liquidBg?.enabled === "boolean" ? s.liquidBg.enabled : true,
     };
+    s.sideFx = { enabled: typeof s.sideFx?.enabled === "boolean" ? s.sideFx.enabled : true };
   }
   const withLayout = ensureLayoutDefaults(s);
   return { ...withLayout, theme: normalizeTheme(withLayout.theme) };
@@ -4885,7 +4889,7 @@ function MoodBtn({ active, onClick, children, title }) {
    gradient/particles. Both persist to Firestore on state.liquidBg like
    everything else in the app. */
 const LIQUID_BG_COLOR_LABELS = ["Amber", "Sky", "Coral", "Sage"];
-function LiquidBgPanel({ liquidBg, onColorChange, onColorsReset, onSpeedChange, onSpeedReset, onEnabledChange }) {
+function LiquidBgPanel({ liquidBg, onColorChange, onColorsReset, onSpeedChange, onSpeedReset, onEnabledChange, sideFx, onSideFxChange }) {
   const colors = (liquidBg && Array.isArray(liquidBg.colors) && liquidBg.colors.length === 4)
     ? liquidBg.colors : LIQUID_BG_DEFAULT_COLORS;
   const speed = Number.isFinite(liquidBg?.speed) ? liquidBg.speed : 1;
@@ -4925,6 +4929,37 @@ function LiquidBgPanel({ liquidBg, onColorChange, onColorsReset, onSpeedChange, 
         The animated gradient, blobs and floating particles behind the dashboard —
         recolor all 4 hues, speed up/slow down how fast they drift and morph, or
         turn the whole thing off above for a plain, static background.
+      </div>
+
+      {/* Side Frame FX switch (this update) — the animated aurora / comets / fireflies frame
+          around the dashboard (also inside the panel's edge in Tablet mode). Independent of the
+          Liquid Background switch above; it reuses the same 4 colours + speed below. */}
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
+        padding: "8px 10px", marginBottom: 14, borderRadius: 10, border: "1px solid #ece7d8", background: "rgba(255,255,255,0.5)",
+      }}>
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 800, color: C.dark, display: "flex", alignItems: "center", gap: 5 }}>
+            <Sparkles size={13} /> Side Frame Animation
+          </div>
+          <div style={{ fontSize: 9.5, color: "#8a8579", marginTop: 2 }}>
+            Aurora, comets &amp; fireflies around the dashboard edge — works in Tablet mode too.
+          </div>
+        </div>
+        <motion.button
+          type="button" role="switch" aria-checked={sideFx?.enabled !== false}
+          title={sideFx?.enabled !== false ? "Turn side frame animation off" : "Turn side frame animation on"}
+          whileTap={{ scale: 0.94 }}
+          onClick={() => onSideFxChange && onSideFxChange(sideFx?.enabled === false)}
+          style={{
+            flexShrink: 0, width: 40, height: 22, borderRadius: 999, border: "none", cursor: "pointer",
+            padding: 3, display: "flex", justifyContent: sideFx?.enabled !== false ? "flex-end" : "flex-start",
+            background: sideFx?.enabled !== false ? C.accent : "#d8d2c0", transition: "background 160ms ease",
+          }}
+        >
+          <motion.span layout transition={{ type: "spring", stiffness: 500, damping: 32 }}
+            style={{ width: 16, height: 16, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,0.25)" }} />
+        </motion.button>
       </div>
 
       {/* Colors */}
@@ -5069,7 +5104,7 @@ function AddOwnSoundButton({ onAdded }) {
     </div>
   );
 }
-function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeScopeChange, onThemeScopeReset, onWidgetThemeChange, onWidgetThemeReset, onWidgetSizePreset, onAnalyticsSummaryChange, onAnalyticsSummaryReset, onAnalyticsSummaryColorChange, onAnalyticsSummaryColorReset, onAnalyticsColorChange, onAnalyticsColorReset, onMoneyColorChange, onMoneyColorReset, onApplyPanelPreset, onResetPanelPreset, onLiquidGlassOptionsChange, onLiquidGlassOptionsReset, onSetClockRingtone, onSetWaterRingtone, onLiquidBgColorChange, onLiquidBgColorsReset, onLiquidBgSpeedChange, onLiquidBgSpeedReset, onLiquidBgEnabledChange, initialMode, initialThemeSection }) {
+function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeScopeChange, onThemeScopeReset, onWidgetThemeChange, onWidgetThemeReset, onWidgetSizePreset, onAnalyticsSummaryChange, onAnalyticsSummaryReset, onAnalyticsSummaryColorChange, onAnalyticsSummaryColorReset, onAnalyticsColorChange, onAnalyticsColorReset, onMoneyColorChange, onMoneyColorReset, onApplyPanelPreset, onResetPanelPreset, onLiquidGlassOptionsChange, onLiquidGlassOptionsReset, onSetClockRingtone, onSetWaterRingtone, onLiquidBgColorChange, onLiquidBgColorsReset, onLiquidBgSpeedChange, onLiquidBgSpeedReset, onLiquidBgEnabledChange, onSideFxChange, initialMode, initialThemeSection }) {
   const [mode, setMode] = useState(initialMode || null); // "goal" | "extry" | "bigGoals" | "lifeRules" | "theme" | "alarm" | null
   // Sounds the person added from their own files (this device only) — shown
   // after the built-in tones in both the Clock and Drink Water lists.
@@ -5247,6 +5282,8 @@ function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeSco
             onSpeedChange={onLiquidBgSpeedChange}
             onSpeedReset={onLiquidBgSpeedReset}
             onEnabledChange={onLiquidBgEnabledChange}
+            sideFx={state.sideFx}
+            onSideFxChange={onSideFxChange}
           />
         ) : (
           <>
@@ -16313,6 +16350,9 @@ function BTLDashboardInner() {
     return s;
   });
 
+  // Side Frame FX on/off (this update) — separate from the liquid background switch.
+  const setSideFxEnabled = (enabled) => update((s) => { s.sideFx = { enabled: !!enabled }; return s; });
+
   const addPlain = (listKey, text) => update((s) => { s[listKey] = [...s[listKey], text]; return s; });
   const removePlain = (listKey, idx) => update((s) => { s[listKey] = s[listKey].filter((_, i) => i !== idx); return s; });
   const editPlain = (listKey, idx, text) => update((s) => { s[listKey] = s[listKey].map((t, i) => i === idx ? text : t); return s; });
@@ -16638,12 +16678,14 @@ function BTLDashboardInner() {
           orbiting the rim, fireflies + constellation lines, shooting stars,
           cursor-reactive rim light and click shockwaves. It is portalled into
           <body> as one fixed canvas, clipped so it never paints over the panel.
-          Follows the same Setting → Background switch / colours / speed as the
-          liquid background, and is skipped on phones (no gutter there).
+          Uses the liquid background's colours + speed, but has its OWN switch
+          (Setting → Background → Side Frame Animation, state.sideFx) so it no
+          longer disappears when the liquid background is switched off. Skipped
+          on phones (no gutter there).
           Tablet mode (this update): the panel runs edge-to-edge there, so
           `inset` pulls the animated frame 8px INSIDE the panel (its own empty
           padding band) — the effect shows with or without an outer gutter. */}
-      {state.liquidBg?.enabled !== false && !isMobileView && (
+      {state.sideFx?.enabled !== false && !isMobileView && (
         <SideAmbientFx
           containerRef={dashboardRootRef}
           inset={isTabletView ? 8 : 0}
@@ -17506,6 +17548,7 @@ function BTLDashboardInner() {
               onLiquidBgSpeedChange={setLiquidBgSpeed}
               onLiquidBgSpeedReset={resetLiquidBgSpeed}
               onLiquidBgEnabledChange={setLiquidBgEnabled}
+              onSideFxChange={setSideFxEnabled}
             />
           </motion.div>
         )}

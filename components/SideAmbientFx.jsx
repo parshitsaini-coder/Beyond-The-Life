@@ -125,6 +125,21 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
     const ctx = canvas.getContext("2d");
     if (!ctx) return undefined;
 
+    /* Stacking guard: if an ancestor of the dashboard (a page wrapper that paints the white
+       gutter) forms its own stacking context with an explicit z-index, a plain z-index:1 canvas
+       in <body> would end up UNDER that wrapper and the gutter would look empty. Walk up from
+       the dashboard, find the outermost numeric z-index and sit just above it. */
+    function fitZ() {
+      let top = 0;
+      for (let el = host; el && el !== document.documentElement; el = el.parentElement) {
+        const zi = parseInt(window.getComputedStyle(el).zIndex, 10);
+        if (Number.isFinite(zi) && zi > top && zi < 9000) top = zi;
+      }
+      canvas.style.zIndex = String(top + 1);
+    }
+    fitZ();
+    const zTimer = window.setTimeout(fitZ, 1200); // layout/wrappers may settle after first paint
+
     const pal = palKey.split("|").map(hexRgb);
     const sprites = pal.map(makeSprite);
     const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -472,7 +487,7 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
 
     return () => {
       alive = false;
-      cancelAnimationFrame(raf); clearTimeout(timer);
+      cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(zTimer);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
