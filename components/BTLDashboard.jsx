@@ -2194,39 +2194,174 @@ function LoginScreen({ onLogin }) {
   );
 }
 
-/* ---------------- READ-ONLY LIST (Life Big Goals / Life Rules) ----------------
-   Adding/removing items now happens only from Settings, so this widget is a
-   clean, fixed display card — no inline input row eating into the layout. */
-function TextList({ title, items, textStyle, cardBg }) {
+/* ---------------- LIFE BIG GOALS / LIFE RULES — pro-max animated widgets ----------------
+   Same data + same props as before (title, items, textStyle, cardBg) — so
+   Settings (add / remove / edit), text styling (size / font / colour / bold),
+   per-widget glass colour and the layout editor all keep working untouched.
+   `variant` picks the look:
+     "goals" — Vision journey: glowing star nodes on a drawn rail with a comet
+               travelling down it, magnetic-node + cursor-spotlight cards, aurora
+               border beam, drifting sparkles.
+     "rules" — Discipline ledger: engraved plates with a neon edge bar, shield
+               seals that "lock" on hover, a tight scan-beam around the
+               border and a slow scan band across the card.
+   All motion is transform / opacity (compositor-only), pauses while the
+   dashboard is scrolling, and switches off for prefers-reduced-motion. */
+function TLStar({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ display: "block" }}>
+      <path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" fill="currentColor" />
+    </svg>
+  );
+}
+function TLShield({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: "block" }}>
+      <path d="M12 2.5l8 3v6.2c0 4.6-3.2 8.3-8 9.8-4.8-1.5-8-5.2-8-9.8V5.5z" />
+      <path className="btl-tl-check" d="M8.2 12.2l2.7 2.7 5-5.3" pathLength="20" />
+    </svg>
+  );
+}
+
+function TLRow({ text, index, variant, fontSize, weight, color, family }) {
+  const ref = useRef(null);
+  const goals = variant === "goals";
+  const d = Math.min(index, 8) * 0.07;
+
+  const onMove = (e) => {
+    if (e.pointerType && e.pointerType !== "mouse") return; // no tilt / spotlight on touch
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const px = (e.clientX - r.left) / r.width;
+    const py = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--tx", (px * 100).toFixed(1) + "%");
+    el.style.setProperty("--ty", (py * 100).toFixed(1) + "%");
+    // Magnetic node: the star orb leans a couple of px toward the cursor.
+    // (Text is never rotated/scaled, so it stays pixel-crisp on hover.)
+    if (goals) {
+      el.style.setProperty("--nx", ((px - 0.5) * 5).toFixed(2) + "px");
+      el.style.setProperty("--ny", ((py - 0.5) * 5).toFixed(2) + "px");
+    }
+  };
+  const onLeave = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.setProperty("--nx", "0px");
+    el.style.setProperty("--ny", "0px");
+  };
+  // Entrance animations leave inline filter/clip-path behind — clear them so
+  // hover glows are never clipped and text stays crisp.
+  const cleanup = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.filter = "none";
+    el.style.clipPath = "none";
+  };
+
+  const enter = goals
+    ? { initial: { opacity: 0, x: -16, filter: "blur(8px)" }, animate: { opacity: 1, x: 0, filter: "blur(0px)" } }
+    : { initial: { opacity: 0, clipPath: "inset(0 100% 0 0 round 8px)" }, animate: { opacity: 1, clipPath: "inset(0 0% 0 0 round 8px)" } };
+
+  return (
+    <motion.div
+      ref={ref}
+      className={"btl-tl-row " + (goals ? "btl-tl-goal" : "btl-tl-rule") + (index === 0 && goals ? " btl-tl-first" : "")}
+      initial={enter.initial}
+      animate={enter.animate}
+      transition={{ type: "spring", stiffness: 190, damping: 22, delay: d }}
+      onAnimationComplete={cleanup}
+      whileHover={goals ? { y: -2 } : { x: 3 }}
+      whileTap={{ scale: 0.975 }}
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
+      style={{ "--d": d + "s" }}
+    >
+      {goals ? (
+        <span className="btl-tl-node" aria-hidden="true"><i className="btl-tl-node-ring" /><TLStar size={11} /></span>
+      ) : (
+        <>
+          <span className="btl-tl-bar" aria-hidden="true" />
+          <span className="btl-tl-seal" aria-hidden="true"><TLShield size={14} /></span>
+        </>
+      )}
+      <span className="btl-tl-text" style={{ fontSize, fontWeight: weight, color, fontFamily: family }}>{text}</span>
+    </motion.div>
+  );
+}
+
+function TextList({ title, items, textStyle, cardBg, variant = "goals" }) {
   const ts = normalizeTextStyle(textStyle);
   const itemFontSize = Math.round(13 * ts.scale);
   const titleFontSize = Math.round(15 * (1 + (ts.scale - 1) * 0.5)); // scale the pill title more gently so it never overflows
   const itemFontFamily = ts.font ? fontStackFor(ts.font) : undefined;
-  const itemColor = ts.color || undefined;
+  const itemColor = ts.color || autoTextColor(cardBg);
   const itemWeight = ts.bold ? 800 : 700;
+  const goals = variant !== "rules";
+  const isDark = hexLuminance(cardBg || "#fffdf7") < 0.5;
+  const shellVars = {
+    "--tl-row-bg": isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.5)",
+    "--tl-row-bd": isDark ? "rgba(255,255,255,0.14)" : "rgba(64,61,57,0.12)",
+  };
   return (
     <div style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column" }}>
-      <Oval style={{
-        display: "block", margin: "0 auto 8px", background: C.dark, color: C.bg, borderColor: C.dark,
-        fontSize: titleFontSize, fontWeight: 900, fontFamily: itemFontFamily,
-      }}>{title}</Oval>
-      <div style={{
-        border: `1px solid ${C.text}`, borderRadius: 8, flex: 1, overflowY: "auto", ...glassCardStyle(cardBg),
-      }} className="btl-scroll">
-        {items.length === 0 && (
-          <div style={{ padding: 10, fontSize: 12, color: autoMutedColor(cardBg), textAlign: "center" }}>
-            Nothing yet — add one from Setting.
-          </div>
+      <motion.div
+        initial={{ opacity: 0, y: -10, scale: 0.9 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: "spring", stiffness: 380, damping: 22 }}
+        style={{ position: "relative", alignSelf: "center", margin: "0 auto 8px", borderRadius: 999, overflow: "hidden", flexShrink: 0, maxWidth: "100%" }}
+      >
+        <Oval style={{
+          display: "block", margin: 0, background: C.dark, color: C.bg, borderColor: C.dark,
+          fontSize: titleFontSize, fontWeight: 900, fontFamily: itemFontFamily,
+        }}>{title}</Oval>
+        <span className="btl-tl-sheen" aria-hidden="true" />
+      </motion.div>
+
+      <div
+        className={"btl-tl-shell " + (goals ? "btl-tl-goals" : "btl-tl-rules")}
+        style={{ flex: 1, minHeight: 0, position: "relative", borderRadius: 12, overflow: "hidden", ...glassCardStyle(cardBg), ...shellVars }}
+      >
+        <span className="btl-tl-beam" aria-hidden="true" />
+        {goals ? (
+          <>
+            <span className="btl-tl-spark" aria-hidden="true" style={{ left: "78%", top: "62%", "--sd": "0s" }}><TLStar size={9} /></span>
+            <span className="btl-tl-spark" aria-hidden="true" style={{ left: "90%", top: "38%", "--sd": "1.8s" }}><TLStar size={7} /></span>
+            <span className="btl-tl-spark" aria-hidden="true" style={{ left: "58%", top: "80%", "--sd": "3.4s" }}><TLStar size={8} /></span>
+            <span className="btl-tl-spark" aria-hidden="true" style={{ left: "46%", top: "24%", "--sd": "4.6s" }}><TLStar size={6} /></span>
+          </>
+        ) : (
+          <>
+            <span className="btl-tl-hatch" aria-hidden="true" />
+            <span className="btl-tl-scan" aria-hidden="true" />
+          </>
         )}
-        {items.map((t, i) => (
-          <div key={i} className="btl-goal-row" style={{
-            display: "flex", alignItems: "center",
-            padding: "8px 10px", borderBottom: i < items.length - 1 ? "1px solid #f0ece0" : "none",
-            fontSize: itemFontSize, fontWeight: itemWeight, color: itemColor || autoTextColor(cardBg), fontFamily: itemFontFamily,
-          }}>
-            <span>{t}</span>
-          </div>
-        ))}
+        <div className="btl-scroll btl-tl-list" style={{ position: "absolute", inset: 0, overflowY: "auto", overflowX: "hidden", padding: 8, zIndex: 1 }}>
+          {items.length === 0 ? (
+            <div style={{ padding: 10, fontSize: 12, color: autoMutedColor(cardBg), textAlign: "center" }}>
+              Nothing yet — add one from Setting.
+            </div>
+          ) : (
+            <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 7 }}>
+              {goals && (
+                <motion.span
+                  className="btl-tl-rail" aria-hidden="true"
+                  initial={{ scaleY: 0 }} animate={{ scaleY: 1 }}
+                  transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
+                  style={{ transformOrigin: "top" }}
+                ><i className="btl-tl-comet" /></motion.span>
+              )}
+              {items.map((t, i) => (
+                <TLRow
+                  key={i + ":" + t}
+                  text={t} index={i} variant={goals ? "goals" : "rules"}
+                  fontSize={itemFontSize} weight={itemWeight} color={itemColor} family={itemFontFamily}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -16236,8 +16371,8 @@ function BTLDashboardInner() {
      a corner handle resizes the exact same widget the user sees on
      their normal dashboard. */
   const widgetsMap = {
-    bigGoals: <TextList title="Life Big Goals" items={state.bigGoals} textStyle={state.layout.textStyles?.bigGoals} cardBg={theme.widgets.bigGoals?.bg} />,
-    lifeRules: <TextList title="Life Rules" items={state.lifeRules} textStyle={state.layout.textStyles?.lifeRules} cardBg={theme.widgets.lifeRules?.bg} />,
+    bigGoals: <TextList variant="goals" title="Life Big Goals" items={state.bigGoals} textStyle={state.layout.textStyles?.bigGoals} cardBg={theme.widgets.bigGoals?.bg} />,
+    lifeRules: <TextList variant="rules" title="Life Rules" items={state.lifeRules} textStyle={state.layout.textStyles?.lifeRules} cardBg={theme.widgets.lifeRules?.bg} />,
     dailyGoals: <GoalChecklist title="Daily Goals" items={state.dailyGoals} onToggle={toggleGoal("dailyGoals")} onAdd={addGoal("dailyGoals")} onRemove={removeGoal("dailyGoals")} onToggleSubtask={toggleSubtask("dailyGoals")} onAddSubtask={addSubtask("dailyGoals")} onSetIcon={setGoalIcon("dailyGoals")} onSetStreakEnabled={setGoalStreakEnabled("dailyGoals")} listKey="daily" dailyLogs={state.dailyLogs} accent={C.accent} textStyle={state.layout.textStyles?.dailyGoals} cardBg={theme.widgets.dailyGoals?.bg} streak={state.widgetStreaks?.dailyGoals || 0} history={state.widgetHistory?.dailyGoals || {}} />,
     extryGoals: <GoalChecklist title="Extry Goals" items={state.extryGoals} onToggle={toggleGoal("extryGoals")} onAdd={addGoal("extryGoals")} onRemove={removeGoal("extryGoals")} onToggleSubtask={toggleSubtask("extryGoals")} onAddSubtask={addSubtask("extryGoals")} onSetIcon={setGoalIcon("extryGoals")} onSetStreakEnabled={setGoalStreakEnabled("extryGoals")} listKey="extry" dailyLogs={state.dailyLogs} accent={C.blue} textStyle={state.layout.textStyles?.extryGoals} cardBg={theme.widgets.extryGoals?.bg} streak={state.widgetStreaks?.extryGoals || 0} history={state.widgetHistory?.extryGoals || {}} />,
     timeTable: <TimeTable items={state.timeTable || []} onToggle={toggleTimeItem} onAdd={addTimeItem} onRemove={removeTimeItem} onReschedule={rescheduleTimeItem} onToggleRecurring={toggleTimeRecurring} accent={C.accent} textStyle={state.layout.textStyles?.timeTable} cardBg={theme.widgets.timeTable?.bg} streak={state.widgetStreaks?.timeTable || 0} history={state.widgetHistory?.timeTable || {}} />,
@@ -16371,6 +16506,64 @@ function BTLDashboardInner() {
           opacity: 0; transition: opacity 260ms ease;
         }
         .btl-widget-card:hover::before { opacity: 1; }
+        /* ---- Life Big Goals / Life Rules — pro-max animated widgets ----
+           Everything here is transform/opacity (compositor) except the
+           border-beam's angle variable (a tiny ring repaint). Pauses while the
+           dashboard scrolls, off for reduced-motion, spotlight off on touch. */
+        @property --btl-tl-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+        @keyframes btlTlBeam { to { --btl-tl-a: 360deg; } }
+        @keyframes btlTlSweep { 0% { transform: translateX(-130%) skewX(-18deg); } 35%, 100% { transform: translateX(380%) skewX(-18deg); } }
+        @keyframes btlTlPing { 0% { transform: scale(0.85); opacity: 0.9; } 70%, 100% { transform: scale(1.9); opacity: 0; } }
+        @keyframes btlTlSpin { to { transform: rotate(180deg) scale(1.14); } }
+        @keyframes btlTlComet { 0% { transform: translateY(-100%); } 100% { transform: translateY(100%); } }
+        @keyframes btlTlFloat { 0% { transform: translateY(8px) scale(0.5) rotate(0deg); opacity: 0; } 30% { opacity: 0.85; } 100% { transform: translateY(-26px) scale(1.1) rotate(90deg); opacity: 0; } }
+        @keyframes btlTlScan { 0% { transform: translateY(-60%); } 100% { transform: translateY(60%); } }
+        @keyframes btlTlCheck { to { stroke-dashoffset: 0; } }
+        .btl-tl-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.45), transparent); transform: translateX(-130%) skewX(-18deg); animation: btlTlSweep 6s ease-in-out infinite 2s; }
+        .btl-tl-beam { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 2;
+          -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+          animation: btlTlBeam 7s linear infinite; }
+        .btl-tl-goals .btl-tl-beam { background: conic-gradient(from var(--btl-tl-a), transparent 0deg, transparent 40deg, #98c1d9 120deg, #fca311 200deg, #ffd37a 250deg, transparent 300deg); }
+        .btl-tl-rules .btl-tl-beam { background: conic-gradient(from var(--btl-tl-a), transparent 0deg 300deg, rgba(252,163,17,0.2) 330deg, #fca311 350deg, #fff3d1 360deg); animation-duration: 3.6s; }
+        .btl-tl-row { position: relative; display: flex; align-items: center; gap: 9px; padding: 7px 10px 7px 7px; border-radius: 10px; background: var(--tl-row-bg); border: 1px solid var(--tl-row-bd); overflow: hidden; cursor: default; transition: box-shadow 220ms ease, border-color 220ms ease; }
+        .btl-tl-row::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 240ms ease; background: radial-gradient(150px circle at var(--tx, 50%) var(--ty, 50%), rgba(252,163,17,0.24), transparent 70%); }
+        .btl-tl-row:hover::after { opacity: 1; }
+        .btl-tl-row:hover { border-color: rgba(252,163,17,0.55); box-shadow: 0 8px 22px -8px rgba(252,163,17,0.45), inset 0 1px 0 rgba(255,255,255,0.35); }
+        .btl-tl-text { position: relative; z-index: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+        .btl-tl-first::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.5), transparent); transform: translateX(-130%) skewX(-18deg); animation: btlTlSweep 5.5s ease-in-out infinite 1.2s; }
+        .btl-tl-rail { position: absolute; left: 17px; width: 2px; top: 16px; bottom: 16px; border-radius: 2px; overflow: hidden; background: linear-gradient(to bottom, rgba(252,163,17,0), rgba(252,163,17,0.55), rgba(152,193,217,0.55), rgba(152,193,217,0)); }
+        .btl-tl-comet { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 72%, #fff 100%); animation: btlTlComet 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+        .btl-tl-node { position: relative; z-index: 1; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 35% 30%, #ffd37a, #fca311 60%, #d9780a); box-shadow: 0 0 12px rgba(252,163,17,0.65), inset 0 1px 1px rgba(255,255,255,0.6); transform: translate(var(--nx, 0px), var(--ny, 0px)); transition: transform 140ms ease-out; }
+        .btl-tl-node-ring { position: absolute; inset: -2px; border-radius: 50%; border: 1.5px solid rgba(252,163,17,0.7); pointer-events: none; animation: btlTlPing 2.8s ease-out infinite; animation-delay: var(--d, 0s); }
+        .btl-tl-goal:hover .btl-tl-node svg { animation: btlTlSpin 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) forwards; }
+        .btl-tl-spark { position: absolute; z-index: 0; color: #ffd37a; opacity: 0; pointer-events: none; animation: btlTlFloat 6s ease-in-out infinite; animation-delay: var(--sd, 0s); }
+        .btl-tl-rule { padding: 7px 10px 7px 12px; border-radius: 8px; }
+        .btl-tl-rule::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(252,163,17,0.22), transparent 70%); transform: scaleX(0); transform-origin: left; transition: transform 380ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+        .btl-tl-rule:hover::before { transform: scaleX(1); }
+        .btl-tl-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(to bottom, #ffd37a, #fca311, #d9780a); box-shadow: 0 0 10px rgba(252,163,17,0.8); }
+        .btl-tl-seal { position: relative; z-index: 1; flex: 0 0 24px; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; color: #fca311; background: rgba(252,163,17,0.14); border: 1px solid rgba(252,163,17,0.45); transition: transform 320ms cubic-bezier(0.3, 1.5, 0.5, 1), background 200ms ease, color 200ms ease; }
+        .btl-tl-rule:hover .btl-tl-seal { transform: rotate(-8deg) scale(1.12); background: #fca311; color: #252422; }
+        .btl-tl-check { stroke-dasharray: 20; stroke-dashoffset: 20; animation: btlTlCheck 0.55s ease-out forwards; animation-delay: calc(var(--d, 0s) + 0.45s); }
+        .btl-tl-hatch { position: absolute; inset: 0; pointer-events: none; z-index: 0; background-image: repeating-linear-gradient(135deg, rgba(0,0,0,0) 0 6px, rgba(0,0,0,0.035) 6px 7px); }
+        .btl-tl-scan { position: absolute; inset: 0; pointer-events: none; z-index: 0; background: linear-gradient(to bottom, transparent 40%, rgba(252,163,17,0.16) 50%, transparent 60%); animation: btlTlScan 5.5s linear infinite; }
+        html[data-btl-scrolling="1"] .btl-tl-beam,
+        html[data-btl-scrolling="1"] .btl-tl-sheen,
+        html[data-btl-scrolling="1"] .btl-tl-first::before,
+        html[data-btl-scrolling="1"] .btl-tl-node-ring,
+        html[data-btl-scrolling="1"] .btl-tl-comet,
+        html[data-btl-scrolling="1"] .btl-tl-spark,
+        html[data-btl-scrolling="1"] .btl-tl-scan { animation-play-state: paused !important; }
+        @media (prefers-reduced-motion: reduce) {
+          .btl-tl-beam, .btl-tl-sheen, .btl-tl-first::before, .btl-tl-node-ring, .btl-tl-comet, .btl-tl-spark, .btl-tl-scan { animation: none !important; }
+          .btl-tl-check { animation: none !important; stroke-dashoffset: 0; }
+        }
+        @media (hover: none) { .btl-tl-row::after { display: none; } }
+        @media (max-width: 768px) {
+          .btl-tl-row { padding: 6px 8px 6px 6px; gap: 8px; }
+          .btl-tl-rule { padding: 6px 8px 6px 11px; }
+          .btl-tl-spark { display: none; }
+        }
         /* ---- goal / list row hover — used by Life Big Goals, Life Rules,
            Daily Goals, Extry Goals and Time Table rows: a "word bubble"
            pop — the row springs up into a soft rounded pill with a glow,
