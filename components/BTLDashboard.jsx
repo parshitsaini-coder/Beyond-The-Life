@@ -12,7 +12,7 @@ import {
   Users, Clock, PieChart as PieChartIcon, Bell, BellOff, Square,
   AlarmClock, Volume2, Play, Pause, Waves, Gauge,
   Dumbbell, Info, Timer, Flower2, Wind, KeyRound, HelpCircle, ShieldAlert, CalendarClock,
-  ArrowLeftRight, Droplets, Monitor, Smartphone, Tablet,
+  ArrowLeftRight, Droplets, Tablet,
 } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ComposedChart, Bar, Area, Legend, PieChart, Pie, Cell } from "recharts";
 import { motion, AnimatePresence, Reorder, animate, useDragControls } from "framer-motion";
@@ -25,8 +25,8 @@ import BTLLoadingScreen from "@/components/BTLLoadingScreen";
 import LiquidBackground, { LIQUID_BG_DEFAULT_COLORS } from "@/components/LiquidBackground";
 import { isCustomSoundId, customSoundUrl, customSoundName, loadCustomSounds, useCustomSounds, addCustomSound, removeCustomSound, CUSTOM_SOUND_MAX_BYTES } from "@/components/customSounds";
 import RadialDialMenu from "@/components/RadialDialMenu";
-import DesktopModeFx from "@/components/DesktopModeFx";
-import { isTabletDevice, isTabletModeActive, writeTabletMode } from "@/components/tabletMode";
+import TabletModeFx from "@/components/TabletModeFx";
+import { useViewMode, writeTabletFlag } from "@/components/tabletMode";
 import RadialPanel from "@/components/RadialPanel";
 import {
   WaterReminderWidget, WaterRingModal, normalizeWater, waterMarkDone, waterDayKey, notifyWaterDue,
@@ -9395,7 +9395,7 @@ function MoveHandle({ onPointerDown, onPointerMove, onPointerUp, dragging }) {
    continuously, one drag-pixel at a time — because GRID_COLS is a fine
    100-unit (%) grid instead of a coarse 6-column one. See handleResizeMove
    below and the GRID_COLS/MIN_WIDGET_W comments above. */
-function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onDropOnto, onExpand, tabletSpan, children }) {
+function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onDropOnto, onExpand, children }) {
   const [liveSize, setLiveSize] = useState(null);  // live resize preview, null = not resizing
   const [dragPos, setDragPos] = useState(null);     // live reorder drag offset {x,y}, null = not dragging
   const resizeRef = useRef(null);
@@ -9486,7 +9486,7 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
       whileHover={interacting ? undefined : { scale: 1.012, boxShadow: "0 16px 34px rgba(37,36,34,0.18)", transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
       transition={interacting ? { duration: 0 } : { duration: 0.4, delay: Math.min(index, 6) * 0.05, ease: [0.22, 1, 0.36, 1] }}
       style={{
-        gridColumn: `span ${tabletSpan || effective.w}`, gridRow: tabletSpan ? "auto" : `span ${rowSpanForHeight(effective.h)}`, height: effective.h,
+        gridColumn: `span ${effective.w}`, gridRow: `span ${rowSpanForHeight(effective.h)}`, height: effective.h,
         minWidth: 0, minHeight: 0, display: "flex", position: "relative", transformOrigin: "top center",
         outline: editable ? `1px dashed ${interacting ? C.accent : "rgba(64,61,57,0.25)"}` : "none",
         outlineOffset: 2, borderRadius: 8,
@@ -9508,7 +9508,7 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
           Opens WidgetExpandModal for just this widget with a blurred
           backdrop — see onExpand wiring in WidgetGrid / BTLDashboard. */}
       {!editable && onExpand && (
-        <ExpandWidgetButton big={!!tabletSpan} onClick={(e) => { e.stopPropagation(); onExpand(id); }} />
+        <ExpandWidgetButton onClick={(e) => { e.stopPropagation(); onExpand(id); }} />
       )}
     </motion.div>
   );
@@ -9518,7 +9518,7 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
    card. Deliberately tiny + low-contrast at rest so it doesn't compete
    with widget content, and grows/brightens on hover to confirm it's
    tappable. */
-function ExpandWidgetButton({ onClick, big = false }) {
+function ExpandWidgetButton({ onClick }) {
   return (
     <motion.button
       type="button"
@@ -9530,7 +9530,7 @@ function ExpandWidgetButton({ onClick, big = false }) {
       initial={false}
       style={{
         position: "absolute", right: 6, bottom: 6, zIndex: 5,
-        width: big ? 28 : 20, height: big ? 28 : 20, borderRadius: "50%", border: "none",
+        width: 20, height: 20, borderRadius: "50%", border: "none",
         display: "flex", alignItems: "center", justifyContent: "center",
         background: "rgba(64,61,57,0.32)", color: "#fffcf2",
         cursor: "pointer", padding: 0, backdropFilter: "blur(2px)",
@@ -9615,6 +9615,39 @@ function WidgetExpandModal({ title, onClose, children }) {
   );
 }
 
+/* ---------------- TABLET LAYOUT PLAN (this update) ----------------
+   Tablets get their own tidy arrangement instead of the PC layout squeezed
+   into a narrow screen: widgets are placed in rows of 2 (or 3 on wide
+   landscape tablets); every widget in a row gets the SAME height (the tallest
+   preferred height in that row) and the row's column spans add up to exactly the column count,
+   so there are no holes or ragged edges (the tablet grid has only 2-3 real columns). Hidden widgets are skipped, a
+   pinned Analytics Summary gets its own full-width row, and a last row with
+   fewer widgets simply stretches to fill the width. */
+const TABLET_ORDER_2 = ["bigGoals", "lifeRules", "dailyGoals", "extryGoals", "timeTable", "clock", "water", "focusTimer", "earnMoney", "calendar", "analyticsSummary"];
+const TABLET_ORDER_3 = ["bigGoals", "lifeRules", "clock", "dailyGoals", "extryGoals", "timeTable", "water", "focusTimer", "earnMoney", "calendar", "analyticsSummary"];
+const TABLET_PREF_H = { bigGoals: 200, lifeRules: 200, dailyGoals: 360, extryGoals: 360, timeTable: 400, clock: 340, water: 470, focusTimer: 380, earnMoney: 340, calendar: 340, analyticsSummary: 280 };
+function planTabletLayout(visibleIds, cols) {
+  const base = cols >= 3 ? TABLET_ORDER_3 : TABLET_ORDER_2;
+  const order = base.filter((id) => visibleIds.includes(id));
+  visibleIds.forEach((id) => { if (!order.includes(id)) order.push(id); });
+  const rows = [];
+  let cur = [];
+  order.forEach((id) => {
+    if (id === "analyticsSummary") { if (cur.length) { rows.push(cur); cur = []; } rows.push([id]); return; }
+    cur.push(id);
+    if (cur.length === cols) { rows.push(cur); cur = []; }
+  });
+  if (cur.length) rows.push(cur);
+  const sizes = {};
+  rows.forEach((row) => {
+    const h = Math.min(MAX_WIDGET_H, Math.max(MIN_WIDGET_H, ...row.map((id) => TABLET_PREF_H[id] || 320)));
+    // w = number of real columns this widget spans (a short last row stretches to fill the width)
+    const each = Math.floor(cols / row.length);
+    row.forEach((id, i) => { sizes[id] = { w: i === row.length - 1 ? cols - each * (row.length - 1) : each, h }; });
+  });
+  return { order: rows.flat(), sizes };
+}
+
 /* ---------------- CUSTOMIZABLE WIDGET GRID (drag-to-reorder + free-form resize) ----------------
    Reads state.layout.order / .sizes / .pinned and lays widgets out in
    a GRID_COLS-column CSS grid with row-dense auto-flow, so reordering
@@ -9623,76 +9656,16 @@ function WidgetExpandModal({ title, onClose, children }) {
    `editable` + `onResize` + `onReorder` to turn on the corner
    drag-to-resize / drag-and-drop-to-reorder handles (used in the
    Layout tab); omit them for the plain read-only dashboard view. */
-/* ---------------- TABLET GRID (Tablet Mode only) ----------------
-   On a tablet the dashboard does NOT use the free-form 100-column masonry (that is the
-   desktop layout, which leaves holes and tiny widgets on an 800px screen). Instead each
-   widget gets a fixed, hand-tuned slot in a 12-column grid, row by row, with equal heights
-   inside a row so nothing is left hanging:
-     portrait  (< 900px wide, e.g. Acer One 8 upright)  -> 3 widgets per row (like the desktop look)
-     landscape (>= 900px wide)                           -> 3-4 widgets per row
-   Hidden widgets are skipped and the rest of that row stretches to fill the width.
-   The user's saved desktop layout (order / sizes) is never read or changed by this. */
-const TABLET_ROWS_PORTRAIT = [
-  { h: 150, items: [["bigGoals", 6], ["lifeRules", 6]] },
-  { h: 300, items: [["dailyGoals", 4], ["extryGoals", 4], ["timeTable", 4]] },
-  { h: 300, items: [["earnMoney", 4], ["calendar", 4], ["clock", 4]] },
-  { h: 410, items: [["focusTimer", 6], ["water", 6]] },
-];
-const TABLET_ROWS_LANDSCAPE = [
-  { h: 200, items: [["bigGoals", 4], ["lifeRules", 4], ["clock", 4]] },
-  { h: 330, items: [["dailyGoals", 4], ["extryGoals", 4], ["timeTable", 4]] },
-  { h: 420, items: [["earnMoney", 3], ["calendar", 3], ["focusTimer", 3], ["water", 3]] },
-];
-const TABLET_LANDSCAPE_MIN_W = 900;
-
-function useElementWidth(ref, enabled) {
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    if (!enabled || !ref.current) return;
-    const el = ref.current;
-    const read = () => setW(Math.round(el.getBoundingClientRect().width));
-    read();
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", read);
-      return () => window.removeEventListener("resize", read);
-    }
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref, enabled]);
-  return w;
-}
-
-function buildTabletRows(layout, width) {
-  const isShown = (id) => {
-    if (id === "analyticsSummary") return !!layout.pinned.analyticsSummary;
-    return !(layout.hidden || {})[id];
-  };
-  const base = width >= TABLET_LANDSCAPE_MIN_W ? TABLET_ROWS_LANDSCAPE : TABLET_ROWS_PORTRAIT;
-  const rows = [];
-  if (isShown("analyticsSummary")) rows.push({ h: 200, items: [["analyticsSummary", 12]] });
-  base.forEach((row) => {
-    const items = row.items.filter(([id]) => isShown(id));
-    if (!items.length) return;
-    const total = items.reduce((n, [, sp]) => n + sp, 0);
-    let used = 0;
-    const fitted = items.map(([id, sp], i) => {
-      const span = i === items.length - 1 ? 12 - used : Math.max(2, Math.round((12 * sp) / total));
-      used += span;
-      return [id, span];
-    });
-    rows.push({ h: row.h, items: fitted });
-  });
-  return rows;
-}
-
-function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, onExpand, tablet = false }) {
+function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, onExpand, tabletCols = 0 }) {
   const gridRef = useRef(null);
-  const tabletWidth = useElementWidth(gridRef, tablet && !editable);
-  const visible = layout.order.filter((id) => {
+  let visible = layout.order.filter((id) => {
     if (id === "analyticsSummary") return !!layout.pinned.analyticsSummary;
     return !(layout.hidden || {})[id];
   });
+  // Tablet layout (read-only view only): its own order + sizes, so rows are tidy and equal height.
+  // The user's saved desktop sizes/order in state.layout are NOT touched.
+  const tabletPlan = !editable && tabletCols >= 2 ? planTabletLayout(visible, tabletCols) : null;
+  if (tabletPlan) visible = tabletPlan.order;
 
   const handleDropOnto = (draggedId, overId) => {
     if (!onReorder || draggedId === overId) return;
@@ -9705,43 +9678,11 @@ function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, on
     onReorder(newOrder);
   };
 
-  if (tablet && !editable) {
-    // The grid is magnified by --btl-tablet-zoom, so judge portrait/landscape by the un-zoomed width.
-    const zoomVar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--btl-tablet-zoom")) || 1;
-    const rows = buildTabletRows(layout, (tabletWidth ? window.innerWidth : 800) / zoomVar);
-    let n = 0;
-    return (
-      <div
-        ref={gridRef}
-        className="btl-tablet-grid"
-        style={{
-          display: "grid", gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
-          gap: GRID_GAP, paddingBottom: 14,
-        }}
-      >
-        {rows.flatMap((row) => row.items.map(([id, span]) => (
-          <ResizableWidgetTile
-            key={id}
-            id={id}
-            index={n++}
-            size={{ w: 50, h: row.h }}
-            tabletSpan={span}
-            editable={false}
-            gridRef={gridRef}
-            onExpand={onExpand}
-          >
-            {widgets[id]}
-          </ResizableWidgetTile>
-        )))}
-      </div>
-    );
-  }
-
   return (
     <div
       ref={gridRef}
       style={{
-        display: "grid", gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`,
+        display: "grid", gridTemplateColumns: tabletPlan ? `repeat(${tabletCols}, minmax(0, 1fr))` : `repeat(${GRID_COLS}, 1fr)`, // tablet: only 2-3 real columns (the 100-column desktop grid needs >= ~1200px because of its 12px gaps)
         gridAutoRows: `${ROW_UNIT}px`, gridAutoFlow: "row dense",
         gap: GRID_GAP, paddingBottom: 6,
       }}
@@ -9751,7 +9692,7 @@ function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, on
           key={id}
           id={id}
           index={i}
-          size={normalizeSize(layout.sizes[id])}
+          size={tabletPlan ? tabletPlan.sizes[id] : normalizeSize(layout.sizes[id])}
           editable={editable}
           gridRef={gridRef}
           onResize={onResize}
@@ -15610,35 +15551,23 @@ function BTLDashboardInner() {
   // drives the button's spin + expanding ripple burst, and (via key) the
   // 3D card-flip transition on the widget content below it.
   const [swapPulse, setSwapPulse] = useState(0);
-  const isMobileView = useIsMobileView(); // this update: gates which of desktop/mobile trees actually mounts (perf)
-  // Tablet Mode (this update): replaces the old "Desktop Mode". Only ever shown on a tablet
-  // (touch device, short side 500-999px). It is ON by default there; the header button ->
-  // 4s animation -> switches it off/on. The flag lives in localStorage and
-  // app/layout.jsx's head script mirrors it onto <html data-btl-tablet="1"> on every load.
-  // Phones and desktops never see the button and never get the tablet layout.
-  const [tabletCapable, setTabletCapable] = useState(false);
-  const [tabletOn, setTabletOn] = useState(false);
-  // Shown in the phone-layout top bar on any screen whose short side is >= 500px (a tablet that
-  // detection missed). Real phones (< 500px) never see it, so the phone UI stays untouched.
-  const [tabletOffer, setTabletOffer] = useState(false);
-  const [deskFx, setDeskFx] = useState(null); // null | { to: boolean }
-  useEffect(() => {
-    const sync = () => {
-      setTabletCapable(isTabletDevice());
-      setTabletOn(isTabletModeActive());
-      try { setTabletOffer(Math.min(window.screen.width, window.screen.height) >= 500); } catch (e) { /* ignore */ }
-    };
-    sync();
-    window.addEventListener("btl-tablet-change", sync);
-    window.addEventListener("resize", sync);
-    return () => {
-      window.removeEventListener("btl-tablet-change", sync);
-      window.removeEventListener("resize", sync);
-    };
-  }, []);
+  // View mode (this update): "phone" | "tablet" | "desktop". Phone = the mobile tree, exactly as
+  // before. Tablet = the desktop tree with a tablet-specific header + widget grid (see
+  // WidgetGrid `tabletCols` and .btl-tablet-header). Desktop = unchanged. See tabletMode.js.
+  const viewInfo = useViewMode();
+  const isMobileView = viewInfo.mode === "phone"; // gates which of desktop/mobile trees actually mounts (perf)
+  const isTabletView = viewInfo.mode === "tablet";
+  // Tablet Mode button (tablet header only): 4s animation, then the layout flips.
+  const [tabletFx, setTabletFx] = useState(null); // null | { to: boolean }
   const toggleTabletMode = useCallback(() => {
-    setDeskFx((cur) => (cur ? cur : { to: !tabletOn }));
-  }, [tabletOn]);
+    setTabletFx((cur) => (cur ? cur : { to: !isTabletView }));
+  }, [isTabletView]);
+  // Lets app/layout.jsx's <=768px body-background rule skip tablets (see .btl-tablet-body).
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    document.body.classList.toggle("btl-tablet-body", isTabletView);
+    return () => document.body.classList.remove("btl-tablet-body");
+  }, [isTabletView]);
   // Step 7 — mobile radial nav. Only "widget" kind items (Daily Goal, Entry Goals,
   // Life Big Goals, Clock & Alarm, Life Rules, Timer, Time Table, Calendar) need this:
   // they don't have a full-screen or modal presentation today, so selecting one opens
@@ -16329,7 +16258,7 @@ function BTLDashboardInner() {
 
   return (
     <DashboardThemeCtx.Provider value={dashTheme}>
-    <div ref={dashboardRootRef} className="btl-app-root" style={{
+    <div ref={dashboardRootRef} className={"btl-app-root" + (isTabletView ? " btl-tablet-active" : "")} style={{
       fontFamily: "Inter, system-ui, sans-serif", background: dashTheme.bg, color: dashTheme.text,
       height: "100%", maxHeight: "100%", borderRadius: 14, padding: 14, position: "relative", overflow: "hidden",
       border: `1px solid #ece7d8`, fontSize: 11, boxSizing: "border-box",
@@ -16430,6 +16359,16 @@ function BTLDashboardInner() {
            same feel as the Friend Celebration VS screen's hover bubble,
            done here in pure CSS (elastic easing) since these rows are
            deeply nested motion/drag components already. */
+        /* ---- Tablet header (this update) — only exists while the tablet layout is active
+           (class added in JSX), so phone + desktop never see these rules. Row 1: title, pills
+           and the icon buttons; row 2: Earn / Spend side by side; row 3: streaks + rings spread
+           evenly across the full width. ---- */
+        .btl-tablet-header { gap: 8px 8px !important; margin-bottom: 10px !important; align-items: center !important; }
+        .btl-tablet-header .btl-hd-spacer { display: none !important; }
+        .btl-tablet-header .btl-hd-icons { order: 5; margin-left: auto; gap: 6px !important; }
+        .btl-tablet-header .btl-hd-money { order: 6; flex: 1 1 100% !important; flex-direction: row !important; gap: 8px !important; }
+        .btl-tablet-header .btl-hd-money > * { flex: 1 1 0 !important; justify-content: center !important; min-width: 0; }
+        .btl-tablet-header .btl-hd-stats { order: 7; flex: 1 1 100% !important; justify-content: space-between !important; gap: 6px !important; }
         /* ---- Settings panel (this update) — desktop keeps its single wrapping
            row of chips (the group wrappers vanish via display:contents); the
            phone layout is defined in the max-width:768px block further down. ---- */
@@ -16488,46 +16427,8 @@ function BTLDashboardInner() {
           --btl-radial-dark: #403d39;
         }
         .btl-mobile-topbar, .btl-mobile-statsrow, .btl-mobile-dial-home, .btl-mobile-analytics-summary, .btl-mobile-quickgoals { display: none; }
-        /* ---------------- Tablet Mode header (tablets only) ----------------
-           Everything here is keyed off <html data-btl-tablet="1">, which app/layout.jsx only
-           sets on a touch device whose short side is 600-999px. Phones and desktops never get
-           that attribute, so none of these rules can ever match there. The desktop header JSX
-           is the same; the wrapper divs below are display:contents (invisible) everywhere else.
-             wide tablet  (> 1000px):  row 1 = title, goals, money, pills, icons, profile
-                                       row 2 = save / streaks ........ rings
-             portrait tablet (<= 1000px, e.g. Acer One 8): 3 tidy rows
-                                       row 1 = title, goals, money ............ profile
-                                       row 2 = memor / life story / fitness .... icon buttons
-                                       row 3 = save / streaks .................. rings        */
-        .btl-hdr-break { display: none; }
-        html[data-btl-tablet="1"] .btl-desktop-header { column-gap: 8px !important; row-gap: 8px !important; align-items: center !important; }
-        html[data-btl-tablet="1"] .btl-desktop-header { zoom: var(--btl-tablet-zoom, 1); }
-        html[data-btl-tablet="1"] .btl-hdr-spacer { display: none !important; }
-        html[data-btl-tablet="1"] .btl-hdr-right { display: contents !important; }
-        html[data-btl-tablet="1"] .btl-hdr-title { order: 1; }
-        html[data-btl-tablet="1"] .btl-hdr-goals { order: 2; }
-        html[data-btl-tablet="1"] .btl-hdr-money { order: 3; }
-        html[data-btl-tablet="1"] .btl-hdr-pills { display: flex !important; align-items: center; gap: 6px; order: 4; }
-        html[data-btl-tablet="1"] .btl-hdr-icons { order: 5; gap: 10px !important; }
-        html[data-btl-tablet="1"] .btl-hdr-profile { order: 6; margin-left: auto; }
-        html[data-btl-tablet="1"] .btl-hdr-break1 { display: none; }
-        html[data-btl-tablet="1"] .btl-hdr-break2 { display: block; flex: 0 0 100%; height: 0; order: 7; }
-        html[data-btl-tablet="1"] .btl-hdr-stats { display: flex !important; align-items: center; gap: 10px; order: 8; }
-        html[data-btl-tablet="1"] .btl-hdr-rings { display: flex !important; align-items: center; gap: 14px; order: 9; margin-left: auto; }
-        @media (max-width: 1000px) {
-          html[data-btl-tablet="1"] .btl-hdr-profile { order: 4; }
-          html[data-btl-tablet="1"] .btl-hdr-break1 { display: block; flex: 0 0 100%; height: 0; order: 5; }
-          html[data-btl-tablet="1"] .btl-hdr-pills { order: 6; }
-          html[data-btl-tablet="1"] .btl-hdr-icons { order: 7; margin-left: auto; }
-          html[data-btl-tablet="1"] .btl-hdr-break2 { order: 8; }
-          html[data-btl-tablet="1"] .btl-hdr-stats { order: 9; }
-          html[data-btl-tablet="1"] .btl-hdr-rings { order: 10; }
-        }
-        /* Bigger, easier touch targets for the tablet header + widget action buttons. */
-        html[data-btl-tablet="1"] .btl-desktop-header .btl-oval-btn { padding-top: 6px !important; padding-bottom: 6px !important; }
-
         @media (max-width: 768px) {
-          .btl-desktop-header { display: none !important; }
+          .btl-desktop-header:not(.btl-tablet-header) { display: none !important; }
           /* Step 6 — same #c0d6df override as app/layout.jsx's <body>, applied to this
              card too so there's no gap between the two backgrounds. This intentionally
              overrides the user's own Settings > Theme > Dashboard background color choice
@@ -16535,9 +16436,9 @@ function BTLDashboardInner() {
              top/bottom bar colors already hardcoded into RadialDialMenu.jsx and
              RadialPanel.jsx. Desktop keeps the customizable dashTheme.bg exactly as
              before; nothing here touches that inline style or the value it reads from. */
-          .btl-app-root { background: var(--btl-radial-bg) !important; }
-          .btl-desktop-only-fab { display: none !important; }
-          .btl-desktop-only-grid { display: none !important; }
+          .btl-app-root:not(.btl-tablet-active) { background: var(--btl-radial-bg) !important; }
+          .btl-desktop-only-fab:not(.btl-tablet-fab) { display: none !important; }
+          .btl-desktop-only-grid:not(.btl-tablet-grid) { display: none !important; }
           /* The dial's own area is now just a fixed strip reserved for the orb (76px orb + its 28px bottom
              gap + a little air); the quick card above takes ALL the remaining height instead of leaving it empty. */
           .btl-mobile-dial-home { display: block !important; flex: 0 0 auto; height: calc(116px + env(safe-area-inset-bottom, 0px)); min-height: 0; }
@@ -16545,7 +16446,7 @@ function BTLDashboardInner() {
             display: flex; align-items: center; justify-content: space-between;
             flex-shrink: 0; padding: calc(6px + env(safe-area-inset-top, 0px)) 2px 6px;
           }
-          .btl-mobile-quicknav { display: flex; align-items: center; gap: 6px; }
+          .btl-mobile-quicknav { display: flex; align-items: center; gap: 8px; }
           .btl-mobile-quicknav-btn {
             width: 36px; height: 36px; min-width: 40px; min-height: 40px; border: none; border-radius: 50%;
             background: var(--btl-radial-dark); color: #fffcf2; display: flex; align-items: center;
@@ -16632,15 +16533,11 @@ function BTLDashboardInner() {
       `}</style>
 
       <ShineOverlay active={shine} />
-      {deskFx && (
-        <DesktopModeFx
-          kind={deskFx.to ? "tablet" : "normal"}
-          onApply={() => {
-            writeTabletMode(deskFx.to);
-            // Phone-layout tree is still mounted (viewport not widened yet): reload once so the tablet layout loads cleanly.
-            if (deskFx.to) setTimeout(() => { try { if (window.innerWidth <= 768) window.location.reload(); } catch (e) { /* ignore */ } }, 700);
-          }}
-          onDone={() => setDeskFx(null)}
+      {tabletFx && (
+        <TabletModeFx
+          kind={tabletFx.to ? "tablet" : "standard"}
+          onApply={() => { writeTabletFlag(tabletFx.to ? "on" : "off"); }}
+          onDone={() => setTabletFx(null)}
         />
       )}
       <Confetti active={confetti} />
@@ -16651,7 +16548,7 @@ function BTLDashboardInner() {
           Wrapping rather than editing QuickNavFab itself keeps it byte-for-byte identical
           for desktop. */}
       {!isMobileView && (
-      <div className="btl-desktop-only-fab">
+      <div className={"btl-desktop-only-fab" + (isTabletView ? " btl-tablet-fab" : "")}>
         <QuickNavFab
           tab={tab} setTab={setTab}
           focusMode={focusMode} setFocusMode={setFocusMode}
@@ -16715,11 +16612,6 @@ function BTLDashboardInner() {
               <button type="button" className="btl-mobile-quicknav-btn" aria-label="Fitness" onClick={() => setTab("fitness")}>
                 <Dumbbell size={17} />
               </button>
-              {tabletOffer && (
-                <button type="button" className="btl-mobile-quicknav-btn" aria-label="Tablet Mode" title="Tablet Mode" onClick={toggleTabletMode}>
-                  <Tablet size={17} />
-                </button>
-              )}
             </div>
             <div style={{ position: "relative" }}>
               <ProfileButton user={fbUser} open={profileOpen} onToggle={() => setProfileOpen((v) => !v)} />
@@ -16900,9 +16792,8 @@ function BTLDashboardInner() {
                styles, same everything — only a className was added so mobile (<=768px)
                can hide it via CSS. It still renders pixel-identical on desktop. */}
           {!isMobileView && (
-          <div className="btl-desktop-header" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8, flexShrink: 0 }}>
+          <div className={"btl-desktop-header" + (isTabletView ? " btl-tablet-header" : "")} style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8, flexShrink: 0 }}>
             <motion.div
-              className="btl-hdr-title"
               animate={{ scale: [1, 1.025, 1] }}
               transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut" }}
               style={{ position: "relative", display: "inline-flex" }}
@@ -16915,8 +16806,8 @@ function BTLDashboardInner() {
               />
               <Oval style={{ background: C.dark, color: C.bg, borderColor: C.dark, fontSize: 16, fontWeight: 900, position: "relative" }}>Byound The Life</Oval>
             </motion.div>
-            <Oval className="btl-hdr-goals" title="Coming soon" style={{ opacity: 0.55, cursor: "not-allowed" }}>Goals</Oval>
-            <div className="btl-hdr-money" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <Oval title="Coming soon" style={{ opacity: 0.55, cursor: "not-allowed" }}>Goals</Oval>
+            <div className="btl-hd-money" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <Oval title="Coming soon" style={{ cursor: "not-allowed", justifyContent: "flex-start", background: hexToRgba("#4a7c59", 0.16), borderColor: "#4a7c59", color: "#4a7c59" }}>
                 Total Earn Money life :-&nbsp;
                 <span style={{ fontWeight: 900, color: "#4a7c59", background: "#4a7c5930", padding: "2px 9px", borderRadius: 999, marginLeft: 4 }}>
@@ -16930,12 +16821,10 @@ function BTLDashboardInner() {
                 </span>
               </Oval>
             </div>
-            <div className="btl-hdr-pills" style={{ display: "contents" }}>
             <Oval className="btl-oval-btn" onClick={() => setMemOpen(true)} style={{ cursor: "pointer", background: C.blue, borderColor: C.blue, color: C.dark }}><BookOpen size={11} style={{ marginRight: 4 }} />memor</Oval>
             <Oval className="btl-oval-btn" onClick={() => setTab("lifeStory")} style={{ cursor: "pointer", background: "#b083f0", borderColor: "#b083f0", color: "#fff" }}><Pencil size={11} style={{ marginRight: 4 }} />life story</Oval>
             <Oval className="btl-oval-btn" onClick={() => setTab("fitness")} style={{ cursor: "pointer", background: "#e85d4c", borderColor: "#e85d4c", color: "#fff" }}><Dumbbell size={11} style={{ marginRight: 4 }} />fitness</Oval>
-            </div>
-            <div className="btl-hdr-icons" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div className="btl-hd-icons" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <GlowIconButton icon={Target} label="Focus Mode" active={focusMode} color={C.accent} onClick={() => setFocusMode((v) => !v)} />
               <GlowIconButton icon={Sparkles} label="Share Journey" color="#b083f0" onClick={() => setShowShare(true)} />
               <GlowIconButton icon={Settings} label="Setting" color={dashTheme.text} onClick={() => openSettings()} />
@@ -16955,34 +16844,23 @@ function BTLDashboardInner() {
               </div>
               <GlowIconButton icon={BarChart3} label="Analytics" active={tab === "analytics"} color="#4f5d75" onClick={() => setTab("analytics")} />
               <GlowIconButton icon={LayoutGrid} label="Layout" active={tab === "layout"} color={C.dark} onClick={() => setTab("layout")} />
-              {tabletCapable && (
-                <GlowIconButton
-                  icon={tabletOn ? Monitor : Tablet}
-                  label={tabletOn ? "Normal Mode" : "Tablet Mode"}
-                  active={tabletOn} color="#2a9d8f" onClick={toggleTabletMode}
-                />
+              {viewInfo.touchTablet && (
+                <GlowIconButton icon={Tablet} label="Tablet Mode" active={isTabletView} color="#2a9d8f" onClick={toggleTabletMode} />
               )}
             </div>
 
-            {/* Tablet header only: invisible line-breaks that split the header into tidy rows. */}
-            <div className="btl-hdr-break btl-hdr-break1" />
-            <div className="btl-hdr-break btl-hdr-break2" />
 
-            <div className="btl-hdr-spacer" style={{ flex: 1 }} />
+            <div className="btl-hd-spacer" style={{ flex: 1 }} />
 
-            <div className="btl-hdr-right" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div className="btl-hdr-stats" style={{ display: "contents" }}>
+            <div className="btl-hd-stats" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <SaveStatus status={saveStatus} />
               <DayStreakBadge streak={state.streak} accent={C.accent} dark={theme.analyticsSummaryColors.streak || C.dark} />
               <ActiveStreaksBadge count={activeStreakCount} dark={theme.analyticsSummaryColors.streak || C.dark} />
-              </div>
-              <div className="btl-hdr-rings" style={{ display: "contents" }}>
               <RingStat pct={dailyPct} label="Daily Goal" sub="Staytus" color={theme.analyticsSummaryColors.daily || C.accent} textColor={theme.analyticsSummaryColors.text || undefined} />
               <RingStat pct={extryPct} label="Extry Goal" sub="Staytus" color={theme.analyticsSummaryColors.extry || C.blue} textColor={theme.analyticsSummaryColors.text || undefined} />
               <RingStat pct={overallPct} label="Goal" color={theme.analyticsSummaryColors.overall || dashTheme.text || C.dark} textColor={theme.analyticsSummaryColors.text || undefined} />
               <RingStat pct={timeTablePct} label="Time Table" sub="Staytus" color={theme.analyticsSummaryColors.timeTable || "#8a6fd6"} textColor={theme.analyticsSummaryColors.text || undefined} />
-              </div>
-              <div className="btl-hdr-profile" style={{ position: "relative" }}>
+              <div style={{ position: "relative" }}>
                 <ProfileButton user={fbUser} open={profileOpen} onToggle={() => setProfileOpen((v) => !v)} />
                 <ProfilePopup
                   user={fbUser} open={profileOpen} onClose={() => setProfileOpen(false)}
@@ -17032,15 +16910,9 @@ function BTLDashboardInner() {
                    the JSX and WidgetGrid call are untouched, just newly wrapped so mobile
                    can hide it via CSS. */}
               {!isMobileView && (
-              <div className="btl-desktop-only-grid" style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+              <div className={"btl-desktop-only-grid" + (isTabletView ? " btl-tablet-grid" : "")} style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
                 <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }} className="btl-scroll">
-                  {tabletOn ? (
-                    <div style={{ zoom: "var(--btl-tablet-zoom, 1)" }}>
-                      <WidgetGrid layout={state.layout} widgets={widgetsMap} onExpand={setExpandedWidgetId} tablet />
-                    </div>
-                  ) : (
-                    <WidgetGrid layout={state.layout} widgets={widgetsMap} onExpand={setExpandedWidgetId} />
-                  )}
+                  <WidgetGrid layout={state.layout} widgets={widgetsMap} onExpand={setExpandedWidgetId} tabletCols={isTabletView ? viewInfo.cols : 0} />
                 </div>
               </div>
               )}
