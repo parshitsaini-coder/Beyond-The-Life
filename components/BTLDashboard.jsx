@@ -16,7 +16,7 @@ import {
   ArrowLeftRight, Droplets, Tablet,
 } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ComposedChart, Bar, Area, Legend, PieChart, Pie, Cell } from "recharts";
-import { motion, AnimatePresence, Reorder, animate, useDragControls } from "framer-motion";
+import { motion, AnimatePresence, Reorder, animate, useDragControls, useMotionValue, useSpring } from "framer-motion";
 import { createPortal } from "react-dom";
 import { useAuth, signOutUser, signInWithGoogle } from "@/lib/AuthContext";
 import { loadStateFromFirestore, saveStateToFirestore } from "@/lib/btlStorage";
@@ -9619,6 +9619,25 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
   const effective = liveSize || size;
   const interacting = !!liveSize || !!dragPos;
 
+  /* ---- Widget FX (this update) — 3D tilt + press ripple on every widget ----
+     rx / ry are framer-motion values (no React re-render per mouse move);
+     springs give the tilt its weighty, "glass slab" settle. Tilt only on a
+     real mouse (hover:hover + fine pointer), never while arranging the
+     layout, and never for prefers-reduced-motion. */
+  const rx = useMotionValue(0);
+  const ry = useMotionValue(0);
+  const srx = useSpring(rx, { stiffness: 220, damping: 20, mass: 0.6 });
+  const sry = useSpring(ry, { stiffness: 220, damping: 20, mass: 0.6 });
+  const tiltOk = useRef(false);
+  useEffect(() => {
+    try {
+      tiltOk.current =
+        window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch { tiltOk.current = false; }
+  }, []);
+  const [ripple, setRipple] = useState(null); // {k, x, y} — re-keyed each press so the CSS animation replays
+
   /* ---- resize (bottom-right corner = width + height; tablet side pills = width only) ---- */
   const handleResizeDown = (e, mode = "corner") => {
     const rect = gridRef.current?.getBoundingClientRect();
@@ -9702,6 +9721,18 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
     const rect = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
     e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    if (tiltOk.current && !editable && !interacting && rect.width > 0 && rect.height > 0) {
+      // Big cards tilt less (a 600px-tall card at 7° would swing its corners a long way).
+      const amp = Math.max(2.2, Math.min(6, 1700 / Math.max(rect.width, rect.height)));
+      ry.set(((e.clientX - rect.left) / rect.width - 0.5) * 2 * amp);
+      rx.set(-((e.clientY - rect.top) / rect.height - 0.5) * 2 * amp);
+    }
+  };
+  const handleCardLeave = () => { rx.set(0); ry.set(0); };
+  const handleCardDown = (e) => {
+    if (editable) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setRipple({ k: (ripple?.k || 0) + 1, x: e.clientX - rect.left, y: e.clientY - rect.top });
   };
 
   return (
@@ -9710,13 +9741,23 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
       data-widget-id={id}
       className="btl-widget-card"
       onMouseMove={handleCardMouseMove}
-      initial={{ opacity: 0, y: 14, scaleY: 0.94 }}
-      animate={{ opacity: 1, y: 0, scaleY: 1 }}
-      whileHover={interacting ? undefined : { scale: 1.012, boxShadow: "0 16px 34px rgba(37,36,34,0.18)", transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
-      transition={interacting ? { duration: 0 } : { duration: 0.4, delay: Math.min(index, 6) * 0.05, ease: [0.22, 1, 0.36, 1] }}
+      onMouseLeave={handleCardLeave}
+      onPointerDown={handleCardDown}
+      initial={{ opacity: 0, y: 26, scale: 0.93 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      whileHover={interacting ? undefined : { scale: 1.014, boxShadow: "0 18px 38px rgba(37,36,34,0.22)", transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
+      transition={interacting
+        ? { duration: 0 }
+        : {
+            // Spring pop-in, staggered across the whole grid (this update).
+            opacity: { duration: 0.45, delay: Math.min(index, 9) * 0.055, ease: [0.22, 1, 0.36, 1] },
+            default: { type: "spring", stiffness: 240, damping: 22, delay: Math.min(index, 9) * 0.055 },
+          }}
       style={{
         gridColumn: `span ${effective.w}`, gridRow: `span ${rowSpanForHeight(effective.h)}`, height: effective.h,
-        minWidth: 0, minHeight: 0, display: "flex", position: "relative", transformOrigin: "top center",
+        minWidth: 0, minHeight: 0, display: "flex", position: "relative", transformOrigin: "center center",
+        rotateX: srx, rotateY: sry, transformPerspective: 900,
+        "--wfx-delay": `${(index * 0.95).toFixed(2)}s`,
         outline: editable ? `1px dashed ${interacting ? C.accent : "rgba(64,61,57,0.25)"}` : "none",
         outlineOffset: 2, borderRadius: 8,
         x: dragPos ? dragPos.x : 0, y: dragPos ? dragPos.y : 0,
@@ -9725,6 +9766,10 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
       }}
     >
       {children}
+      {/* Widget FX overlays (this update): a periodic glass glint + the press ripple.
+          Both are pointer-events:none, transform/opacity only, and clipped by the card. */}
+      {!editable && <span className="btl-wfx-glint" aria-hidden="true" />}
+      {ripple && <span key={ripple.k} className="btl-wfx-ripple" aria-hidden="true" style={{ left: ripple.x, top: ripple.y }} />}
       {editable && (
         <>
           {tabletCols >= 2 && (
@@ -16594,10 +16639,14 @@ function BTLDashboardInner() {
           cursor-reactive rim light and click shockwaves. It is portalled into
           <body> as one fixed canvas, clipped so it never paints over the panel.
           Follows the same Setting → Background switch / colours / speed as the
-          liquid background, and is skipped on phones (no gutter there). */}
+          liquid background, and is skipped on phones (no gutter there).
+          Tablet mode (this update): the panel runs edge-to-edge there, so
+          `inset` pulls the animated frame 8px INSIDE the panel (its own empty
+          padding band) — the effect shows with or without an outer gutter. */}
       {state.liquidBg?.enabled !== false && !isMobileView && (
         <SideAmbientFx
           containerRef={dashboardRootRef}
+          inset={isTabletView ? 8 : 0}
           dark={hexLuminance(dashTheme.bg) < 0.5}
           colors={state.liquidBg?.colors}
           speed={state.liquidBg?.speed}
@@ -16661,6 +16710,50 @@ function BTLDashboardInner() {
           opacity: 0; transition: opacity 260ms ease;
         }
         .btl-widget-card:hover::before { opacity: 1; }
+        /* ================= Widget FX (this update) — every dashboard widget =================
+           1) cursor-following glowing border ring (hover devices only)
+           2) periodic glass glint sweeping across each card (staggered per card)
+           3) press ripple at the pointer
+           4) list rows pop in one after another (also when a new row is added)
+           All transform/opacity (compositor-only), NO blur/backdrop-filter (app-wide rule),
+           paused while the dashboard scrolls, trimmed by prefers-reduced-motion. */
+        @media (hover: hover) and (pointer: fine) {
+          .btl-widget-card::after {
+            content: ""; position: absolute; inset: 0; border-radius: 8px; padding: 1.5px; z-index: 7; pointer-events: none;
+            background: radial-gradient(170px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.95), rgba(252,163,17,0.8) 36%, rgba(152,193,217,0.4) 58%, transparent 76%);
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+            opacity: 0; transition: opacity 260ms ease;
+          }
+          .btl-widget-card:hover::after { opacity: 1; }
+        }
+        @keyframes btlWfxGlint { 0%, 62% { transform: translateX(-170%) skewX(-18deg); } 100% { transform: translateX(430%) skewX(-18deg); } }
+        .btl-wfx-glint {
+          position: absolute; top: -10%; bottom: -10%; left: 0; width: 30%; z-index: 7; pointer-events: none;
+          background: linear-gradient(100deg, transparent 0%, rgba(255,255,255,0.26) 50%, transparent 100%);
+          transform: translateX(-170%) skewX(-18deg);
+          animation: btlWfxGlint 10.5s cubic-bezier(.4,0,.2,1) infinite; animation-delay: var(--wfx-delay, 0s);
+        }
+        /* cards that already ship their own sheen (Life Big Goals / Life Rules) skip the extra glint */
+        .btl-widget-card:has(.btl-tl-sheen) > .btl-wfx-glint { display: none; }
+        html[data-btl-scrolling="1"] .btl-wfx-glint { animation-play-state: paused; }
+        @keyframes btlWfxRipple { 0% { transform: scale(0.4); opacity: 0.9; } 100% { transform: scale(15); opacity: 0; } }
+        .btl-wfx-ripple {
+          position: absolute; z-index: 7; pointer-events: none; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+          border: 2px solid rgba(252,163,17,0.85); background: radial-gradient(circle, rgba(255,255,255,0.55), transparent 70%);
+          animation: btlWfxRipple 680ms cubic-bezier(.16,1,.3,1) forwards;
+        }
+        @keyframes btlWfxRowIn { from { opacity: 0; transform: translateX(-14px) scale(0.97); } to { opacity: 1; transform: none; } }
+        .btl-widget-card .btl-goal-row { animation: btlWfxRowIn 440ms cubic-bezier(.22,1,.36,1) backwards; }
+        .btl-widget-card .btl-goal-row:nth-child(2) { animation-delay: 60ms; }
+        .btl-widget-card .btl-goal-row:nth-child(3) { animation-delay: 120ms; }
+        .btl-widget-card .btl-goal-row:nth-child(4) { animation-delay: 180ms; }
+        .btl-widget-card .btl-goal-row:nth-child(5) { animation-delay: 240ms; }
+        .btl-widget-card .btl-goal-row:nth-child(6) { animation-delay: 300ms; }
+        .btl-widget-card .btl-goal-row:nth-child(7) { animation-delay: 360ms; }
+        .btl-widget-card .btl-goal-row:nth-child(8) { animation-delay: 420ms; }
+        .btl-widget-card .btl-goal-row:nth-child(9) { animation-delay: 480ms; }
+        .btl-widget-card .btl-goal-row:nth-child(10) { animation-delay: 540ms; }
         /* ---- Life Big Goals / Life Rules — pro-max animated widgets ----
            Everything here is transform/opacity (compositor) except the
            border-beam's angle variable (a tiny ring repaint). Pauses while the

@@ -109,12 +109,13 @@ function buildPerimeter(R, r, thick) {
   return { pts, cum, L };
 }
 
-export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = true, disabled = false }) {
+export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = true, disabled = false, inset = 0 }) {
   const canvasRef = useRef(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const palKey = Array.isArray(colors) && colors.length === 4 ? colors.join("|") : FALLBACK.join("|");
   const spd = Number.isFinite(speed) && speed > 0 ? speed : 1;
+  const inn = Number.isFinite(inset) && inset > 0 ? Math.min(inset, 14) : 0;
 
   useEffect(() => {
     if (!mounted || disabled) return undefined;
@@ -127,6 +128,7 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
     const pal = palKey.split("|").map(hexRgb);
     const sprites = pal.map(makeSprite);
     const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 
     let W = 0, H = 0, dpr = 1;
     let raf = 0, timer = 0, alive = true, last = 0;
@@ -175,7 +177,7 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
         const z = 1 + Math.floor(Math.random() * 3);
         stars.push({ x, y, z, r: 0.35 + Math.random() * 0.45 * z, ph: Math.random() * TAU, w: rand(0.6, 2.4), big: Math.random() < 0.07, tint: Math.random() < 0.45 ? 1 + Math.floor(Math.random() * 4) : 0 });
       }
-      const nParts = clamp(Math.round(per.L / 26), 28, 120);
+      const nParts = clamp(Math.round(per.L / (coarse ? 38 : 26)), 24, coarse ? 80 : 120);
       for (let i = 0; i < nParts; i++) {
         parts.push({ s: Math.random() * per.L, v: rand(8, 42) * (Math.random() < 0.5 ? 1 : -1), ph: Math.random() * TAU, w: rand(0.25, 0.8), size: rand(1.1, 2.6), c: Math.floor(Math.random() * 4), tw: Math.random() * TAU, x: 0, y: 0, a: 0 });
       }
@@ -183,9 +185,13 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
     }
 
     function measure(force) {
-      const b = host.getBoundingClientRect();
+      const hb = host.getBoundingClientRect();
+      // `inn` (tablet mode) pulls the frame INSIDE the card: the card's own empty
+      // padding band becomes part of the animated frame, so the effect is visible
+      // even when the card runs edge-to-edge and there is no outer gutter.
+      const b = { left: hb.left + inn, top: hb.top + inn, width: hb.width - inn * 2, height: hb.height - inn * 2 };
       if (!force && Math.abs(b.left - R.x) < 0.5 && Math.abs(b.top - R.y) < 0.5 && Math.abs(b.width - R.w) < 0.5 && Math.abs(b.height - R.h) < 0.5) return;
-      R = { x: b.left, y: b.top, w: b.width, h: b.height, r: CORNER_R };
+      R = { x: b.left, y: b.top, w: b.width, h: b.height, r: Math.max(3, CORNER_R - inn) };
       thick = { t: Math.max(0, b.top), r: Math.max(0, W - (b.left + b.width)), b: Math.max(0, H - (b.top + b.height)), l: Math.max(0, b.left) };
       maxThick = Math.max(thick.t, thick.r, thick.b, thick.l);
       if (b.width < 40 || b.height < 40) { per = null; clipPath = null; rimPath = null; return; }
@@ -200,7 +206,7 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
 
     function resize() {
       W = window.innerWidth; H = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       canvas.style.width = W + "px"; canvas.style.height = H + "px";
       measure(true);
@@ -442,6 +448,7 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
       }
     }
     function onLeave() { mouse.valid = false; }
+    function onUp(e) { if (e.pointerType === "touch" || e.pointerType === "pen") mouse.valid = false; }
     function onDown(e) { rings.push({ x: e.clientX, y: e.clientY, age: 0, c: Math.floor(Math.random() * 4) }); pulse = 1; }
     function onVis() {
       if (document.hidden) { cancelAnimationFrame(raf); clearTimeout(timer); last = 0; }
@@ -456,6 +463,8 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
     else {
       window.addEventListener("pointermove", onMove, { passive: true });
       window.addEventListener("pointerdown", onDown, { passive: true });
+      window.addEventListener("pointerup", onUp, { passive: true });
+      window.addEventListener("pointercancel", onUp, { passive: true });
       document.documentElement.addEventListener("pointerleave", onLeave);
       document.addEventListener("visibilitychange", onVis);
       raf = requestAnimationFrame(tick);
@@ -467,11 +476,13 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVis);
       if (ro) ro.disconnect();
     };
-  }, [mounted, disabled, dark, palKey, spd, containerRef]);
+  }, [mounted, disabled, dark, palKey, spd, inn, containerRef]);
 
   if (!mounted || disabled) return null;
   return createPortal(
