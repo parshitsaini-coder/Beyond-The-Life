@@ -1,6 +1,5 @@
 "use client";
 import { ArrowLeft, User } from "lucide-react";
-import { lgInner } from "@/components/liquidGlass";
 
 /* ---------------- Step 5 — Top bar replacement ----------------
    Mobile-only top bar: Back (left) + Profile (right), nothing else.
@@ -40,7 +39,7 @@ export default function MobileTopBar({ onBack, onProfile, profilePhotoUrl }) {
           height: 40,
           borderRadius: "50%",
           border: "none",
-          background: "rgba(64,61,57,0.82)", ...lgInner(),
+          background: "#403d39",
           color: "#fffcf2",
           display: "flex",
           alignItems: "center",
@@ -58,7 +57,7 @@ export default function MobileTopBar({ onBack, onProfile, profilePhotoUrl }) {
           height: 40,
           borderRadius: "50%",
           border: "none",
-          background: "rgba(64,61,57,0.82)", ...lgInner(),
+          background: "#403d39",
           color: "#fffcf2",
           display: "flex",
           alignItems: "center",

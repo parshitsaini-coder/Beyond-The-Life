@@ -1,5 +1,4 @@
 "use client";
-import { lgFx, lgInner } from "@/components/liquidGlass";
 /* ============================================================
    ANALYTICS PRO — dark theme + motion layer for Analytics & Insights
    ------------------------------------------------------------
@@ -16,6 +15,7 @@ import { lgFx, lgInner } from "@/components/liquidGlass";
        CountUp, staggered section rise, animated bars (framer-motion API —
        identical to motion/react)
    ============================================================ */
+import { lgGlow, LG } from "@/components/liquidGlass";
 import { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import { motion, useReducedMotion, animate } from "framer-motion";
 import VanillaTilt from "vanilla-tilt";
@@ -30,9 +30,9 @@ export const AN = {
   faint: "var(--an-faint, #b3ac99)",
   line: "var(--an-line, #ece7d8)",
   track: "var(--an-track, #f0ece0)",
-  surface: "var(--an-surface, #fff)",
-  surfaceSolid: "var(--an-surface-solid, #fff)",
-  soft: "var(--an-soft, rgba(0,0,0,0.03))",
+  surface: `var(--an-surface, ${LG.sheenLight}, rgba(255,255,255,0.5))`,
+  surfaceSolid: "var(--an-surface-solid, rgba(255,255,255,0.9))",
+  soft: `var(--an-soft, ${LG.sheenLight}, rgba(255,255,255,0.28))`,
   good: "var(--an-good, #4a7c59)",
   warn: "var(--an-warn, #e07a5f)",
   bad: "var(--an-bad, #c0392b)",
@@ -46,9 +46,9 @@ const DARK_VARS = {
   "--an-faint": "#8893a8",
   "--an-line": "rgba(255,255,255,0.11)",
   "--an-track": "rgba(255,255,255,0.10)",
-  "--an-surface": "rgba(255,255,255,0.07)",
-  "--an-surface-solid": "#171c27",
-  "--an-soft": "rgba(255,255,255,0.05)",
+  "--an-surface": `${LG.sheenDark}, rgba(255,255,255,0.07)`,
+  "--an-surface-solid": "rgba(23,28,39,0.88)",
+  "--an-soft": `${LG.sheenDark}, rgba(255,255,255,0.04)`,
   "--an-good": "#6fd09a",
   "--an-warn": "#ff9179",
   "--an-bad": "#ff7b6e",
@@ -57,9 +57,9 @@ const DARK_VARS = {
 export const DARK_ROOT_STYLE = {
   ...DARK_VARS,
   position: "relative", isolation: "isolate", overflow: "hidden",
-  background: "rgba(13,16,22,0.62)", color: "#f3f5f9", ...lgFx({ sat: 1.4, bright: 1.1 }),
-  border: "1px solid rgba(255,255,255,0.18)",
-  boxShadow: "0 24px 60px rgba(0,0,0,0.42), inset 1.5px 1.5px 0 rgba(255,255,255,0.28), inset -1px -1px 0 rgba(255,255,255,0.08)",
+  background: `${LG.sheenDark}, rgba(13,16,22,0.62)`, color: "#f3f5f9",
+  border: `1px solid ${LG.borderDark}`,
+  boxShadow: `${LG.rimDark}, ${LG.liftDark}`,
   colorScheme: "dark",
 };
 export const DARK_BG_HEX = "#0d1016";
@@ -134,7 +134,7 @@ export function AnalyticsDecor() {
             key={i}
             animate={reduce ? undefined : { x: [0, b.dx, 0], y: [0, b.dy, 0], scale: [1, 1.12, 1] }}
             transition={{ duration: b.d, repeat: Infinity, ease: "easeInOut" }}
-            style={{ position: "absolute", left: b.x, top: b.y, width: b.w, height: b.w, borderRadius: "50%", background: `radial-gradient(circle, ${b.c}, transparent 68%)` }}
+            style={{ position: "absolute", left: b.x, top: b.y, width: b.w, height: b.w, borderRadius: "50%", background: `radial-gradient(circle, ${b.c}, transparent 68%)`, }}
           />
         ))}
       </div>
@@ -157,7 +157,7 @@ export function AnalyticsThemeToggle() {
   return (
     <div role="group" aria-label="Analytics theme" style={{
       display: "flex", position: "relative", padding: 2, borderRadius: 999, marginRight: 6,
-      background: dark ? "rgba(255,255,255,0.08)" : "rgba(64,61,57,0.08)", ...lgInner(),
+      background: dark ? "rgba(255,255,255,0.08)" : "rgba(64,61,57,0.08)",
       border: `1px solid ${dark ? "rgba(255,255,255,0.12)" : "rgba(64,61,57,0.12)"}`,
     }}>
       {opts.map(({ v, Icon, label }) => {

@@ -1,5 +1,4 @@
 "use client";
-import { lgInner } from "@/components/liquidGlass";
 import { Target } from "lucide-react";
 
 /* Orphaned control (Step 5 decision): Focus Mode isn't one of the 15
@@ -20,7 +19,7 @@ export default function FocusModeFab({ active, onToggle }) {
         height: 48,
         borderRadius: "50%",
         border: "none",
-        background: active ? "#fca311" : "rgba(255,252,242,0.62)", ...lgInner(),
+        background: active ? "#fca311" : "#fffcf2",
         color: active ? "#fff" : "#403d39",
         display: "flex",
         alignItems: "center",

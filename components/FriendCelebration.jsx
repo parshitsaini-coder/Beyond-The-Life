@@ -1,5 +1,5 @@
 "use client";
-import { lgFx, lgInner } from "@/components/liquidGlass";
+import { lgFill, LG } from "@/components/liquidGlass";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -42,13 +42,13 @@ const GLASSIC_TOKENS = {
   text: "#1c1c1e",
   muted: "rgba(28,28,30,0.55)",
   faint: "rgba(28,28,30,0.3)",
-  cardBg: "rgba(255,255,255,0.55)",
+  cardBg: `${LG.sheenLight}, rgba(255,255,255,0.5)`,
   cardBorder: "1px solid rgba(255,255,255,0.8)",
-  cardShadow: "8px 8px 18px rgba(163,177,198,0.45), -8px -8px 18px rgba(255,255,255,0.85)",
-  innerBg: "rgba(255,255,255,0.55)",
+  cardShadow: `${LG.rimLight}, ${LG.liftLight}`,
+  innerBg: `${LG.sheenLight}, rgba(255,255,255,0.45)`,
   innerBorder: "1px solid rgba(209,213,219,0.55)",
   chipBg: "rgba(0,0,0,0.05)",
-  inputBg: "rgba(255,255,255,0.8)",
+  inputBg: `${LG.sheenLight}, rgba(255,255,255,0.6)`,
   inputBorder: "1px solid rgba(190,196,206,0.9)",
   ringTrack: "rgba(28,28,30,0.1)",
   earnColor: "#2e7d32",
@@ -89,7 +89,7 @@ function Avatar({ name, photoURL, size = 48 }) {
     />
   ) : (
     <div style={{
-      width: size, height: size, borderRadius: "50%", background: C.accent, ...lgInner(), color: "#fff", flexShrink: 0,
+      width: size, height: size, borderRadius: "50%", background: C.accent, color: "#fff", flexShrink: 0,
       display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.4, fontWeight: 800,
       boxShadow: "0 4px 16px rgba(0,0,0,0.35)",
     }}>
@@ -289,11 +289,12 @@ function FriendHubView({ user, friendships, incoming, outgoing, onSelectFriend, 
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto", marginTop: 22, display: "flex", flexDirection: "column", gap: 22 }} className="btl-scroll">
         {/* invite */}
         <div style={{
-          background: ft.glassic ? GLASSIC_TOKENS.cardBg : "rgba(255,255,255,0.08)",
-          ...lgFx({ level: ft.glassic ? "strong" : "mid", sat: ft.glassic ? 1.8 : 1.5 }),
+          background: ft.glassic ? GLASSIC_TOKENS.cardBg : `${LG.sheenDark}, rgba(255,255,255,0.08)`,
+          
+          
           borderRadius: 16, padding: 16,
           border: ft.glassic ? GLASSIC_TOKENS.cardBorder : "1px solid rgba(255,255,255,0.14)",
-          boxShadow: ft.glassic ? GLASSIC_TOKENS.cardShadow : "none",
+          boxShadow: ft.glassic ? GLASSIC_TOKENS.cardShadow : `${LG.rimDark}, ${LG.liftDark}`,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10 }}>
             <UserPlus size={15} color={C.accent} />
@@ -312,7 +313,7 @@ function FriendHubView({ user, friendships, incoming, outgoing, onSelectFriend, 
               }}
             />
             <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={send} disabled={sending}
-              style={{ border: "none", background: C.accent, ...lgInner(), color: "#fff", borderRadius: 10, padding: "0 16px", fontWeight: 800, fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, opacity: sending ? 0.7 : 1 }}>
+              style={{ border: "none", background: C.accent, color: "#fff", borderRadius: 10, padding: "0 16px", fontWeight: 800, fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, opacity: sending ? 0.7 : 1 }}>
               {sending ? <Loader2 size={13} className="btl-spin" /> : <Send size={13} />} Invite
             </motion.button>
           </div>
@@ -406,7 +407,7 @@ function FriendHubView({ user, friendships, incoming, outgoing, onSelectFriend, 
                       <div style={{ fontSize: Math.round(12 * ft.scale), fontWeight: ft.bold ? 900 : 800, color: ft.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name}</div>
                       <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} disabled={busyId === u.uid}
                         onClick={() => sendToDiscoverUser(u)}
-                        style={{ border: "none", background: C.accent, ...lgInner(), color: "#fff", borderRadius: 999, padding: "5px 12px", fontWeight: 800, fontSize: 10.5, cursor: "pointer", display: "flex", alignItems: "center", gap: 5, flexShrink: 0, opacity: busyId === u.uid ? 0.7 : 1 }}>
+                        style={{ border: "none", background: C.accent, color: "#fff", borderRadius: 999, padding: "5px 12px", fontWeight: 800, fontSize: 10.5, cursor: "pointer", display: "flex", alignItems: "center", gap: 5, flexShrink: 0, opacity: busyId === u.uid ? 0.7 : 1 }}>
                         {busyId === u.uid ? <Loader2 size={11} className="btl-spin" /> : <UserPlus size={11} />} Request
                       </motion.button>
                     </div>
@@ -431,10 +432,11 @@ function FriendHubView({ user, friendships, incoming, outgoing, onSelectFriend, 
               <motion.div key={f.id} whileHover={{ y: -4, scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => onSelectFriend(f)}
                 style={{
                   cursor: "pointer", borderRadius: 14, padding: "14px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8,
-                  background: ft.glassic ? GLASSIC_TOKENS.cardBg : "rgba(255,255,255,0.08)",
-                  ...lgFx({ level: ft.glassic ? "strong" : "mid", sat: ft.glassic ? 1.8 : 1.5 }),
+                  background: ft.glassic ? GLASSIC_TOKENS.cardBg : `${LG.sheenDark}, rgba(255,255,255,0.08)`,
+                  
+                  
                   border: ft.glassic ? GLASSIC_TOKENS.cardBorder : "1px solid rgba(255,255,255,0.12)",
-                  boxShadow: ft.glassic ? GLASSIC_TOKENS.cardShadow : "none",
+                  boxShadow: ft.glassic ? GLASSIC_TOKENS.cardShadow : `${LG.rimDark}, ${LG.liftDark}`,
                 }}>
                 <Avatar name={f.name} photoURL={f.photoURL} size={48} />
                 <div style={{ fontSize: Math.round(11 * ft.scale), fontWeight: ft.bold ? 900 : 800, color: ft.text, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", width: "100%" }}>{f.name}</div>
@@ -660,10 +662,11 @@ function PlayerColumn({ side, name, photoURL, totalEarn, totalSpend, stats, dail
       transition={{ delay: 0.1, type: "spring", stiffness: 200, damping: 22 }}
       style={{
         borderRadius: 18, padding: 16, display: "flex", flexDirection: "column", gap: 12, minHeight: 0,
-        background: ft.glassic ? GLASSIC_TOKENS.cardBg : "rgba(255,255,255,0.06)",
-        ...lgFx({ level: ft.glassic ? "strong" : "mid", sat: ft.glassic ? 1.8 : 1.5 }),
+        background: ft.glassic ? GLASSIC_TOKENS.cardBg : `${LG.sheenDark}, rgba(255,255,255,0.08)`,
+        
+        
         border: ft.glassic ? `1px solid ${accent}55` : `1px solid ${accent}44`,
-        boxShadow: ft.glassic ? GLASSIC_TOKENS.cardShadow : "none",
+        boxShadow: ft.glassic ? GLASSIC_TOKENS.cardShadow : `${LG.rimDark}, ${LG.liftDark}`,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -760,7 +763,7 @@ function FriendVSView({ user, myState, myStats, friend, friendState, onBack, onO
           </span>
         </div>
         <motion.button whileHover={{ y: -2, scale: 1.06 }} whileTap={{ scale: 0.9 }} onClick={onOpenChat}
-          style={{ background: C.accent, ...lgInner(), border: "none", borderRadius: 999, padding: "7px 14px", color: "#fff", display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 11, fontWeight: 800 }}>
+          style={{ background: C.accent, border: "none", borderRadius: 999, padding: "7px 14px", color: "#fff", display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 11, fontWeight: 800 }}>
           <MessageCircle size={14} /> Chat
         </motion.button>
       </div>
@@ -859,7 +862,7 @@ function FriendChatModal({ user, friend, fsId, onClose }) {
     <motion.div
       className="btl-chat-overlay"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
-      style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 20, display: "flex", alignItems: "center", justifyContent: "center",  }}
+      style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 20, display: "flex", alignItems: "center", justifyContent: "center", }}
       onClick={onClose}
     >
       <motion.div
@@ -869,11 +872,12 @@ function FriendChatModal({ user, friend, fsId, onClose }) {
         transition={{ type: "spring", stiffness: 300, damping: 28 }}
         style={{
           width: "min(420px, 92vw)", height: "min(560px, 82vh)",
-          background: ft.glassic ? "rgba(246,247,249,0.74)" : "rgba(37,36,34,0.78)",
-          ...lgFx({ level: ft.glassic ? "strong" : "mid", sat: ft.glassic ? 1.8 : 1.8 }),
+          background: ft.glassic ? `${LG.sheenLight}, linear-gradient(160deg, rgba(255,255,255,0.7), rgba(238,240,243,0.62))` : `${LG.sheenDark}, rgba(37,36,34,0.62)`,
+          
+          
           border: ft.glassic ? "1px solid rgba(255,255,255,0.85)" : "1px solid rgba(255,255,255,0.18)",
           borderRadius: 22,
-          boxShadow: ft.glassic ? "0 30px 70px rgba(163,177,198,0.45), 0 2px 0 rgba(255,255,255,0.9) inset" : "0 30px 80px rgba(0,0,0,0.5)",
+          boxShadow: ft.glassic ? "0 30px 70px rgba(163,177,198,0.45), 0 2px 0 rgba(255,255,255,0.9) inset" : `${LG.rimDark}, 0 30px 80px rgba(0,0,0,0.5)`,
           display: "flex", flexDirection: "column", overflow: "hidden",
         }}
       >

@@ -1,5 +1,5 @@
 "use client";
-import { lgFx, lgInner } from "@/components/liquidGlass";
+import { lgFill, lgGlow } from "@/components/liquidGlass";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -112,9 +112,9 @@ function ProfileMini() {
               transition={{ type: "spring", stiffness: 380, damping: 28 }}
               style={{
                 position: "absolute", top: "calc(100% + 10px)", right: 0, width: 240, zIndex: 201,
-                background: "rgba(255,255,255,0.74)", ...lgFx({ level: "soft" }),
+                ...lgFill(255,255,255,0.92, { flat: true }), 
                 border: "1px solid rgba(255,255,255,0.7)", borderRadius: 16, padding: 16,
-                boxShadow: "0 20px 44px rgba(37,36,34,0.25)",
+                boxShadow: `${LG.rimLight}, 0 20px 44px rgba(37,36,34,0.25)`,
               }}
             >
               {user ? (
@@ -130,7 +130,7 @@ function ProfileMini() {
                   </div>
                   <button
                     onClick={() => { signOutUser(); setOpen(false); }}
-                    style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "1px solid rgba(192,57,43,0.35)", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#c0392b", borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 800, cursor: "pointer" }}
+                    style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "1px solid rgba(192,57,43,0.35)", background: "#fff", color: "#c0392b", borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 800, cursor: "pointer" }}
                   >
                     <LogOut size={14} /> Sign out
                   </button>
@@ -138,7 +138,7 @@ function ProfileMini() {
               ) : (
                 <button
                   onClick={() => { signInWithGoogle(); setOpen(false); }}
-                  style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: `1px solid ${CIRCLE}`, background: "rgba(255,255,255,0.58)", ...lgInner(), color: CIRCLE, borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 800, cursor: "pointer" }}
+                  style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: `1px solid ${CIRCLE}`, background: "#fff", color: CIRCLE, borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 800, cursor: "pointer" }}
                 >
                   <LogIn size={14} /> Continue with Google
                 </button>
@@ -167,7 +167,7 @@ function SoftBlobs() {
           transition={{ duration: b.dur, repeat: Infinity, ease: "easeInOut" }}
           style={{
             position: "absolute", top: b.top, left: b.left, width: b.size, height: b.size,
-            borderRadius: "50%", background: `radial-gradient(circle, ${b.color} 0%, transparent 68%)`, opacity: 0.5,
+            borderRadius: "50%", background: lgGlow(b.color, 70), opacity: 0.35,
           }}
         />
       ))}

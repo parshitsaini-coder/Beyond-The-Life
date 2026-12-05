@@ -1,103 +1,144 @@
-/* ==========================================================================
-   Liquid Glass — shared material (NO BLUR anywhere)
-   --------------------------------------------------------------------------
-   Apple's Liquid Glass is built from: a clear, tinted body, real refraction of
-   whatever sits behind it (content bends near the edges like a lens), a
-   specular highlight on the lit edge, and a thin bright rim. There is no frost
-   / no Gaussian blur in this implementation at all.
+/* ============================================================
+   LIQUID GLASS — one shared recipe for the whole app (NO BLUR)
+   ============================================================
+   Rule: nothing in BTL may blur what is behind it (no backdrop-filter,
+   no filter: blur()). Glass is built only from:
+     1. a see-through tinted fill (the liquid background stays crisp),
+     2. a diagonal sheen + a soft top-left specular highlight,
+     3. a bright rim (inset 1px edge) + a faint inner refraction edge,
+     4. a soft lifted shadow.
+   `lgFill()` is used by inline-style call sites, `LG_CSS` is the global
+   safety net (injected once from app/layout.jsx) that guarantees no
+   blur survives anywhere and that any leftover solid-white surface is
+   turned into the same glass.
+   ============================================================ */
 
-   Web mapping (the AppKit guide's NSGlassEffectView → CSS):
-     NSGlassEffectView.cornerRadius  → borderRadius on the element
-     NSGlassEffectView.tintColor     → the tinted translucent fill
-     NSGlassEffectContainerView      → neighbouring glass shares one lens map,
-                                       and sits inside one <LiquidGlassDefs/>
-     refraction                      → backdrop-filter: url(#btl-lg…) displacement
-     specular rim + sheen            → app/liquid-glass.css (keyed on --btl-lg*)
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 
-   Rules enforced by this file:
-     • No blur() in backdrop-filter or filter, ever.
-     • Browsers that cannot do url() backdrop filters (Safari/Firefox) fall back
-       to saturate()+brightness() only — still no blur.
-   ========================================================================== */
+/* Sheen layers (light glass). Painted ABOVE the tinted fill. */
+const SHEEN_LIGHT =
+  "radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.14) 38%, rgba(255,255,255,0) 62%), " +
+  "linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 42%, rgba(255,255,255,0.00) 58%, rgba(255,255,255,0.20) 100%)";
+/* Dark glass: the sheen is whiter-on-black, so keep it subtler. */
+const SHEEN_DARK =
+  "radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 40%, rgba(255,255,255,0) 64%), " +
+  "linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.02) 45%, rgba(255,255,255,0.00) 60%, rgba(255,255,255,0.08) 100%)";
 
-export const LG_FILTER_IDS = { soft: "btl-lg-soft", mid: "btl-lg", strong: "btl-lg-strong" };
+const RIM_LIGHT =
+  "inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.45), inset 2px 2px 6px rgba(255,255,255,0.35), inset -2px -2px 6px rgba(255,255,255,0.12)";
+const RIM_DARK =
+  "inset 0 1px 0 rgba(255,255,255,0.30), inset 0 -1px 0 rgba(255,255,255,0.08), inset 0 0 0 1px rgba(255,255,255,0.14), inset 2px 2px 6px rgba(255,255,255,0.10)";
 
-/* Displacement strength, as a fraction of the element's own box (SVG
-   primitiveUnits="objectBoundingBox"), so a small chip and a big panel both
-   get a proportionate lens instead of the same absolute pixel shift. */
-export const LG_SCALES = { soft: 0.04, mid: 0.07, strong: 0.11 };
+const LIFT_LIGHT = "0 14px 34px rgba(37,36,34,0.18), 0 2px 6px rgba(37,36,34,0.08)";
+const LIFT_DARK = "0 16px 38px rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.25)";
 
-let _supportsRefraction = null;
-export function lgSupportsRefraction() {
-  if (_supportsRefraction !== null) return _supportsRefraction;
-  if (typeof CSS === "undefined" || typeof CSS.supports !== "function") return false; // SSR: don't cache
-  try {
-    // Escape hatch for slow devices: localStorage.setItem("btl-lg-refraction","off") → saturate-only glass.
-    if (typeof localStorage !== "undefined" && localStorage.getItem("btl-lg-refraction") === "off") { _supportsRefraction = false; return false; }
-    _supportsRefraction =
-      CSS.supports("backdrop-filter", "url(#btl-lg) saturate(1)") ||
-      CSS.supports("-webkit-backdrop-filter", "url(#btl-lg) saturate(1)");
-  } catch (e) { _supportsRefraction = false; }
-  return _supportsRefraction;
+/* Raw layers, for callers that build their own style objects. */
+export const LG = {
+  sheenLight: SHEEN_LIGHT,
+  sheenDark: SHEEN_DARK,
+  rimLight: RIM_LIGHT,
+  rimDark: RIM_DARK,
+  liftLight: LIFT_LIGHT,
+  liftDark: LIFT_DARK,
+  borderLight: "rgba(255,255,255,0.78)",
+  borderDark: "rgba(255,255,255,0.22)",
+};
+
+/* Style fragment for a glass surface of any colour.
+   r,g,b  : tint colour (0-255)   a : wanted fill alpha (0-1)
+   opts.dark   : force dark/light recipe (default: guessed from r,g,b)
+   opts.flat   : true -> no outer drop shadow (for rows/chips inside a card)
+   Returns { background, boxShadow } — both plain longhand-safe values. */
+export function lgFill(r, g, b, a = 0.6, opts = {}) {
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const dark = opts.dark != null ? !!opts.dark : lum < 0.5;
+  /* No blur behind the glass, so keep enough body in the fill that text
+     stays readable over the animated background. */
+  const alpha = clamp(a, dark ? 0.42 : 0.5, 0.92);
+  const fill = `rgba(${r},${g},${b},${alpha})`;
+  const sheen = dark ? SHEEN_DARK : SHEEN_LIGHT;
+  const rim = dark ? RIM_DARK : RIM_LIGHT;
+  const lift = opts.flat ? "" : ", " + (dark ? LIFT_DARK : LIFT_LIGHT);
+  return {
+    background: `${sheen}, ${fill}`,
+    boxShadow: rim + lift,
+  };
 }
 
-/* Old Settings → Theme knob stored a blur radius (4–40px). Blur is gone, so the
-   same stored number now simply picks how strong the lens refraction is. */
-export function lgLevelFromAmount(n) {
-  const v = Number(n);
-  if (!Number.isFinite(v)) return "mid";
-  if (v < 14) return "soft";
-  if (v > 28) return "strong";
-  return "mid";
+/* Hex ("#rrggbb") convenience wrapper. */
+export function lgFillHex(hex, a = 0.6, opts = {}) {
+  const ok = typeof hex === "string" && /^#[0-9a-fA-F]{6}$/.test(hex);
+  const h = ok ? hex.slice(1) : "fffdf7";
+  return lgFill(parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), a, opts);
 }
 
-/* The backdrop-filter value. Never contains blur(). */
-export function lgBackdropValue(level = "mid", sat = 1.6, bright = 1.05) {
-  const id = LG_FILTER_IDS[level] || LG_FILTER_IDS.mid;
-  const refract = lgSupportsRefraction() ? `url(#${id}) ` : "";
-  return `${refract}saturate(${sat}) brightness(${bright})`;
+/* Soft glow made WITHOUT any blur filter: a radial gradient that fades to
+   transparent. Use as `background` on a round/oval div. */
+export function lgGlow(color, stop = 68) {
+  return `radial-gradient(closest-side, ${color}, transparent ${stop}%)`;
 }
 
-/* Spread into any style object to turn that element into a Liquid Glass
-   surface:  style={{ background: "rgba(255,255,255,0.4)", ...lgFx() }}
-   `--btl-lgx` = panel (CSS adds sheen + specular rim ring).
-   `--btl-lgs` = self-sufficient surface (glassCardStyle; rim comes from its own
-                 inset shadows so it also works on scrolling cards). */
-export function lgFx(opts) {
-  const o = opts || {};
-  const v = lgBackdropValue(o.level || "mid", o.sat ?? 1.6, o.bright ?? 1.05);
-  const out = { backdropFilter: v, WebkitBackdropFilter: v };
-  out[o.self ? "--btl-lgs" : "--btl-lgx"] = 1;
-  return out;
+/* ------------------------------------------------------------
+   Global safety net (injected once). Order matters:
+   1. kill every backdrop blur, incl. framer-motion animated ones
+   2. kill every inline `filter: blur(...)`
+   3. any leftover solid white / cream inline surface -> liquid glass
+   ------------------------------------------------------------ */
+/* Inline styles reach the DOM in two spellings: React's server HTML keeps the
+   source text ("background:#fff"), while the browser re-serialises anything
+   set later ("background: rgb(255, 255, 255)"). Match both. */
+const LIGHT_SPELLINGS = [
+  "rgb(255, 255, 255)", "rgb(255, 253, 247)", "rgb(255, 252, 242)", "rgb(254, 252, 244)",
+  "rgb(250, 248, 240)", "rgb(247, 248, 250)", "rgb(238, 241, 245)",
+  "#fff", "#ffffff", "#fffdf7", "#fffcf2", "#fefcf4", "#faf8f0", "#f7f8fa", "#eef1f5", "white",
+];
+const DARK_SPELLINGS = ["rgb(37, 36, 34)", "rgb(64, 61, 57)", "#252422", "#403d39"];
+const ACCENT_SPELLINGS = ["rgb(252, 163, 17)", "#fca311"];
+const sel = (list, extra = "") =>
+  ["background", "background-color"]
+    .flatMap((prop) => list.flatMap((w) => [`[style*="${prop}: ${w}"]${extra}`, `[style*="${prop}:${w}"]${extra}`]))
+    .join(",\n");
+/* Elements we never want to restyle: tiny round knobs/dots, form checkmarks,
+   swatches that must stay a true colour. */
+const KEEP = ':not([style*="border-radius: 50%"]):not([data-lg-keep])';
+
+export const LG_CSS = `
+/* 1 — no backdrop blur, anywhere, ever */
+*, *::before, *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* 2 — no blur filter, anywhere (decorative glows are drawn with radial
+   gradients instead, see lgGlow) */
+[style*="blur("] { filter: none !important; }
+
+/* 3 — solid white/cream surfaces become liquid glass */
+${sel(LIGHT_SPELLINGS, KEEP)} {
+  background-color: rgba(255,255,255,0.46) !important;
+  background-image: ${SHEEN_LIGHT} !important;
+  box-shadow: ${RIM_LIGHT} !important;
+  border-color: rgba(255,255,255,0.7) !important;
+}
+/* 4 — solid dark / accent buttons get a glass sheen + bright top edge
+   (colour kept, so contrast and meaning stay the same) */
+${sel(DARK_SPELLINGS, KEEP)} {
+  background-image: ${SHEEN_DARK} !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.12) !important;
+}
+${sel(ACCENT_SPELLINGS, KEEP)} {
+  background-image: ${SHEEN_LIGHT} !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 1px rgba(255,255,255,0.22) !important;
 }
 
-/* Inner pieces that sit ON a glass panel (chips, inputs, inner cards, buttons).
-   A child of a backdrop-filter element can only "see" its parent's own surface,
-   so a second lens there would cost GPU time and show nothing — these get the
-   tint + sheen + specular rim only (all from app/liquid-glass.css), no filter. */
-export function lgInner() {
-  return { "--btl-lgx": 1 };
+/* Reusable class for any new element: <div className="btl-lg"> */
+.btl-lg {
+  background: ${SHEEN_LIGHT}, rgba(255,253,247,0.58);
+  border: 1px solid ${LG.borderLight};
+  box-shadow: ${RIM_LIGHT}, ${LIFT_LIGHT};
 }
-
-/* ---- displacement-map builders (used by <LiquidGlassDefs/>) ----
-   Two gradients — red = horizontal shift, green = vertical shift — neutral
-   (128) in the middle and pushing inward at the edges so the backdrop is only
-   ever sampled from inside the element. Pure gradients: no filter, no blur. */
-function ramp(ch) {
-  const pts = [];
-  const N = 8;
-  for (let i = 0; i <= N; i++) { const t = i / N; pts.push([0.22 * t, Math.round(128 + 127 * (1 - t) * (1 - t))]); }
-  for (let i = 0; i <= N; i++) { const t = i / N; pts.push([0.78 + 0.22 * t, Math.round(128 - 128 * t * t)]); }
-  return pts.map(([off, v]) => {
-    const h = v.toString(16).padStart(2, "0");
-    const col = ch === "r" ? `#${h}0000` : `#00${h}00`;
-    return `<stop offset='${off.toFixed(3)}' stop-color='${col}'/>`;
-  }).join("");
+.btl-lg-dark {
+  background: ${SHEEN_DARK}, rgba(24,26,32,0.56);
+  border: 1px solid ${LG.borderDark};
+  box-shadow: ${RIM_DARK}, ${LIFT_DARK};
 }
-export function lgMapDataUri(ch) {
-  const x2 = ch === "r" ? 1 : 0, y2 = ch === "r" ? 0 : 1;
-  const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' preserveAspectRatio='none'><defs>" +
-    `<linearGradient id='g' x1='0' y1='0' x2='${x2}' y2='${y2}'>${ramp(ch)}</linearGradient></defs>` +
-    "<rect width='100' height='100' fill='url(#g)'/></svg>";
-  return "data:image/svg+xml," + encodeURIComponent(svg);
-}
+`;

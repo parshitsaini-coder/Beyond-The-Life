@@ -1,4 +1,5 @@
 "use client";
+import { lgGlow } from "@/components/liquidGlass";
 import { useId, useMemo } from "react";
 import { usePrefersReducedMotion, useIsCoarsePointer } from "@/components/LiquidBackground";
 
@@ -62,6 +63,7 @@ const SPLASH_DROPLETS = 6;
 const ORB_HUES = ["46,181,204", "34,211,168", "56,142,230"]; // blue/teal RGB triples
 
 export default function LiquidOrbButton({ size = 76, active = false, pulse = null, pull = null }) {
+  const gooId = useId();
   const reduced = usePrefersReducedMotion();
   const coarse = useIsCoarsePointer();
 
@@ -107,6 +109,15 @@ export default function LiquidOrbButton({ size = 76, active = false, pulse = nul
         pointerEvents: "none",
       }}
     >
+      <svg width="0" height="0" style={{ position: "absolute" }}>
+        <defs>
+          <filter id={gooId}>
+            <feGaussianBlur in="SourceGraphic" stdDeviation={coarse ? "5" : "6"} result="blur" />
+            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -11" result="goo" />
+          </filter>
+        </defs>
+      </svg>
+
       {/* Deep base wash — gives the blobs a dark "depth" to glow out of,
           same idea as the reference image's dark backdrop, scoped to
           just this circle rather than the whole screen. */}
@@ -126,6 +137,7 @@ export default function LiquidOrbButton({ size = 76, active = false, pulse = nul
         style={{
           position: "absolute",
           inset: "-25%",
+          filter: `url(#${gooId})`,
           transform: `translate(${massShiftX}px, ${massShiftY}px)`,
           transition: pullT === 0 ? "transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)" : "none",
         }}
@@ -144,7 +156,7 @@ export default function LiquidOrbButton({ size = 76, active = false, pulse = nul
               transformOrigin: "0% 50%",
               transform: `rotate(${pullAngle + 180}deg) scaleX(${0.35 + pullT * 0.65})`,
               borderRadius: "50% 50% 45% 45% / 60% 60% 40% 40%",
-              background: `radial-gradient(circle at 30% 40%, rgba(${ORB_HUES[0]},${0.9 * pullT}), rgba(${ORB_HUES[2]},${0.3 * pullT}) 55%, rgba(${ORB_HUES[2]},0) 80%)`,
+              background: `radial-gradient(circle at 30% 40%, rgba(${ORB_HUES[0]},${0.9 * pullT}), rgba(${ORB_HUES[2]},${0.3 * pullT}) 75%)`,
               opacity: 0.55 + pullT * 0.45,
             }}
           />
@@ -161,7 +173,7 @@ export default function LiquidOrbButton({ size = 76, active = false, pulse = nul
                 height: size * (0.62 + i * 0.06),
                 left: pos.left,
                 top: pos.top,
-                background: `radial-gradient(circle at 35% 32%, rgba(${hue},0.95), rgba(${hue},0.4) 48%, rgba(${hue},0) 72%)`,
+                background: `radial-gradient(circle at 35% 32%, rgba(${hue},0.95), rgba(${hue},0.35) 70%)`,
                 mixBlendMode: "screen",
                 opacity: active ? 1 : 0.9,
                 transform: active ? "scale(0.94)" : "scale(1)",

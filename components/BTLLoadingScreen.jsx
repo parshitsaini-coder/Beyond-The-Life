@@ -1,5 +1,4 @@
 "use client";
-import { lgInner } from "@/components/liquidGlass";
 /* ---------------- BTL LOADING SCREEN — "arrow hits the bullseye" ----------------
    Full-screen cinematic loading animation, built entirely with SVG + framer-motion
    (already a project dependency — no new installs needed):
@@ -88,6 +87,13 @@ export default function BTLLoadingScreen({
               <stop offset="60%" stopColor={bg} stopOpacity="0" />
               <stop offset="100%" stopColor={dark} stopOpacity="0.08" />
             </radialGradient>
+            <filter id="btl-glow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="6" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
 
           <rect x="0" y="0" width="1000" height="600" fill="url(#btl-vignette)" />
@@ -100,6 +106,7 @@ export default function BTLLoadingScreen({
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeDasharray="6 10"
+            filter="url(#btl-glow)"
             animate={{ pathLength: [0, 1, 1, 1], opacity: [0, 0.6, 0.6, 0] }}
             transition={{
               duration: PERIOD, repeat: Infinity, ease: "linear",
@@ -181,8 +188,9 @@ export default function BTLLoadingScreen({
             <line x1="545" y1="300" x2="565" y2="300" stroke="#e8563c" strokeWidth="3" />
           </motion.g>
 
-          {/* Ghost energy-trail copy of the arrow (faded duplicate) */}
+          {/* Ghost energy-trail copy of the arrow (soft blurred duplicate) */}
           <motion.g
+            filter="url(#btl-glow)"
             style={{ opacity: 0.35 }}
             animate={{ x: XK, y: YK, rotate: RK, scale: SK }}
             transition={{
@@ -225,7 +233,7 @@ export default function BTLLoadingScreen({
             <motion.div
               animate={{ x: ["-100%", "100%"] }}
               transition={{ duration: PERIOD, repeat: Infinity, ease: "linear" }}
-              style={{ width: "50%", height: "100%", background: accent, ...lgInner(), borderRadius: 999 }}
+              style={{ width: "50%", height: "100%", background: accent, borderRadius: 999 }}
             />
           </div>
         </div>
