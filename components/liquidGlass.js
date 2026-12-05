@@ -54,7 +54,7 @@ export function lgFill(r, g, b, a = 0.6, opts = {}) {
   const dark = opts.dark != null ? !!opts.dark : lum < 0.5;
   /* No blur behind the glass, so keep enough body in the fill that text
      stays readable over the animated background. */
-  const alpha = clamp(a, dark ? 0.42 : 0.5, 0.92);
+  const alpha = clamp(a, dark ? 0.55 : 0.66, 0.92);
   const fill = `rgba(${r},${g},${b},${alpha})`;
   const sheen = dark ? SHEEN_DARK : SHEEN_LIGHT;
   const rim = dark ? RIM_DARK : RIM_LIGHT;
@@ -114,7 +114,7 @@ export const LG_CSS = `
 
 /* 3 — solid white/cream surfaces become liquid glass */
 ${sel(LIGHT_SPELLINGS, KEEP)} {
-  background-color: rgba(255,255,255,0.46) !important;
+  background-color: rgba(255,255,255,0.7) !important;
   background-image: ${SHEEN_LIGHT} !important;
   box-shadow: ${RIM_LIGHT} !important;
   border-color: rgba(255,255,255,0.7) !important;

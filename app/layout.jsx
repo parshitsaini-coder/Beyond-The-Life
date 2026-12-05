@@ -2,6 +2,7 @@ import { AuthProvider } from "@/lib/AuthContext";
 import PWARegister from "@/components/PWARegister";
 import InstallPrompt from "@/components/InstallPrompt";
 import { LG_CSS } from "@/components/liquidGlass";
+import ContrastGuard from "@/components/ContrastGuard";
 
 export const metadata = {
   title: "Byound The Life",
@@ -85,6 +86,7 @@ export default function RootLayout({ children }) {
             add at the root — every existing page renders exactly the same,
             just with these two invisible-until-relevant components mounted
             alongside it. */}
+        <ContrastGuard />
         <PWARegister />
         <InstallPrompt />
       </body>

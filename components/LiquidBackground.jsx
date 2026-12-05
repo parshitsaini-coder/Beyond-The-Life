@@ -144,6 +144,12 @@ function ParticleFluidCanvas({ reduced, coarse, dark, palette, speed }) {
 
     let t = 0;
     function tick() {
+      // Scroll smoothness: while any panel is being scrolled, skip the whole
+      // frame (no physics, no redraw) so the main thread stays free for scrolling.
+      if (typeof document !== "undefined" && document.documentElement.dataset.btlScrolling === "1") {
+        rafRef.current = requestAnimationFrame(tick);
+        return;
+      }
       t += 0.008 * speed;
       ctx.clearRect(0, 0, width, height);
       const ptr = pointerRef.current;
@@ -226,6 +232,26 @@ export default function LiquidBackground({ dark = false, colors, speed = 1 }) {
   const gradientDur = useMemo(() => 26 / safeSpeed, [safeSpeed]);
   const gooId = useMemo(() => `btl-goo-${Math.random().toString(36).slice(2, 9)}`, []);
 
+  // Scroll smoothness: flag <html data-btl-scrolling="1"> while ANY element is
+  // scrolling (capture phase catches non-bubbling scroll events from every panel),
+  // and clear it 140ms after the last scroll event. CSS below pauses the heavy
+  // blob/goo/gradient animations while the flag is set, then they resume.
+  useEffect(() => {
+    const root = document.documentElement;
+    let timer = null;
+    const onScroll = () => {
+      if (root.dataset.btlScrolling !== "1") root.dataset.btlScrolling = "1";
+      clearTimeout(timer);
+      timer = setTimeout(() => { delete root.dataset.btlScrolling; }, 140);
+    };
+    document.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    return () => {
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      clearTimeout(timer);
+      delete root.dataset.btlScrolling;
+    };
+  }, []);
+
   return (
     <div style={{ position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none", overflow: "hidden" }}>
       {/* SVG goo filter — melts the blobs together where they overlap */}
@@ -258,7 +284,7 @@ export default function LiquidBackground({ dark = false, colors, speed = 1 }) {
       {/* 2. Liquid Blob — goo-merged morphing blobs */}
       <div
         aria-hidden="true"
-        style={{ position: "absolute", inset: 0, filter: `url(#${gooId})`, opacity: dark ? 0.45 : 0.55 }}
+        style={{ position: "absolute", inset: 0, filter: `url(#${gooId})`, opacity: dark ? 0.45 : 0.55, transform: "translateZ(0)", willChange: "transform" }}
       >
         {[0, 1, 2, 3, 4].map((i) => {
           const hue = PALETTE[i % PALETTE.length];
@@ -313,6 +339,8 @@ export default function LiquidBackground({ dark = false, colors, speed = 1 }) {
           75%  { transform: translate(-26%, -16%) scale(1.1); }
           100% { transform: translate(0px, 0px) scale(1); }
         }
+        html[data-btl-scrolling="1"] .btl-liquid-gradient,
+        html[data-btl-scrolling="1"] .btl-liquid-blob { animation-play-state: paused !important; }
         @media (prefers-reduced-motion: reduce) {
           .btl-liquid-gradient, .btl-liquid-blob { animation: none !important; }
         }

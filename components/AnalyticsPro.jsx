@@ -30,7 +30,7 @@ export const AN = {
   faint: "var(--an-faint, #b3ac99)",
   line: "var(--an-line, #ece7d8)",
   track: "var(--an-track, #f0ece0)",
-  surface: `var(--an-surface, ${LG.sheenLight}, rgba(255,255,255,0.5))`,
+  surface: `var(--an-surface, ${LG.sheenLight}, rgba(255,255,255,0.7))`,
   surfaceSolid: "var(--an-surface-solid, rgba(255,255,255,0.9))",
   soft: `var(--an-soft, ${LG.sheenLight}, rgba(255,255,255,0.28))`,
   good: "var(--an-good, #4a7c59)",
@@ -57,7 +57,7 @@ const DARK_VARS = {
 export const DARK_ROOT_STYLE = {
   ...DARK_VARS,
   position: "relative", isolation: "isolate", overflow: "hidden",
-  background: `${LG.sheenDark}, rgba(13,16,22,0.62)`, color: "#f3f5f9",
+  background: `${LG.sheenDark}, rgba(13,16,22,0.78)`, color: "#f3f5f9",
   border: `1px solid ${LG.borderDark}`,
   boxShadow: `${LG.rimDark}, ${LG.liftDark}`,
   colorScheme: "dark",

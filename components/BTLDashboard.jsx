@@ -284,7 +284,7 @@ function glassCardStyle(cardBg, borderColor) {
      never blurs what is behind the card. */
   const isDark = hexLuminance(cardBg || "#fffdf7") < 0.5;
   const opts = ACTIVE_GLASS_OPTS;
-  const alpha = opts && Number.isFinite(opts.opacity) ? opts.opacity : (isDark ? 0.56 : 0.62);
+  const alpha = opts && Number.isFinite(opts.opacity) ? opts.opacity : (isDark ? 0.64 : 0.72);
   const soft = !!(opts && opts.soft);
   const fill = lgFillHex(cardBg || "#fffdf7", alpha, { dark: isDark });
   const style = {
@@ -16931,8 +16931,8 @@ function BTLDashboardInner() {
                    the JSX and WidgetGrid call are untouched, just newly wrapped so mobile
                    can hide it via CSS. */}
               {!isMobileView && (
-              <div className={"btl-desktop-only-grid" + (isTabletView ? " btl-tablet-grid" : "")} style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-                <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }} className="btl-scroll">
+              <div className={"btl-desktop-only-grid" + (isTabletView ? " btl-tablet-grid" : "")} style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
+                <div style={{ flex: 1, minHeight: 0, height: "100%", overflowY: "auto", overscrollBehavior: "contain", scrollbarGutter: "stable" }} className="btl-scroll">
                   <WidgetGrid layout={state.layout} widgets={widgetsMap} onExpand={setExpandedWidgetId} tabletCols={isTabletView ? viewInfo.cols : 0} />
                 </div>
               </div>
