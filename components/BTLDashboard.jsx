@@ -26,6 +26,7 @@ import LiquidBackground, { LIQUID_BG_DEFAULT_COLORS } from "@/components/LiquidB
 import { isCustomSoundId, customSoundUrl, customSoundName, loadCustomSounds, useCustomSounds, addCustomSound, removeCustomSound, CUSTOM_SOUND_MAX_BYTES } from "@/components/customSounds";
 import RadialDialMenu from "@/components/RadialDialMenu";
 import TabletModeFx from "@/components/TabletModeFx";
+import MoneyProWidgets from "@/components/MoneyPro";
 import { useViewMode, writeTabletFlag } from "@/components/tabletMode";
 import RadialPanel from "@/components/RadialPanel";
 import {
@@ -7667,7 +7668,7 @@ function DeepMoneyWidgets({ state, mc, entries, onOpenPhoto }) {
    Category breakdown (donut + ranked list), an earn-vs-spend trend chart
    with a 7/14/30-day range toggle, and a scrollable recent-activity feed
    built from state.moneyEntries (individual Add-money popup submissions). */
-function MoneyManagementTab({ state, onClose, onResetData }) {
+function MoneyManagementTab({ state, update, onClose, onResetData }) {
   const [range, setRange] = useState(14); // 7 | 14 | 30
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -7933,6 +7934,8 @@ function MoneyManagementTab({ state, onClose, onResetData }) {
             </div>
           )}
         </div>
+
+        {update && <MoneyProWidgets state={state} update={update} />}
 
         <DeepMoneyWidgets state={state} mc={mc} entries={entries} onOpenPhoto={setDeepLightbox} />
       </div>
@@ -16570,7 +16573,7 @@ function BTLDashboardInner() {
         </div>
       ) : tab === "money" ? (
         <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
-          <MoneyManagementTab state={state} onClose={() => setTab(moneyReturnTabRef.current)} onResetData={resetMoneyData} />
+          <MoneyManagementTab state={state} update={update} onClose={() => setTab(moneyReturnTabRef.current)} onResetData={resetMoneyData} />
         </div>
       ) : tab === "lifeStory" ? (
         <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
