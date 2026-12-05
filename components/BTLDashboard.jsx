@@ -27,6 +27,7 @@ import LiquidBackground, { LIQUID_BG_DEFAULT_COLORS } from "@/components/LiquidB
 import { isCustomSoundId, customSoundUrl, customSoundName, loadCustomSounds, useCustomSounds, addCustomSound, removeCustomSound, CUSTOM_SOUND_MAX_BYTES } from "@/components/customSounds";
 import RadialDialMenu from "@/components/RadialDialMenu";
 import TabletModeFx from "@/components/TabletModeFx";
+import SideAmbientFx from "@/components/SideAmbientFx";
 import MoneyProWidgets from "@/components/MoneyPro";
 import {
   AN, DARK_ROOT_STYLE, DARK_BG_HEX, AnalyticsThemeProvider, useAnalyticsTheme, useAnalyticsDark,
@@ -5138,9 +5139,15 @@ function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeSco
       transition={{ type: "spring", stiffness: 340, damping: 28 }}
       style={{
         width: "min(92%, 900px)", maxHeight: "88%",
-        background: isDraggingModal ? "#fbfaf5" : "rgba(255,255,255,0.68)",
-        
-        
+        // Opaque base (this update): with the app-wide "no blur" rule the old
+        // 68%-white fill let the dashboard behind (Daily Goals, Time Table...)
+        // show straight through the panel. Keep the glass *look* via the sheen
+        // gradient on top, but sit it on a solid cream colour so nothing
+        // behind the panel is readable.
+        backgroundColor: "#f6f3ea",
+        backgroundImage: isDraggingModal
+          ? "none"
+          : "radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.15) 40%, rgba(255,255,255,0) 65%), linear-gradient(135deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0) 55%)",
         border: "1px solid rgba(255,255,255,0.6)", borderRadius: 14,
         boxShadow: "0 12px 36px rgba(37,36,34,0.18)",
         display: "flex", flexDirection: "column", overflow: "hidden",
@@ -9561,6 +9568,32 @@ function MoveHandle({ onPointerDown, onPointerMove, onPointerUp, dragging, big }
   );
 }
 
+/* ---------------- LEFT / RIGHT EDGE RESIZE HANDLE (tablet edit mode) ----------------
+   A tall pill centred on the widget's left or right edge. Drag it to make the widget
+   narrower / wider: the RIGHT pill follows your finger to the right, the LEFT pill widens
+   the widget when you pull it to the left. Same pointer-capture pattern as the corner grip. */
+function SideHandle({ side, onPointerDown, onPointerMove, onPointerUp }) {
+  return (
+    <div
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      title={side === "left" ? "Drag left/right to change width" : "Drag left/right to change width"}
+      className="btl-side-handle"
+      style={{
+        position: "absolute", top: "50%", [side]: 3, transform: "translateY(-50%)",
+        width: 26, height: 64, zIndex: 12, display: "flex", alignItems: "center", justifyContent: "center",
+        cursor: "ew-resize", touchAction: "none",
+        background: "rgba(255,255,255,0.94)", border: `1px solid ${C.text}`, borderRadius: 13,
+        color: C.dark, boxShadow: "0 2px 8px rgba(37,36,34,0.25)",
+      }}
+    >
+      <GripVertical size={16} style={{ pointerEvents: "none" }} />
+    </div>
+  );
+}
+
 /* ---------------- SINGLE RESIZABLE WIDGET TILE ----------------
    Wraps one widget in the grid. While `editable` (Layout tab), shows:
    - a corner ResizeHandle (bottom-right) you can drag: width is
@@ -9586,8 +9619,8 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
   const effective = liveSize || size;
   const interacting = !!liveSize || !!dragPos;
 
-  /* ---- resize (bottom-right corner) ---- */
-  const handleResizeDown = (e) => {
+  /* ---- resize (bottom-right corner = width + height; tablet side pills = width only) ---- */
+  const handleResizeDown = (e, mode = "corner") => {
     const rect = gridRef.current?.getBoundingClientRect();
     if (!rect || !rect.width) return;
     e.preventDefault();
@@ -9598,6 +9631,7 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
       startW: size.w, startH: size.h,
       containerWidth: rect.width,
       cols: tabletCols,
+      mode, // "corner" | "left" | "right"
     };
     setLiveSize({ ...size });
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -9605,8 +9639,9 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
   const handleResizeMove = (e) => {
     const d = resizeRef.current;
     if (!d || e.pointerId !== d.pointerId) return;
-    const deltaX = e.clientX - d.startX;
-    const deltaY = e.clientY - d.startY;
+    // Left pill: pulling LEFT widens (so flip the sign). Side pills never change the height.
+    const deltaX = (d.mode === "left" ? -1 : 1) * (e.clientX - d.startX);
+    const deltaY = d.mode === "corner" ? e.clientY - d.startY : 0;
     // Width follows the pointer continuously — GRID_COLS=100 means each
     // grid unit is ~1% of the container's width, so this reads as smooth,
     // free-form resizing (same feel as height) rather than snapping in
@@ -9616,7 +9651,7 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
     const colPitch = d.cols ? (d.containerWidth + GRID_GAP) / d.cols : 0;
     const rawFraction = d.startW / GRID_COLS + deltaX / d.containerWidth;
     const w = d.cols
-      ? Math.min(d.cols, Math.max(1, Math.round(d.startW + deltaX / colPitch)))
+      ? Math.min(d.cols, Math.max(TABLET_MIN_UNITS, Math.round(d.startW + deltaX / colPitch)))
       : Math.min(GRID_COLS, Math.max(MIN_WIDGET_W, Math.round(rawFraction * GRID_COLS)));
     // Height stays free-form (px), just clamped to a sane range.
     const h = Math.min(MAX_WIDGET_H, Math.max(MIN_WIDGET_H, Math.round(d.startH + deltaY)));
@@ -9697,6 +9732,19 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
                never ticks a goal / opens a popup by accident while arranging. Vertical page
                scroll still works through it (pan-y). Handles sit above this (zIndex 12). */
             <div className="btl-tablet-edit-shield" aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 4, touchAction: "pan-y", borderRadius: 8 }} />
+          )}
+          {tabletCols >= 2 && (
+            <>
+              <SideHandle side="left" onPointerDown={(e) => handleResizeDown(e, "left")} onPointerMove={handleResizeMove} onPointerUp={handleResizeUp} />
+              <SideHandle side="right" onPointerDown={(e) => handleResizeDown(e, "right")} onPointerMove={handleResizeMove} onPointerUp={handleResizeUp} />
+            </>
+          )}
+          {tabletCols >= 2 && liveSize && (
+            <div aria-hidden="true" style={{
+              position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 20, pointerEvents: "none",
+              padding: "6px 14px", borderRadius: 999, background: "rgba(37,36,34,0.9)", color: "#fffcf2",
+              fontSize: 14, fontWeight: 800, boxShadow: "0 6px 18px rgba(0,0,0,0.35)", whiteSpace: "nowrap",
+            }}>{Math.round((liveSize.w / tabletCols) * 100)}% · {liveSize.h}px</div>
           )}
           <MoveHandle big={tabletCols >= 2} onPointerDown={handleMoveDown} onPointerMove={handleMoveMove} onPointerUp={handleMoveUp} dragging={!!dragPos} />
           <ResizeHandle big={tabletCols >= 2} onPointerDown={handleResizeDown} onPointerMove={handleResizeMove} onPointerUp={handleResizeUp} />
@@ -9823,6 +9871,11 @@ function WidgetExpandModal({ title, onClose, children }) {
    so there are no holes or ragged edges (the tablet grid has only 2-3 real columns). Hidden widgets are skipped, a
    pinned Analytics Summary gets its own full-width row, and a last row with
    fewer widgets simply stretches to fill the width. */
+/* Tablet grid resolution: 12 units divide evenly into both 2 and 3 columns, so widgets can be
+   resized in ~8% steps (left/right pills + corner) while the auto plan still lands on clean
+   column boundaries. Min width = 3 units (25%) so a widget can't be squeezed unusable. */
+const TABLET_UNITS = 12;
+const TABLET_MIN_UNITS = 3;
 const TABLET_ORDER_2 = ["bigGoals", "lifeRules", "dailyGoals", "extryGoals", "timeTable", "clock", "water", "focusTimer", "earnMoney", "calendar", "analyticsSummary"];
 const TABLET_ORDER_3 = ["bigGoals", "lifeRules", "clock", "dailyGoals", "extryGoals", "timeTable", "water", "focusTimer", "earnMoney", "calendar", "analyticsSummary"];
 const TABLET_PREF_H = { bigGoals: 200, lifeRules: 200, dailyGoals: 360, extryGoals: 360, timeTable: 400, clock: 340, water: 470, focusTimer: 380, earnMoney: 340, calendar: 340, analyticsSummary: 280 };
@@ -9872,12 +9925,18 @@ function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, on
     if (custom) {
       const savedOrder = (custom.order || []).filter((id) => tabletPlan.order.includes(id));
       const order = savedOrder.concat(tabletPlan.order.filter((id) => !savedOrder.includes(id)));
-      const sizes = { ...tabletPlan.sizes };
-      order.forEach((id) => {
-        const z = custom.sizes && custom.sizes[id];
-        if (z) sizes[id] = { w: Math.min(tabletCols, Math.max(1, Math.round((z.w / 100) * tabletCols))), h: z.h };
+      tabletPlan = { order, sizes: tabletPlan.sizes };
+    }
+    // Everything below works in TABLET_UNITS (12) so the left/right pills can resize in fine steps.
+    const k = TABLET_UNITS / tabletCols;
+    const unitSizes = {};
+    tabletPlan.order.forEach((id) => { const z = tabletPlan.sizes[id]; unitSizes[id] = { w: z.w * k, h: z.h }; });
+    tabletPlan = { order: tabletPlan.order, sizes: unitSizes };
+    if (layout.tablet) {
+      tabletPlan.order.forEach((id) => {
+        const z = layout.tablet.sizes && layout.tablet.sizes[id];
+        if (z) tabletPlan.sizes[id] = { w: Math.min(TABLET_UNITS, Math.max(TABLET_MIN_UNITS, Math.round((z.w / 100) * TABLET_UNITS))), h: z.h };
       });
-      tabletPlan = { order, sizes };
     }
     visible = tabletPlan.order;
   }
@@ -9886,7 +9945,7 @@ function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, on
   const commitTablet = (order, sizes) => {
     if (!onTabletChange) return;
     const out = {};
-    order.forEach((id) => { const z = sizes[id]; out[id] = { w: Math.round((z.w / tabletCols) * 100), h: z.h }; });
+    order.forEach((id) => { const z = sizes[id]; out[id] = { w: Math.round((z.w / TABLET_UNITS) * 100), h: z.h }; });
     onTabletChange({ order, sizes: out });
   };
   const handleTabletResize = (id, z) => commitTablet(tabletPlan.order, { ...tabletPlan.sizes, [id]: z });
@@ -9916,7 +9975,7 @@ function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, on
     <div
       ref={gridRef}
       style={{
-        display: "grid", gridTemplateColumns: tabletPlan ? `repeat(${tabletCols}, minmax(0, 1fr))` : `repeat(${GRID_COLS}, 1fr)`, // tablet: only 2-3 real columns (the 100-column desktop grid needs >= ~1200px because of its 12px gaps)
+        display: "grid", gridTemplateColumns: tabletPlan ? `repeat(${TABLET_UNITS}, minmax(0, 1fr))` : `repeat(${GRID_COLS}, 1fr)`, // tablet: only 2-3 real columns (the 100-column desktop grid needs >= ~1200px because of its 12px gaps)
         gridAutoRows: `${ROW_UNIT}px`, gridAutoFlow: "row dense",
         gap: GRID_GAP, paddingBottom: 6,
       }}
@@ -9932,7 +9991,7 @@ function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, on
           onResize={tabletPlan ? handleTabletResize : onResize}
           onDropOnto={handleDropOnto}
           onExpand={onExpand}
-          tabletCols={tabletPlan ? tabletCols : 0}
+          tabletCols={tabletPlan ? TABLET_UNITS : 0}
         >
           {widgets[id]}
         </ResizableWidgetTile>
@@ -16529,6 +16588,21 @@ function BTLDashboardInner() {
           speed={state.liquidBg?.speed}
         />
       )}
+      {/* Side Ambient FX (this update) — "Aurora Rim". Animates the empty gutter
+          AROUND this panel (left/top/right/bottom strips) with aurora, comets
+          orbiting the rim, fireflies + constellation lines, shooting stars,
+          cursor-reactive rim light and click shockwaves. It is portalled into
+          <body> as one fixed canvas, clipped so it never paints over the panel.
+          Follows the same Setting → Background switch / colours / speed as the
+          liquid background, and is skipped on phones (no gutter there). */}
+      {state.liquidBg?.enabled !== false && !isMobileView && (
+        <SideAmbientFx
+          containerRef={dashboardRootRef}
+          dark={hexLuminance(dashTheme.bg) < 0.5}
+          colors={state.liquidBg?.colors}
+          speed={state.liquidBg?.speed}
+        />
+      )}
       {/* Pinned to the panel's own top-right corner, above the whole header
           stat row (see ActiveStreakGoalsCorner comment) — lives here, right
           on .btl-app-root, so "position: absolute" measures against the
@@ -17224,7 +17298,7 @@ function BTLDashboardInner() {
                       >
                         <Move size={16} style={{ flexShrink: 0, color: "#fca311" }} />
                         <span style={{ flex: 1, minWidth: 150, fontSize: 12, fontWeight: 700, lineHeight: 1.3 }}>
-                          Adjust widgets — drag the top-left grip to move, the bottom-right grip to resize.
+                          Adjust widgets — drag the top-left grip to move, the side grips to change width, the bottom-right grip for width + height.
                         </span>
                         <Oval onClick={resetTabletLayout} style={{ padding: "5px 12px", fontSize: 12, background: "transparent", color: "#fffcf2", borderColor: "rgba(255,252,242,0.5)", cursor: "pointer" }}>
                           <RotateCcw size={12} style={{ marginRight: 5 }} />Auto layout
