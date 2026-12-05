@@ -25,8 +25,8 @@ import BTLLoadingScreen from "@/components/BTLLoadingScreen";
 import LiquidBackground, { LIQUID_BG_DEFAULT_COLORS } from "@/components/LiquidBackground";
 import { isCustomSoundId, customSoundUrl, customSoundName, loadCustomSounds, useCustomSounds, addCustomSound, removeCustomSound, CUSTOM_SOUND_MAX_BYTES } from "@/components/customSounds";
 import RadialDialMenu from "@/components/RadialDialMenu";
-import TabletModeFx from "@/components/TabletModeFx";
-import { useViewMode, writeTabletFlag } from "@/components/tabletMode";
+import TabletWindow from "@/components/TabletWindow";
+import { useViewMode } from "@/components/tabletMode";
 import RadialPanel from "@/components/RadialPanel";
 import {
   WaterReminderWidget, WaterRingModal, normalizeWater, waterMarkDone, waterDayKey, notifyWaterDue,
@@ -15557,11 +15557,12 @@ function BTLDashboardInner() {
   const viewInfo = useViewMode();
   const isMobileView = viewInfo.mode === "phone"; // gates which of desktop/mobile trees actually mounts (perf)
   const isTabletView = viewInfo.mode === "tablet";
-  // Tablet Mode button (tablet header only): 4s animation, then the layout flips.
-  const [tabletFx, setTabletFx] = useState(null); // null | { to: boolean }
-  const toggleTabletMode = useCallback(() => {
-    setTabletFx((cur) => (cur ? cur : { to: !isTabletView }));
-  }, [isTabletView]);
+  // Tablet Mode button (phone quick-nav + tablet header): opens the animated Tablet window
+  // (the widgets in the tablet layout, floating above the current view). It never switches the
+  // app into another layout — closing the window leaves everything exactly as it was.
+  const [tabletWinOpen, setTabletWinOpen] = useState(false);
+  const openTabletWin = useCallback(() => setTabletWinOpen(true), []);
+  const closeTabletWin = useCallback(() => setTabletWinOpen(false), []);
   // Lets app/layout.jsx's <=768px body-background rule skip tablets (see .btl-tablet-body).
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
@@ -16446,7 +16447,7 @@ function BTLDashboardInner() {
             display: flex; align-items: center; justify-content: space-between;
             flex-shrink: 0; padding: calc(6px + env(safe-area-inset-top, 0px)) 2px 6px;
           }
-          .btl-mobile-quicknav { display: flex; align-items: center; gap: 8px; }
+          .btl-mobile-quicknav { display: flex; align-items: center; gap: 6px; }
           .btl-mobile-quicknav-btn {
             width: 36px; height: 36px; min-width: 40px; min-height: 40px; border: none; border-radius: 50%;
             background: var(--btl-radial-dark); color: #fffcf2; display: flex; align-items: center;
@@ -16533,13 +16534,9 @@ function BTLDashboardInner() {
       `}</style>
 
       <ShineOverlay active={shine} />
-      {tabletFx && (
-        <TabletModeFx
-          kind={tabletFx.to ? "tablet" : "standard"}
-          onApply={() => { writeTabletFlag(tabletFx.to ? "on" : "off"); }}
-          onDone={() => setTabletFx(null)}
-        />
-      )}
+      <TabletWindow open={tabletWinOpen} onClose={closeTabletWin}>
+        {(cols) => <WidgetGrid layout={state.layout} widgets={widgetsMap} tabletCols={cols} />}
+      </TabletWindow>
       <Confetti active={confetti} />
       <RibbonCelebration active={ribbonCelebrate} />
       <MilestoneBanner streak={milestoneStreak} visible={!!milestoneStreak} />
@@ -16611,6 +16608,9 @@ function BTLDashboardInner() {
               </button>
               <button type="button" className="btl-mobile-quicknav-btn" aria-label="Fitness" onClick={() => setTab("fitness")}>
                 <Dumbbell size={17} />
+              </button>
+              <button type="button" className="btl-mobile-quicknav-btn" aria-label="Tablet Mode" onClick={openTabletWin}>
+                <Tablet size={17} />
               </button>
             </div>
             <div style={{ position: "relative" }}>
@@ -16845,7 +16845,7 @@ function BTLDashboardInner() {
               <GlowIconButton icon={BarChart3} label="Analytics" active={tab === "analytics"} color="#4f5d75" onClick={() => setTab("analytics")} />
               <GlowIconButton icon={LayoutGrid} label="Layout" active={tab === "layout"} color={C.dark} onClick={() => setTab("layout")} />
               {viewInfo.touchTablet && (
-                <GlowIconButton icon={Tablet} label="Tablet Mode" active={isTabletView} color="#2a9d8f" onClick={toggleTabletMode} />
+                <GlowIconButton icon={Tablet} label="Tablet Mode" active={tabletWinOpen} color="#2a9d8f" onClick={openTabletWin} />
               )}
             </div>
 
