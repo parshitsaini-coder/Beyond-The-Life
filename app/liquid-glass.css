@@ -1,0 +1,88 @@
+/* ==========================================================================
+   Liquid Glass — global material layer  (NO BLUR, anywhere)
+   Works together with components/liquidGlass.js. Any element whose inline style
+   carries the marker custom property --btl-lgx (panel) or --btl-lgs (card) is
+   rendered as Liquid Glass:
+     1. refraction    → inline backdrop-filter:url(#btl-lg…)            (JS)
+     2. sheen         → soft specular light across the upper-left        (here)
+     3. specular rim  → bright edge, lit top-left / faint bottom-right   (here)
+   ========================================================================== */
+
+:root {
+  --lg-sheen-hi: rgba(255, 255, 255, 0.28);
+  --lg-sheen-mid: rgba(255, 255, 255, 0.06);
+  --lg-rim-hi: rgba(255, 255, 255, 0.95);
+  --lg-rim-lo: rgba(255, 255, 255, 0.55);
+  --lg-rim-edge: rgba(255, 255, 255, 0.10);
+}
+
+/* zero-specificity: never fights an element that already sets these itself */
+:where([style*="--btl-lg"], .btl-lg-card, .btl-lg-inner) { position: relative; isolation: isolate; }
+
+/* Sheen. A stylesheet !important background-image beats the inline
+   `background:` shorthand's "none" image but leaves its colour (the tint)
+   alone. background-attachment stays `scroll`, so on scrolling cards the sheen
+   stays pinned to the glass instead of scrolling away with the content. */
+[style*="--btl-lg"], .btl-lg-card, .btl-lg-inner {
+  background-image:
+    radial-gradient(130% 72% at 14% -10%, var(--lg-sheen-hi) 0%, var(--lg-sheen-mid) 38%, rgba(255,255,255,0) 64%),
+    linear-gradient(158deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 68%, rgba(255,255,255,0.11) 100%)
+    !important;
+  background-repeat: no-repeat !important;
+}
+
+/* Specular rim ring (panels). A 1.5px gradient border drawn with a mask — a
+   crisp line, not a glow. Hidden on scrolling panels (the ring would scroll
+   away); those carry their rim in inline inset shadows instead. */
+[style*="--btl-lgx"]::after, .btl-lg-card::after, .btl-lg-inner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(135deg, var(--lg-rim-hi) 0%, var(--lg-rim-edge) 30%, var(--lg-rim-edge) 62%, var(--lg-rim-lo) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+[style*="--btl-lgx"][style*="overflow: auto"]::after,
+[style*="--btl-lgx"][style*="overflow-y: auto"]::after,
+[style*="--btl-lgx"][style*="overflow: scroll"]::after,
+[style*="--btl-lgx"][style*="overflow-y: scroll"]::after { display: none; }
+
+/* Class-based glass for Tailwind-styled components (e.g. Time Table).
+   .btl-lg-card  = full panel: lens refraction + sheen + rim
+   .btl-lg-inner = piece on a panel: tint + sheen + rim only            */
+.btl-lg-card {
+  -webkit-backdrop-filter: saturate(1.7) brightness(1.06);
+  backdrop-filter: saturate(1.7) brightness(1.06);
+  box-shadow: 0 12px 32px rgba(37,36,34,0.16), inset 1.5px 1.5px 0 rgba(255,255,255,0.95), inset -1px -1px 0 rgba(255,255,255,0.45);
+}
+@supports ((backdrop-filter: url(#btl-lg) saturate(1)) or (-webkit-backdrop-filter: url(#btl-lg) saturate(1))) {
+  .btl-lg-card {
+    -webkit-backdrop-filter: url(#btl-lg) saturate(1.7) brightness(1.06);
+    backdrop-filter: url(#btl-lg) saturate(1.7) brightness(1.06);
+  }
+}
+
+/* Form controls: clear glass wells. :where() = zero specificity, so every
+   control that already styles itself keeps its own look. */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+       select, textarea) {
+  background-color: rgba(255, 255, 255, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.7), inset -1px -1px 0 rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: saturate(1.5) brightness(1.04);
+  backdrop-filter: saturate(1.5) brightness(1.04);
+}
+
+/* Hard guarantee: if a blur() ever sneaks back into an inline style (a library,
+   a future edit, an animation), it is switched off here. */
+[style*="blur("] { filter: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+@media (prefers-reduced-transparency: reduce) {
+  [style*="--btl-lg"], .btl-lg-card, .btl-lg-inner { background-image: none !important; }
+  [style*="--btl-lgx"]::after, .btl-lg-card::after, .btl-lg-inner::after { display: none; }
+}

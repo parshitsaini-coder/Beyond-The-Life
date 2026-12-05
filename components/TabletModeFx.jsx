@@ -57,7 +57,7 @@ const FX_CSS = `
 .btl-dm-glow{
   position:absolute; width:min(70vmin,520px); height:min(70vmin,520px); border-radius:50%;
   background:radial-gradient(circle, rgba(252,163,17,.42) 0%, rgba(152,193,217,.18) 45%, transparent 70%);
-  filter:blur(18px); opacity:0; animation:btlDmGlow 3.6s ease-in-out .15s both;
+  opacity:0; animation:btlDmGlow 3.6s ease-in-out .15s both;
 }
 @keyframes btlDmGlow{0%{opacity:0;transform:scale(.6)}35%{opacity:1;transform:scale(1)}75%{opacity:.9;transform:scale(1.08)}100%{opacity:.4;transform:scale(1.2)}}
 

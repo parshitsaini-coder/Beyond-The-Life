@@ -1,4 +1,5 @@
 "use client";
+import { lgFx, lgInner } from "@/components/liquidGlass";
 import { useState, useEffect, useRef, useId } from "react";
 import { motion, AnimatePresence, animate } from "framer-motion";
 import {
@@ -424,7 +425,7 @@ export function WaterReminderWidget({ water: waterProp, onUpdate, onTest, cardSt
       <AnimatePresence initial={false}>
         {panel === "settings" && (
           <motion.div key="settings" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: "hidden", flexShrink: 0, position: "relative", zIndex: 1 }}>
-            <div style={{ border: "1px solid rgba(58,167,230,0.35)", background: "rgba(255,255,255,0.45)", borderRadius: 10, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ border: "1px solid rgba(58,167,230,0.35)", background: "rgba(255,255,255,0.45)", ...lgInner(), borderRadius: 10, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
               {[
                 { label: "Daily goal", value: `${water.goalMl} ml`, dec: () => apply((w) => waterSetGoal(w, w.goalMl - 250)), inc: () => apply((w) => waterSetGoal(w, w.goalMl + 250)) },
                 { label: "Glass size", value: `${water.glassMl} ml`, dec: () => apply((w) => waterSetGlass(w, w.glassMl - 50)), inc: () => apply((w) => waterSetGlass(w, w.glassMl + 50)) },
@@ -455,7 +456,7 @@ export function WaterReminderWidget({ water: waterProp, onUpdate, onTest, cardSt
         )}
         {panel === "auto" && (
           <motion.div key="auto" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: "hidden", flexShrink: 0, position: "relative", zIndex: 1 }}>
-            <div style={{ border: "1px solid rgba(58,167,230,0.35)", background: "rgba(255,255,255,0.45)", borderRadius: 10, padding: 8 }}>
+            <div style={{ border: "1px solid rgba(58,167,230,0.35)", background: "rgba(255,255,255,0.45)", ...lgInner(), borderRadius: 10, padding: 8 }}>
               <div style={{ fontSize: 9.5, fontWeight: 800, color: mutedColor, marginBottom: 5 }}>Auto time table, 8 AM → 9 PM (replaces current times)</div>
               <div style={{ display: "flex", gap: 6 }}>
                 {[1, 2, 3].map((h) => (
@@ -565,7 +566,7 @@ export function WaterRingModal({ slot, onDrink, onSnooze, onDismiss }) {
         initial={{ opacity: 0, scale: 0.8, y: 24 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.88, y: 10 }}
         transition={{ type: "spring", stiffness: 300, damping: 22 }}
         style={{ width: "min(88%, 330px)", borderRadius: 22, padding: "24px 20px 20px", textAlign: "center", position: "relative", overflow: "hidden",
-          background: "rgba(255,255,255,0.78)", backdropFilter: "blur(24px) saturate(190%)", WebkitBackdropFilter: "blur(24px) saturate(190%)",
+          background: "rgba(255,255,255,0.78)", ...lgFx(),
           border: "1px solid rgba(255,255,255,0.9)", boxShadow: "0 24px 60px rgba(16,44,72,0.4), inset 0 1px 0 rgba(255,255,255,0.7)" }}>
         <motion.div animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.18, 1] }} transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
           style={{ position: "absolute", inset: -50, borderRadius: "50%", background: `radial-gradient(circle, ${hexA(WATER_BLUE, 0.5)}, transparent 70%)`, zIndex: 0 }} />
@@ -598,7 +599,7 @@ export function WaterRingModal({ slot, onDrink, onSnooze, onDismiss }) {
             ✓ I drank it
           </motion.button>
           <motion.button onClick={onSnooze} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.93 }}
-            style={{ border: "1px solid rgba(0,0,0,0.12)", cursor: "pointer", color: "#17324d", fontSize: 12, fontWeight: 800, borderRadius: 999, padding: "10px 16px", background: "rgba(255,255,255,0.8)" }}>
+            style={{ border: "1px solid rgba(0,0,0,0.12)", cursor: "pointer", color: "#17324d", fontSize: 12, fontWeight: 800, borderRadius: 999, padding: "10px 16px", background: "rgba(255,255,255,0.7)", ...lgInner() }}>
             Snooze 10 min
           </motion.button>
         </div>

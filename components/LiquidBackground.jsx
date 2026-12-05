@@ -223,21 +223,9 @@ export default function LiquidBackground({ dark = false, colors, speed = 1 }) {
 
   const blobDur = useMemo(() => [22, 27, 19, 25].map((d) => d / safeSpeed), [safeSpeed]);
   const gradientDur = useMemo(() => 26 / safeSpeed, [safeSpeed]);
-  const gooId = useMemo(() => `btl-goo-${Math.random().toString(36).slice(2, 9)}`, []);
 
   return (
     <div style={{ position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none", overflow: "hidden" }}>
-      {/* SVG goo filter — melts the blobs together where they overlap */}
-      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
-        <defs>
-          <filter id={gooId}>
-            <feGaussianBlur in="SourceGraphic" stdDeviation="14" result="blur" />
-            <feColorMatrix in="blur" mode="matrix"
-              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -11" result="goo" />
-          </filter>
-        </defs>
-      </svg>
-
       {/* 1. Liquid Gradient — base wash, slow hue/position drift */}
       <div
         aria-hidden="true"
@@ -251,14 +239,13 @@ export default function LiquidBackground({ dark = false, colors, speed = 1 }) {
             `radial-gradient(circle at 78% 80%, rgba(${PALETTE[3]},0.24), transparent 60%),` +
             `radial-gradient(circle at 50% 50%, rgba(${PALETTE[0]},0.12), transparent 70%)`,
           animation: reduced ? "none" : `btlLiquidGradientShift ${gradientDur}s ease-in-out infinite alternate`,
-          filter: "blur(2px)",
         }}
       />
 
-      {/* 2. Liquid Blob — goo-merged morphing blobs */}
+      {/* 2. Liquid Blob — morphing blobs (soft gradient edges; no blur / goo filter) */}
       <div
         aria-hidden="true"
-        style={{ position: "absolute", inset: 0, filter: `url(#${gooId})`, opacity: dark ? 0.45 : 0.55 }}
+        style={{ position: "absolute", inset: 0, opacity: dark ? 0.45 : 0.55 }}
       >
         {[0, 1, 2, 3, 4].map((i) => {
           const hue = PALETTE[i % PALETTE.length];
@@ -279,7 +266,7 @@ export default function LiquidBackground({ dark = false, colors, speed = 1 }) {
                 height: 280 + i * 34,
                 left: pos.left,
                 top: pos.top,
-                background: `radial-gradient(circle at 35% 32%, rgba(${hue},0.75), rgba(${hue},0.25) 70%)`,
+                background: `radial-gradient(circle at 35% 32%, rgba(${hue},0.75), rgba(${hue},0.28) 48%, rgba(${hue},0) 72%)`,
                 mixBlendMode: dark ? "screen" : "normal",
                 animation: reduced
                   ? "none"

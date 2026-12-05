@@ -1,4 +1,5 @@
 "use client";
+import { lgFx, lgInner } from "@/components/liquidGlass";
 /* ============================================================
    MONEY PRO — upgraded Money Management widget suite
    ------------------------------------------------------------
@@ -115,7 +116,7 @@ function Card({ title, icon: Icon, color = ACCENT, right, children, style }) {
       transition={{ type: "spring", stiffness: 300, damping: 22 }}
       style={{
         position: "relative", border: `1px solid ${LINE}`, borderRadius: 12, padding: 12,
-        background: "rgba(255,253,247,0.72)", backdropFilter: "blur(6px)", ...style,
+        background: "rgba(255,253,247,0.72)", ...lgFx({ level: "soft" }), ...style,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
@@ -205,7 +206,7 @@ function VaultHero({ net, monthSpend, monthEarn, onOpen3D }) {
               style={{
                 border: "1px solid rgba(255,255,255,0.35)", background: "rgba(255,255,255,0.12)", color: "#fff",
                 borderRadius: 999, padding: "6px 12px", fontSize: 10, fontWeight: 800, cursor: "pointer",
-                display: "flex", alignItems: "center", gap: 5, backdropFilter: "blur(6px)",
+                display: "flex", alignItems: "center", gap: 5, ...lgFx({ level: "soft" }),
               }}
             ><Box size={12} /> 3D / VR Vault</Magnet>
           </div>
@@ -391,10 +392,10 @@ function GoalOrb({ goal, onAdd, onRemove }) {
   return (
     <motion.div
       layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
-      style={{ flex: "1 1 120px", minWidth: 118, maxWidth: 170, border: `1px solid ${LINE}`, borderRadius: 12, padding: 10, background: "#fff", position: "relative", textAlign: "center" }}
+      style={{ flex: "1 1 120px", minWidth: 118, maxWidth: 170, border: `1px solid ${LINE}`, borderRadius: 12, padding: 10, background: "rgba(255,255,255,0.58)", ...lgInner(), position: "relative", textAlign: "center" }}
     >
       <button onClick={() => onRemove(goal.id)} title="Remove goal" style={{ position: "absolute", top: 5, right: 5, border: "none", background: "transparent", cursor: "pointer", opacity: 0.45 }}><Trash2 size={11} /></button>
-      <div style={{ position: "relative", width: 74, height: 74, margin: "0 auto 6px", borderRadius: "50%", overflow: "hidden", border: `2px solid ${done ? GOOD : "#e9e4d3"}`, background: "#faf8f0" }}>
+      <div style={{ position: "relative", width: 74, height: 74, margin: "0 auto 6px", borderRadius: "50%", overflow: "hidden", border: `2px solid ${done ? GOOD : "#e9e4d3"}`, background: "rgba(255,253,247,0.6)", ...lgInner() }}>
         <motion.div
           initial={{ top: "100%" }} animate={{ top: `${100 - pct}%` }} transition={{ type: "spring", stiffness: 50, damping: 14 }}
           style={{ position: "absolute", left: 0, right: 0, bottom: 0, background: `linear-gradient(180deg, ${done ? "#6fbf8a" : "#ffc861"}, ${done ? GOOD : ACCENT})` }}
@@ -647,7 +648,7 @@ function VaultXR({ monthByCat, net, onClose }) {
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      style={{ position: "fixed", inset: 0, zIndex: 400, background: "rgba(20,19,17,0.82)", backdropFilter: "blur(8px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}
+      style={{ position: "fixed", inset: 0, zIndex: 400, background: "rgba(20,19,17,0.82)", ...lgFx({ level: "soft" }), display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}
       onClick={onClose}>
       <motion.div initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 10 }} transition={{ type: "spring", stiffness: 260, damping: 24 }}
         onClick={(e) => e.stopPropagation()}

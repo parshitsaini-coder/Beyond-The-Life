@@ -1,4 +1,5 @@
 "use client";
+import { lgInner } from "@/components/liquidGlass";
 import { Flame } from "lucide-react";
 
 /* Orphaned control (Step 5 decision): streak + the 4 status rings
@@ -30,7 +31,7 @@ export default function StatusStrip({ streak, daily, extry, overall, timeTable }
           display: "flex",
           alignItems: "center",
           gap: 3,
-          background: "#403d39",
+          background: "#403d39", ...lgInner(),
           color: "#fffcf2",
           borderRadius: 999,
           padding: "4px 9px",

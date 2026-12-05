@@ -1,4 +1,5 @@
 "use client";
+import { lgInner } from "@/components/liquidGlass";
 import { useRef, useState, useCallback, useEffect, memo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -120,7 +121,7 @@ const DialChip = memo(function DialChip({ item, isHover, isConfirm, dimmed, inde
         height: CHIP_SIZE,
         marginLeft: -CHIP_SIZE / 2,
         borderRadius: "50%",
-        background: hot ? "#fca311" : "#fffcf2",
+        background: hot ? "#fca311" : "rgba(255,252,242,0.62)", ...lgInner(),
         color: hot ? "#fff" : CIRCLE_COLOR,
         display: "flex",
         alignItems: "center",
@@ -176,7 +177,7 @@ function DialLabel({ item }) {
             fontWeight: 700,
             letterSpacing: 0.2,
             color: "#fffcf2",
-            background: "rgba(37,36,34,0.94)",
+            background: "rgba(37,36,34,0.78)", ...lgInner(),
             padding: "5px 11px",
             borderRadius: 999,
             whiteSpace: "nowrap",

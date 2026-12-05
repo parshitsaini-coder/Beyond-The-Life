@@ -1,4 +1,5 @@
 "use client";
+import { lgFx, lgInner } from "@/components/liquidGlass";
 /* ============================================================
    ANALYTICS PRO — dark theme + motion layer for Analytics & Insights
    ------------------------------------------------------------
@@ -56,9 +57,9 @@ const DARK_VARS = {
 export const DARK_ROOT_STYLE = {
   ...DARK_VARS,
   position: "relative", isolation: "isolate", overflow: "hidden",
-  background: "#0d1016", color: "#f3f5f9",
-  border: "1px solid rgba(255,255,255,0.10)",
-  boxShadow: "0 24px 70px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
+  background: "rgba(13,16,22,0.62)", color: "#f3f5f9", ...lgFx({ sat: 1.4, bright: 1.1 }),
+  border: "1px solid rgba(255,255,255,0.18)",
+  boxShadow: "0 24px 60px rgba(0,0,0,0.42), inset 1.5px 1.5px 0 rgba(255,255,255,0.28), inset -1px -1px 0 rgba(255,255,255,0.08)",
   colorScheme: "dark",
 };
 export const DARK_BG_HEX = "#0d1016";
@@ -133,7 +134,7 @@ export function AnalyticsDecor() {
             key={i}
             animate={reduce ? undefined : { x: [0, b.dx, 0], y: [0, b.dy, 0], scale: [1, 1.12, 1] }}
             transition={{ duration: b.d, repeat: Infinity, ease: "easeInOut" }}
-            style={{ position: "absolute", left: b.x, top: b.y, width: b.w, height: b.w, borderRadius: "50%", background: `radial-gradient(circle, ${b.c}, transparent 68%)`, filter: "blur(30px)" }}
+            style={{ position: "absolute", left: b.x, top: b.y, width: b.w, height: b.w, borderRadius: "50%", background: `radial-gradient(circle, ${b.c}, transparent 68%)` }}
           />
         ))}
       </div>
@@ -156,7 +157,7 @@ export function AnalyticsThemeToggle() {
   return (
     <div role="group" aria-label="Analytics theme" style={{
       display: "flex", position: "relative", padding: 2, borderRadius: 999, marginRight: 6,
-      background: dark ? "rgba(255,255,255,0.08)" : "rgba(64,61,57,0.08)",
+      background: dark ? "rgba(255,255,255,0.08)" : "rgba(64,61,57,0.08)", ...lgInner(),
       border: `1px solid ${dark ? "rgba(255,255,255,0.12)" : "rgba(64,61,57,0.12)"}`,
     }}>
       {opts.map(({ v, Icon, label }) => {

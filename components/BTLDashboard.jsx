@@ -1,4 +1,5 @@
 "use client";
+import { lgFx, lgLevelFromAmount, lgInner } from "@/components/liquidGlass";
 import { useState, useEffect, useRef, useCallback, useMemo, useContext, createContext, Component } from "react";
 import {
   Settings, X, Plus, Smile, Meh, Frown, Image as ImageIcon,
@@ -266,43 +267,35 @@ function hexToRgba(hex, alpha) {
    this file. Every other preset leaves it null and gets the exact old
    behavior, byte-for-byte. */
 let ACTIVE_GLASS_OPTS = null;
-/* Perf (this update): backdrop-filter blur+saturate is one of the single
-   most expensive things a mobile GPU can paint, and this card style is
-   used by nearly every widget/modal in the app — with a dozen-plus of them
-   on-screen together in the dashboard grid, that's a big chunk of the
-   "atak-atak"/hangy feel on real phones. Desktop is untouched (still the
-   full blur(20px) saturate(200%) look); on mobile this halves the blur
-   radius and drops the separate saturate() pass — one GPU filter pass
-   instead of two, at a size cheap enough to composite at 60fps+ even on
-   mid-range Android hardware — while keeping the same frosted-glass look.
-   Any explicit blur the user picks in Settings → Theme still wins either
-   way, since that's read first below. */
+/* Liquid Glass material (NO blur): see components/liquidGlass.js, LiquidGlassDefs.jsx and app/liquid-glass.css.
+   Every glass card in the app comes from this one function. */
 function glassCardStyle(cardBg, borderColor) {
+  /* Liquid Glass (NO blur). Body = a clear tinted fill; refraction = the
+     SVG lens in <LiquidGlassDefs/> (backdrop-filter:url(#btl-lg…)); the
+     specular sheen is painted by app/liquid-glass.css; the bright lit rim is
+     the inset shadows below. The old Settings "Blur" knob (stored as
+     opts.blur, 4–40) now just chooses the lens strength (soft/mid/strong). */
   const isDark = hexLuminance(cardBg || "#fffdf7") < 0.5;
   const opts = ACTIVE_GLASS_OPTS;
-  const isMobile = typeof window !== "undefined" && window.innerWidth <= 768;
-  const blurPx = opts && Number.isFinite(opts.blur) ? opts.blur : (isMobile ? 9 : 20);
-  const alpha = opts && Number.isFinite(opts.opacity) ? opts.opacity : (isDark ? 0.56 : 0.66);
+  const alpha = opts && Number.isFinite(opts.opacity) ? opts.opacity : (isDark ? 0.30 : 0.34);
+  const level = opts && Number.isFinite(opts.blur) ? lgLevelFromAmount(opts.blur) : "mid";
   const soft = !!(opts && opts.soft);
-  const filterVal = isMobile ? `blur(${blurPx}px)` : `blur(${blurPx}px) saturate(200%)`;
   const style = {
     background: hexToRgba(cardBg || "#fffdf7", alpha),
-    backdropFilter: filterVal,
-    WebkitBackdropFilter: filterVal,
-    border: `1px solid ${borderColor || (isDark ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.85)")}`,
+    ...lgFx({ level, sat: isDark ? 1.5 : 1.7, bright: isDark ? 1.12 : 1.06, self: true }),
+    border: `1px solid ${borderColor || (isDark ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.7)")}`,
   };
-  /* Soft mode layers the reference moodboard's dual light/dark
-     neumorphic shadow (light source top-left) UNDER the same glass
-     blur/fill above — so it stays real frosted glass, just with the
-     embossed, "pressed into a soft surface" edge from the reference
-     image instead of a single floating drop-shadow. Only offered on
-     light cards; dark cards keep the normal lifted-glass shadow since
-     a light-on-dark neumorphic pair would look inverted/wrong. */
+  /* Rim: bright lit edge top-left, faint return light bottom-right, plus a
+     hairline inner edge — all crisp inset lines, no glow. Soft mode keeps the
+     neumorphic light/dark pair under it (light cards only). */
+  const rim = isDark
+    ? "inset 1.5px 1.5px 0 rgba(255,255,255,0.34), inset -1px -1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.06)"
+    : "inset 1.5px 1.5px 0 rgba(255,255,255,0.95), inset -1px -1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px rgba(255,255,255,0.22)";
   style.boxShadow = soft && !isDark
-    ? "9px 9px 18px rgba(163,177,198,0.5), -9px -9px 18px rgba(255,255,255,0.9), inset 0 1px 0 rgba(255,255,255,0.7)"
+    ? `9px 9px 18px rgba(163,177,198,0.5), -9px -9px 18px rgba(255,255,255,0.9), ${rim}`
     : isDark
-      ? "0 20px 50px rgba(0,0,0,0.40), inset 0 1px 0 rgba(255,255,255,0.10)"
-      : "0 20px 50px rgba(37,36,34,0.22), inset 0 1px 0 rgba(255,255,255,0.65)";
+      ? `0 14px 36px rgba(0,0,0,0.38), ${rim}`
+      : `0 12px 32px rgba(37,36,34,0.16), 0 2px 6px rgba(37,36,34,0.08), ${rim}`;
   return style;
 }
 
@@ -911,7 +904,7 @@ function CategoryPickerPanel({ anchorRect, categories, value, onPick, onClose })
       style={{
         position: "fixed", top, left, width: PANEL_W, maxHeight: PANEL_H, overflowY: "auto", zIndex: 9999,
         borderRadius: 12, padding: 5,
-        background: "rgba(255,253,247,0.94)", backdropFilter: "blur(18px) saturate(190%)", WebkitBackdropFilter: "blur(18px) saturate(190%)",
+        background: "rgba(255,253,247,0.74)", ...lgFx(),
         border: "1px solid rgba(255,255,255,0.65)", boxShadow: "0 16px 38px rgba(37,36,34,0.24)",
       }}
       className="btl-scroll"
@@ -950,7 +943,7 @@ function CategoryDropdown({ value, onChange, categories, accent }) {
         whileTap={{ scale: 0.96 }}
         style={{
           display: "flex", alignItems: "center", gap: 5, fontSize: 9, fontWeight: 700, padding: "5px 8px",
-          borderRadius: 7, border: `1px solid ${anchor ? accent : "#ddd6c4"}`, background: "#fff", cursor: "pointer",
+          borderRadius: 7, border: `1px solid ${anchor ? accent : "#ddd6c4"}`, background: "rgba(255,255,255,0.58)", ...lgInner(), cursor: "pointer",
           color: C.text, whiteSpace: "nowrap", flexShrink: 0,
         }}
       >
@@ -1064,7 +1057,7 @@ function TimePickerPanel({ anchorRect, value, onPick, onClose, accent }) {
       style={{
         position: "fixed", top, left, width: PANEL_W, zIndex: 9999,
         borderRadius: 12, padding: 8, display: "flex", gap: 6,
-        background: "rgba(255,253,247,0.94)", backdropFilter: "blur(18px) saturate(190%)", WebkitBackdropFilter: "blur(18px) saturate(190%)",
+        background: "rgba(255,253,247,0.74)", ...lgFx(),
         border: "1px solid rgba(255,255,255,0.65)", boxShadow: "0 16px 38px rgba(37,36,34,0.24)",
       }}
     >
@@ -1104,7 +1097,7 @@ function TimePicker({ value, onChange, accent }) {
         whileTap={{ scale: 0.96 }}
         style={{
           display: "flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 700, padding: "5px 8px",
-          borderRadius: 7, border: `1px solid ${anchor ? accent : "#ddd6c4"}`, background: "#fff", cursor: "pointer",
+          borderRadius: 7, border: `1px solid ${anchor ? accent : "#ddd6c4"}`, background: "rgba(255,255,255,0.58)", ...lgInner(), cursor: "pointer",
           color: C.text, width: 88, flexShrink: 0,
         }}
       >
@@ -1534,7 +1527,7 @@ function DayStreakBadge({ streak, accent = C.accent, dark = C.dark }) {
             aria-hidden
             animate={{ opacity: [0.25, 0.55, 0.3], scale: [0.9, 1.08, 0.95], rotate: [-4, 4, -4] }}
             transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
-            style={{ position: "absolute", top: -3, color: "#ffd27a", filter: "blur(0.3px)" }}
+            style={{ position: "absolute", top: -3, color: "#ffd27a" }}
           >
             <Flame size={13} fill="#ffb347" />
           </motion.span>
@@ -1613,7 +1606,7 @@ function ActiveStreaksBadge({ count = 0, dark = C.dark }) {
             style={{
               position: "absolute", inset: -7, borderRadius: "50%",
               background: "radial-gradient(circle, #ff8a3d80, transparent 72%)",
-              filter: "blur(2px)", pointerEvents: "none",
+              pointerEvents: "none",
             }}
           />
         )}
@@ -1722,7 +1715,7 @@ function StreakGoalPill({ goal, dark }) {
         style={{
           position: "absolute", inset: -6, borderRadius: 999,
           background: "radial-gradient(circle at 15% 50%, #ff8a3d70, transparent 65%)",
-          filter: "blur(3px)", pointerEvents: "none",
+          pointerEvents: "none",
         }}
       />
       {/* Drifting embers */}
@@ -1932,7 +1925,7 @@ function MilestoneBanner({ streak, visible }) {
   return (
     <div className="btl-milestone-banner" style={{
       position: "absolute", top: 60, left: "50%", transform: "translateX(-50%)",
-      background: C.dark, color: "#fff", padding: "10px 20px", borderRadius: 999,
+      background: C.dark, ...lgInner(), color: "#fff", padding: "10px 20px", borderRadius: 999,
       fontSize: 14, fontWeight: 900, zIndex: 71, boxShadow: "0 8px 20px rgba(37,36,34,0.3)",
       display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap",
     }}>
@@ -1961,7 +1954,7 @@ function ProfileAvatar({ user, size = 32 }) {
     />
   ) : (
     <div style={{
-      width: size, height: size, borderRadius: "50%", background: C.accent, color: "#fff", flexShrink: 0,
+      width: size, height: size, borderRadius: "50%", background: C.accent, ...lgInner(), color: "#fff", flexShrink: 0,
       display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.42, fontWeight: 800,
     }}>
       {initial}
@@ -2012,7 +2005,7 @@ function ProfilePopup({ user, open, onClose, onSignOut, onSignIn }) {
             style={{
               position: "absolute", top: "calc(100% + 10px)", right: 0, width: 280, zIndex: 91,
               background: "rgba(255,252,242,0.8)",
-              backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)",
+              ...lgFx(),
               border: "1px solid rgba(255,255,255,0.65)", borderRadius: 16,
               boxShadow: "0 24px 60px rgba(37,36,34,0.28), inset 0 1px 0 rgba(255,255,255,0.6)",
               overflow: "hidden",
@@ -2043,7 +2036,7 @@ function ProfilePopup({ user, open, onClose, onSignOut, onSignIn }) {
                   transition={{ type: "spring", stiffness: 420, damping: 22 }}
                   style={{
                     width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                    border: "1px solid rgba(192,57,43,0.35)", background: "rgba(255,255,255,0.55)", color: "#c0392b",
+                    border: "1px solid rgba(192,57,43,0.35)", background: "rgba(255,255,255,0.55)", ...lgInner(), color: "#c0392b",
                     borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 800, cursor: "pointer",
                   }}
                 >
@@ -2061,7 +2054,7 @@ function ProfilePopup({ user, open, onClose, onSignOut, onSignIn }) {
                   transition={{ type: "spring", stiffness: 420, damping: 22 }}
                   style={{
                     width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                    border: `1px solid ${C.dark}`, background: "#fff", color: C.dark,
+                    border: `1px solid ${C.dark}`, background: "rgba(255,255,255,0.58)", ...lgInner(), color: C.dark,
                     borderRadius: 10, padding: "9px 0", fontSize: 12, fontWeight: 800, cursor: "pointer",
                   }}
                 >
@@ -2171,7 +2164,7 @@ function LoginScreen({ onLogin }) {
       background: C.bg, fontFamily: "Inter, system-ui, sans-serif",
     }}>
       <div style={{
-        width: 300, background: "#fff", border: `1px solid #ece7d8`, borderRadius: 14,
+        width: 300, background: "rgba(255,255,255,0.58)", ...lgInner(), border: `1px solid #ece7d8`, borderRadius: 14,
         padding: "28px 24px", boxShadow: "0 8px 24px rgba(37,36,34,0.08)", textAlign: "center",
       }}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: C.accent }}>BTL</div>
@@ -2190,7 +2183,7 @@ function LoginScreen({ onLogin }) {
           style={{
             width: "100%", display: "flex", alignItems: "center", justifyContent: "center",
             padding: "9px 10px", fontSize: 12, fontWeight: 700, borderRadius: 8,
-            border: `1px solid #ddd6c4`, background: "#fff", color: C.dark, cursor: "pointer",
+            border: `1px solid #ddd6c4`, background: "rgba(255,255,255,0.58)", ...lgInner(), color: C.dark, cursor: "pointer",
           }}
         >
           <GoogleMark /> Continue with Google
@@ -2297,7 +2290,7 @@ function EmojiPickerPortal({ anchorRect, onPick, onClose }) {
       exit={{ opacity: 0, scale: 0.9 }}
       transition={{ type: "spring", stiffness: 460, damping: 32 }}
       style={{
-        position: "fixed", top, left, zIndex: 9999, background: "#fff", border: "1px solid #ddd6c4",
+        position: "fixed", top, left, zIndex: 9999, background: "rgba(255,255,255,0.58)", ...lgInner(), border: "1px solid #ddd6c4",
         borderRadius: 8, padding: 6, display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 2,
         boxShadow: "0 12px 28px rgba(0,0,0,0.2)", width: PICKER_W, maxHeight: "min(70vh, 260px)", overflowY: "auto",
       }}
@@ -2552,7 +2545,7 @@ function GoalChecklist({ title, items, onToggle, onAdd, onRemove, onToggleSubtas
                       transition={{ duration: 0.25 }}
                       style={{
                         position: "absolute", top: 3, right: 4, zIndex: 2, pointerEvents: "none",
-                        fontSize: 8, fontWeight: 800, color: "#fff", background: accent,
+                        fontSize: 8, fontWeight: 800, color: "#fff", background: accent, ...lgInner(),
                         borderRadius: 20, padding: "2px 7px", display: "flex", alignItems: "center", gap: 3,
                         boxShadow: "0 2px 6px rgba(0,0,0,0.18)",
                       }}
@@ -2755,7 +2748,7 @@ function GoalChecklist({ title, items, onToggle, onAdd, onRemove, onToggleSubtas
               onClick={submit}
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.85, rotate: 90 }}
-              style={{ border: "none", background: accent, color: "#fff", borderRadius: 6, padding: "0 8px", cursor: "pointer" }}>
+              style={{ border: "none", background: accent, ...lgInner(), color: "#fff", borderRadius: 6, padding: "0 8px", cursor: "pointer" }}>
               <Plus size={13} />
             </motion.button>
           </div>
@@ -3154,7 +3147,7 @@ function AnalogClockWidget({ alarms = [], ringtoneId, onSetAlarm, onRemoveAlarm,
             <div style={{
               position: "absolute", left, top, transform: "translate(-50%, 0)",
               pointerEvents: "none", zIndex: 3,
-              background: C.dark, color: "#fff", fontSize: 9, fontWeight: 800, borderRadius: 6, padding: "3px 7px",
+              background: C.dark, ...lgInner(), color: "#fff", fontSize: 9, fontWeight: 800, borderRadius: 6, padding: "3px 7px",
               whiteSpace: "nowrap", boxShadow: "0 4px 10px rgba(0,0,0,0.25)",
             }}>
               {String(hover.hh12 === 0 ? 12 : hover.hh12).padStart(2, "0")}:{String(hover.mm).padStart(2, "0")} · double-click for alarm
@@ -3972,7 +3965,7 @@ function AddFocusCategoryModal({ onAdd, onClose, usedColors }) {
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       style={{
         position: "fixed", inset: 0, zIndex: 210, display: "flex", alignItems: "center", justifyContent: "center",
-        background: "rgba(37,36,34,0.45)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)", padding: 20,
+        background: "rgba(37,36,34,0.45)",  padding: 20,
       }}
       onClick={onClose}
     >
@@ -3982,7 +3975,7 @@ function AddFocusCategoryModal({ onAdd, onClose, usedColors }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%", maxWidth: 300, borderRadius: 16, padding: 18,
-          background: "rgba(255,253,247,0.72)", backdropFilter: "blur(22px) saturate(200%)", WebkitBackdropFilter: "blur(22px) saturate(200%)",
+          background: "rgba(255,253,247,0.72)", ...lgFx(),
           border: "1px solid rgba(255,255,255,0.85)", boxShadow: "0 24px 60px rgba(37,36,34,0.32), inset 0 1px 0 rgba(255,255,255,0.7)",
         }}
       >
@@ -4002,7 +3995,7 @@ function AddFocusCategoryModal({ onAdd, onClose, usedColors }) {
           placeholder="e.g. Reading, Gym, Coding…"
           style={{
             width: "100%", boxSizing: "border-box", border: `1px solid rgba(64,61,57,0.2)`, borderRadius: 9,
-            padding: "9px 10px", fontSize: 12, fontWeight: 600, color: C.dark, background: "rgba(255,255,255,0.6)",
+            padding: "9px 10px", fontSize: 12, fontWeight: 600, color: C.dark, background: "rgba(255,255,255,0.6)", ...lgInner(),
             outline: "none", marginBottom: 12,
           }}
         />
@@ -4185,7 +4178,7 @@ function AlarmRingModal({ alarm, ringtoneId, onDismiss }) {
         transition={{ type: "spring", stiffness: 320, damping: 22 }}
         style={{
           width: "min(88%, 320px)", borderRadius: 20, padding: "26px 22px", textAlign: "center", position: "relative", overflow: "hidden",
-          background: "rgba(255,255,255,0.72)", backdropFilter: "blur(24px) saturate(190%)", WebkitBackdropFilter: "blur(24px) saturate(190%)",
+          background: "rgba(255,255,255,0.72)", ...lgFx(),
           border: "1px solid rgba(255,255,255,0.85)", boxShadow: "0 24px 60px rgba(37,36,34,0.35), inset 0 1px 0 rgba(255,255,255,0.7)",
         }}
       >
@@ -4212,7 +4205,7 @@ function AlarmRingModal({ alarm, ringtoneId, onDismiss }) {
           onClick={onDismiss}
           whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.94 }}
           style={{
-            position: "relative", zIndex: 1, border: "none", background: C.dark, color: "#fff",
+            position: "relative", zIndex: 1, border: "none", background: C.dark, ...lgInner(), color: "#fff",
             fontSize: 12, fontWeight: 800, borderRadius: 999, padding: "9px 28px", cursor: "pointer",
           }}
         >Done</motion.button>
@@ -4646,7 +4639,7 @@ function TimeTable({ items, onToggle, onAdd, onRemove, onReschedule, onToggleRec
             onClick={submit}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.85, rotate: 90 }}
-            style={{ border: "none", background: accent, color: "#fff", borderRadius: 6, padding: "0 8px", cursor: "pointer", flexShrink: 0 }}>
+            style={{ border: "none", background: accent, ...lgInner(), color: "#fff", borderRadius: 6, padding: "0 8px", cursor: "pointer", flexShrink: 0 }}>
             <Plus size={13} />
           </motion.button>
         </div>
@@ -4801,7 +4794,7 @@ function LiquidBgPanel({ liquidBg, onColorChange, onColorsReset, onSpeedChange, 
       <motion.div
         whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }}
         onClick={onColorsReset}
-        style={{ textAlign: "center", fontSize: 10, fontWeight: 800, color: C.dark, border: "1px solid #ece7d8", borderRadius: 999, padding: "6px 0", cursor: "pointer", background: "#fff", marginBottom: 18 }}
+        style={{ textAlign: "center", fontSize: 10, fontWeight: 800, color: C.dark, border: "1px solid #ece7d8", borderRadius: 999, padding: "6px 0", cursor: "pointer", background: "rgba(255,255,255,0.58)", ...lgInner(), marginBottom: 18 }}
       >
         Reset colors to default
       </motion.div>
@@ -4824,7 +4817,7 @@ function LiquidBgPanel({ liquidBg, onColorChange, onColorsReset, onSpeedChange, 
       <motion.div
         whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }}
         onClick={onSpeedReset}
-        style={{ textAlign: "center", fontSize: 10, fontWeight: 800, color: C.dark, border: "1px solid #ece7d8", borderRadius: 999, padding: "6px 0", cursor: "pointer", background: "#fff" }}
+        style={{ textAlign: "center", fontSize: 10, fontWeight: 800, color: C.dark, border: "1px solid #ece7d8", borderRadius: 999, padding: "6px 0", cursor: "pointer", background: "rgba(255,255,255,0.58)", ...lgInner() }}
       >
         Reset speed to 1.0x
       </motion.div>
@@ -4990,8 +4983,7 @@ function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeSco
       style={{
         width: "min(92%, 900px)", maxHeight: "88%",
         background: isDraggingModal ? "#fbfaf5" : "rgba(255,255,255,0.68)",
-        backdropFilter: isDraggingModal ? "none" : "blur(16px) saturate(160%)",
-        WebkitBackdropFilter: isDraggingModal ? "none" : "blur(16px) saturate(160%)",
+        ...(isDraggingModal ? {} : lgFx()),
         border: "1px solid rgba(255,255,255,0.6)", borderRadius: 14,
         boxShadow: "0 12px 36px rgba(37,36,34,0.18)",
         display: "flex", flexDirection: "column", overflow: "hidden",
@@ -5100,9 +5092,9 @@ function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeSco
                   autoFocus value={val} onChange={(e) => setVal(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && submit()}
                   placeholder={MODE_PLACEHOLDER[mode]}
-                  style={{ flex: 1, fontSize: 11, padding: "6px 8px", borderRadius: 6, border: "1px solid #ddd6c4", outline: "none", background: "rgba(255,255,255,0.75)" }}
+                  style={{ flex: 1, fontSize: 11, padding: "6px 8px", borderRadius: 6, border: "1px solid #ddd6c4", outline: "none", background: "rgba(255,255,255,0.7)", ...lgInner() }}
                 />
-                <button onClick={submit} style={{ border: "none", background: C.accent, color: "#fff", borderRadius: 6, padding: "0 10px", cursor: "pointer", fontSize: 11 }}>Add</button>
+                <button onClick={submit} style={{ border: "none", background: C.accent, ...lgInner(), color: "#fff", borderRadius: 6, padding: "0 10px", cursor: "pointer", fontSize: 11 }}>Add</button>
               </div>
             )}
 
@@ -5115,7 +5107,7 @@ function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeSco
               ].map((col) => (
                 <div key={col.key}>
                   <div className="btl-set-label" style={{ fontSize: 10, fontWeight: 800, color: C.dark, marginBottom: 4 }}>{col.label}</div>
-                  <div style={{ border: "1px solid rgba(64,61,57,0.15)", borderRadius: 8, maxHeight: 150, overflowY: "auto", background: "rgba(255,255,255,0.5)" }} className="btl-scroll btl-set-list">
+                  <div style={{ border: "1px solid rgba(64,61,57,0.15)", borderRadius: 8, maxHeight: 150, overflowY: "auto", background: "rgba(255,255,255,0.5)", ...lgInner() }} className="btl-scroll btl-set-list">
                     {(state[col.key] || []).map((item, i) => {
                       const id = col.plain ? i : item.id;
                       const text = col.plain ? item : item.text;
@@ -5664,13 +5656,13 @@ function ShareJourneyModal({ state, lifeScore, userName, userPhoto, onClose }) {
       style={{
         position: "fixed", inset: 0, background: "rgba(37,36,34,0.72)", zIndex: 200,
         display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
-        backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+        
       }} onClick={onClose}
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 18 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.92, y: 10 }}
         transition={{ type: "spring", stiffness: 340, damping: 28 }}
-        style={{ background: "#fff", borderRadius: 18, padding: 18, maxWidth: 400, width: "100%", maxHeight: "88vh", overflowY: "auto", boxShadow: "0 30px 70px rgba(37,36,34,0.35)" }}
+        style={{ background: "rgba(255,255,255,0.58)", ...lgInner(), borderRadius: 18, padding: 18, maxWidth: 400, width: "100%", maxHeight: "88vh", overflowY: "auto", boxShadow: "0 30px 70px rgba(37,36,34,0.35)" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
@@ -5704,11 +5696,11 @@ function ShareJourneyModal({ state, lifeScore, userName, userPhoto, onClose }) {
         </AnimatePresence>
 
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={download} style={{ flex: 1, border: `1px solid ${C.dark}`, background: "#fff", color: C.dark, borderRadius: 10, padding: "9px 0", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>⬇ Download</motion.button>
+          <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={download} style={{ flex: 1, border: `1px solid ${C.dark}`, background: "rgba(255,255,255,0.58)", ...lgInner(), color: C.dark, borderRadius: 10, padding: "9px 0", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>⬇ Download</motion.button>
           {canCopyImage && (
             <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={copyImage} style={{ flex: 1, border: `1px solid ${C.dark}`, background: copied ? "#eaf3ec" : "#fff", color: copied ? "#4a7c59" : C.dark, borderRadius: 10, padding: "9px 0", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>{copied ? "✓ Copied" : "📋 Copy"}</motion.button>
           )}
-          <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={share} style={{ flex: 1, border: "none", background: C.accent, color: "#fff", borderRadius: 10, padding: "9px 0", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>📤 Share</motion.button>
+          <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={share} style={{ flex: 1, border: "none", background: C.accent, ...lgInner(), color: "#fff", borderRadius: 10, padding: "9px 0", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>📤 Share</motion.button>
         </div>
       </motion.div>
     </motion.div>
@@ -6650,7 +6642,7 @@ function PastDataModal({ state, user, onClose }) {
       <motion.div
         onClick={onClose}
         initial={{ opacity: 0 }} animate={{ opacity: 1, transition: PAST_DATA_OPEN }} exit={{ opacity: 0, transition: PAST_DATA_CLOSE }}
-        style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(37,36,34,0.38)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}
+        style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(37,36,34,0.38)",  }}
       />
       <motion.div
         initial={{ opacity: 0, scale: 0.88, y: 18 }}
@@ -6662,7 +6654,7 @@ function PastDataModal({ state, user, onClose }) {
           onClick={(e) => e.stopPropagation()}
           style={{
             pointerEvents: "auto", width: "min(460px, 92vw)", maxHeight: "88vh",
-            display: "flex", flexDirection: "column", background: "rgba(255,252,242,0.97)",
+            display: "flex", flexDirection: "column", background: "rgba(255,252,242,0.7)", ...lgInner(),
             borderRadius: 18, boxShadow: "0 30px 70px rgba(37,36,34,0.4)", border: "1px solid rgba(255,255,255,0.5)",
             overflow: "hidden",
           }}
@@ -6932,7 +6924,7 @@ function AnalyticsTabInner({ state, user, onClose, onOpenMoneyManagement }) {
       <div style={{
         display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", flexWrap: "wrap", rowGap: 6,
         borderBottom: `1px solid ${dark || hexLuminance(at.bg || "#fffdf7") < 0.5 ? "rgba(255,255,255,0.14)" : "rgba(64,61,57,0.12)"}`,
-        background: dark ? "rgba(13,16,22,0.55)" : "transparent", backdropFilter: dark ? "blur(10px)" : undefined,
+        background: dark ? "rgba(13,16,22,0.55)" : "transparent", ...(dark ? lgFx({ level: "soft" }) : null),
         borderRadius: "10px 10px 0 0", position: "relative", zIndex: 2,
       }}>
         <BarChart3 size={14} color={ac.header || AN.text} />
@@ -7799,7 +7791,7 @@ function MoneyManagementTab({ state, update, onClose, onResetData }) {
           whileHover={{ y: -1 }} whileTap={{ scale: 0.95 }}
           title="Day-by-day breakdown with photos"
           style={{
-            border: `1px solid ${C.text}`, borderRadius: 999, padding: "5px 11px", background: "#fff",
+            border: `1px solid ${C.text}`, borderRadius: 999, padding: "5px 11px", background: "rgba(255,255,255,0.58)", ...lgInner(),
             display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 10.5, fontWeight: 800, color: C.dark,
           }}
         ><ListChecks size={12} /> Summary</motion.button>
@@ -8216,7 +8208,7 @@ function MoneyEntryModal({ mode, amount, onClose, onConfirm }) {
       style={{
         position: "absolute", inset: 0, background: "rgba(37,36,34,0.32)", zIndex: 75,
         display: "flex", alignItems: "center", justifyContent: "center",
-        backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+        
       }}
       onClick={onClose}
     >
@@ -8229,7 +8221,7 @@ function MoneyEntryModal({ mode, amount, onClose, onConfirm }) {
         style={{
           width: "min(380px, 92vw)", maxHeight: "86vh", overflowY: "auto",
           background: "rgba(255,252,242,0.78)",
-          backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)",
+          ...lgFx(),
           border: "1px solid rgba(255,255,255,0.65)", borderRadius: 18,
           boxShadow: "0 30px 70px rgba(37,36,34,0.3), inset 0 1px 0 rgba(255,255,255,0.6)",
           padding: 18, position: "relative", boxSizing: "border-box",
@@ -8373,7 +8365,7 @@ function MoneyResetModal({ onClose, onConfirm }) {
       style={{
         position: "absolute", inset: 0, background: "rgba(37,36,34,0.4)", zIndex: 85,
         display: "flex", alignItems: "center", justifyContent: "center",
-        backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
+        
       }}
       onClick={onClose}
     >
@@ -8389,7 +8381,7 @@ function MoneyResetModal({ onClose, onConfirm }) {
         style={{
           width: "min(340px, 90vw)",
           background: "rgba(255,252,242,0.8)",
-          backdropFilter: "blur(24px) saturate(190%)", WebkitBackdropFilter: "blur(24px) saturate(190%)",
+          ...lgFx(),
           border: `1px solid ${error ? "rgba(192,57,43,0.45)" : "rgba(255,255,255,0.65)"}`, borderRadius: 18,
           boxShadow: "0 30px 70px rgba(37,36,34,0.32), inset 0 1px 0 rgba(255,255,255,0.6)",
           padding: 20, position: "relative", boxSizing: "border-box",
@@ -8427,7 +8419,7 @@ function MoneyResetModal({ onClose, onConfirm }) {
                 style={{
                   width: "100%", fontSize: 12, padding: "10px 34px 10px 12px", borderRadius: 10,
                   border: `1.5px solid ${error ? "#c0392b" : "#ddd6c4"}`, outline: "none", boxSizing: "border-box",
-                  background: "rgba(255,255,255,0.7)", color: C.dark, fontWeight: 700, letterSpacing: show ? 0 : 2,
+                  background: "rgba(255,255,255,0.7)", ...lgInner(), color: C.dark, fontWeight: 700, letterSpacing: show ? 0 : 2,
                 }}
               />
               <div onClick={() => setShow((v) => !v)} style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", cursor: "pointer", color: "#a39c86", display: "flex" }}>
@@ -8450,7 +8442,7 @@ function MoneyResetModal({ onClose, onConfirm }) {
               <motion.button
                 onClick={onClose}
                 whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }}
-                style={{ flex: 1, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.6)", borderRadius: 10, padding: "10px 0", fontSize: 11.5, fontWeight: 800, color: C.dark, cursor: "pointer" }}
+                style={{ flex: 1, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.6)", ...lgInner(), borderRadius: 10, padding: "10px 0", fontSize: 11.5, fontWeight: 800, color: C.dark, cursor: "pointer" }}
               >
                 Cancel
               </motion.button>
@@ -8556,7 +8548,7 @@ function MoneySummaryModal({ state, onClose }) {
       style={{
         position: "absolute", inset: 0, background: "rgba(37,36,34,0.32)", zIndex: 60,
         display: "flex", alignItems: "center", justifyContent: "center",
-        backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+        
       }}
       onClick={handleRequestClose}>
       <motion.div
@@ -8568,7 +8560,7 @@ function MoneySummaryModal({ state, onClose }) {
         style={{
           width: "min(1040px, 96vw)", height: "min(680px, 90vh)",
           background: "rgba(255,252,242,0.72)",
-          backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)",
+          ...lgFx(),
           border: "1px solid rgba(255,255,255,0.65)", borderRadius: 20,
           boxShadow: "0 30px 80px rgba(37,36,34,0.28), inset 0 1px 0 rgba(255,255,255,0.6)",
           display: "flex", flexDirection: "column", overflow: "hidden", position: "relative",
@@ -8579,7 +8571,7 @@ function MoneySummaryModal({ state, onClose }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.55)", flexShrink: 0, flexWrap: "wrap", rowGap: 8 }}>
           <ListChecks size={15} color={C.accent} />
           <span style={{ fontWeight: 900, fontSize: 13.5, color: C.dark }}>Summary</span>
-          <span style={{ fontSize: 9, fontWeight: 700, color: "#9c9584", background: "rgba(255,255,255,0.6)", borderRadius: 999, padding: "2px 7px" }}>{dates.length} {dates.length === 1 ? "day" : "days"}</span>
+          <span style={{ fontSize: 9, fontWeight: 700, color: "#9c9584", background: "rgba(255,255,255,0.6)", ...lgInner(), borderRadius: 999, padding: "2px 7px" }}>{dates.length} {dates.length === 1 ? "day" : "days"}</span>
 
           <div style={{ flex: 1, minWidth: 8 }} />
 
@@ -8788,7 +8780,7 @@ function MoneySummaryModal({ state, onClose }) {
                             whileHover={{ y: -1, boxShadow: "0 6px 16px rgba(37,36,34,0.1)" }}
                             style={{
                               display: "flex", alignItems: "center", gap: 12, padding: 10, borderRadius: 12,
-                              background: "rgba(255,255,255,0.55)", border: "1px solid rgba(255,255,255,0.7)",
+                              background: "rgba(255,255,255,0.55)", ...lgInner(), border: "1px solid rgba(255,255,255,0.7)",
                             }}
                           >
                             {e.image ? (
@@ -8846,7 +8838,7 @@ function MoneyRingWidget({ title, icon, data, centerLabel, centerValue, centerCo
     <motion.div
       layout initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} whileHover={{ y: -2 }}
       transition={{ type: "spring", stiffness: 260, damping: 22 }}
-      style={{ flex: 1, minWidth: 160, border: "1px solid #ece7d8", borderRadius: 12, padding: 10, display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.4)" }}
+      style={{ flex: 1, minWidth: 160, border: "1px solid #ece7d8", borderRadius: 12, padding: 10, display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.4)", ...lgInner() }}
     >
       <div style={{ width: 74, height: 74, flexShrink: 0, position: "relative" }}>
         {total > 0 ? (
@@ -8927,7 +8919,7 @@ function MoneyFilterModal({ entries, filters, onApply, onClose }) {
       style={{
         position: "absolute", inset: 0, background: "rgba(37,36,34,0.36)", zIndex: 80,
         display: "flex", alignItems: "center", justifyContent: "center",
-        backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+        
       }}
       onClick={onClose}
     >
@@ -8940,7 +8932,7 @@ function MoneyFilterModal({ entries, filters, onApply, onClose }) {
         style={{
           width: "min(460px, 92vw)", maxHeight: "86vh", display: "flex", flexDirection: "column",
           background: "rgba(255,252,242,0.8)",
-          backdropFilter: "blur(24px) saturate(190%)", WebkitBackdropFilter: "blur(24px) saturate(190%)",
+          ...lgFx(),
           border: "1px solid rgba(255,255,255,0.65)", borderRadius: 20,
           boxShadow: "0 30px 70px rgba(37,36,34,0.3), inset 0 1px 0 rgba(255,255,255,0.6)",
           position: "relative", boxSizing: "border-box", overflow: "hidden",
@@ -9052,14 +9044,14 @@ function MoneyFilterModal({ entries, filters, onApply, onClose }) {
                       <input type="date" value={draft.from} max={draft.to || undefined}
                         onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))}
                         onClick={(e) => { try { e.target.showPicker?.(); } catch {} }}
-                        style={{ width: "100%", fontSize: 10.5, padding: "7px 8px", borderRadius: 8, border: "1px solid #ddd6c4", outline: "none", boxSizing: "border-box", background: "rgba(255,255,255,0.7)", color: C.dark, cursor: "pointer" }} />
+                        style={{ width: "100%", fontSize: 10.5, padding: "7px 8px", borderRadius: 8, border: "1px solid #ddd6c4", outline: "none", boxSizing: "border-box", background: "rgba(255,255,255,0.7)", ...lgInner(), color: C.dark, cursor: "pointer" }} />
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 8.5, color: "#a39c86", marginBottom: 3, fontWeight: 700 }}>To</div>
                       <input type="date" value={draft.to} min={draft.from || undefined}
                         onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))}
                         onClick={(e) => { try { e.target.showPicker?.(); } catch {} }}
-                        style={{ width: "100%", fontSize: 10.5, padding: "7px 8px", borderRadius: 8, border: "1px solid #ddd6c4", outline: "none", boxSizing: "border-box", background: "rgba(255,255,255,0.7)", color: C.dark, cursor: "pointer" }} />
+                        style={{ width: "100%", fontSize: 10.5, padding: "7px 8px", borderRadius: 8, border: "1px solid #ddd6c4", outline: "none", boxSizing: "border-box", background: "rgba(255,255,255,0.7)", ...lgInner(), color: C.dark, cursor: "pointer" }} />
                     </div>
                   </div>
                 </motion.div>
@@ -9074,7 +9066,7 @@ function MoneyFilterModal({ entries, filters, onApply, onClose }) {
             type="button"
             onClick={handleClearAll}
             whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }}
-            style={{ border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.6)", borderRadius: 10, padding: "10px 14px", fontSize: 11, fontWeight: 800, color: C.dark, cursor: "pointer" }}
+            style={{ border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.6)", ...lgInner(), borderRadius: 10, padding: "10px 14px", fontSize: 11, fontWeight: 800, color: C.dark, cursor: "pointer" }}
           >
             Clear all
           </motion.button>
@@ -9082,7 +9074,7 @@ function MoneyFilterModal({ entries, filters, onApply, onClose }) {
             type="button"
             onClick={handleApply}
             whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }}
-            style={{ flex: 1, border: "none", borderRadius: 10, padding: "10px 0", background: C.accent, color: "#fff", fontSize: 11.5, fontWeight: 900, cursor: "pointer" }}
+            style={{ flex: 1, border: "none", borderRadius: 10, padding: "10px 0", background: C.accent, ...lgInner(), color: "#fff", fontSize: 11.5, fontWeight: 900, cursor: "pointer" }}
           >
             Apply Filters · {matches.length} {matches.length === 1 ? "match" : "matches"}
           </motion.button>
@@ -9567,7 +9559,7 @@ function ExpandWidgetButton({ onClick }) {
         width: 20, height: 20, borderRadius: "50%", border: "none",
         display: "flex", alignItems: "center", justifyContent: "center",
         background: "rgba(64,61,57,0.32)", color: "#fffcf2",
-        cursor: "pointer", padding: 0, backdropFilter: "blur(2px)",
+        cursor: "pointer", padding: 0, ...lgFx({ level: "soft" }),
       }}
     >
       <Maximize2 size={11} />
@@ -9591,13 +9583,12 @@ function WidgetExpandModal({ title, onClose, children }) {
     <>
       <motion.div
         onClick={onClose}
-        initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
-        animate={{ opacity: 1, backdropFilter: "blur(10px)", transition: WIDGET_EXPAND_OPEN }}
-        exit={{ opacity: 0, backdropFilter: "blur(0px)", transition: WIDGET_EXPAND_CLOSE }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1, transition: WIDGET_EXPAND_OPEN }}
+        exit={{ opacity: 0, transition: WIDGET_EXPAND_CLOSE }}
         style={{
           position: "fixed", inset: 0, zIndex: 200,
-          background: "rgba(37,36,34,0.38)",
-          WebkitBackdropFilter: "blur(10px)",
+          background: "rgba(37,36,34,0.30)",
         }}
       />
       <motion.div
@@ -9616,7 +9607,7 @@ function WidgetExpandModal({ title, onClose, children }) {
             pointerEvents: "auto",
             width: "min(680px, 92vw)", height: "min(720px, 88vh)",
             display: "flex", flexDirection: "column",
-            background: "rgba(255,252,242,0.96)", borderRadius: 18,
+            background: "rgba(255,252,242,0.7)", ...lgInner(), borderRadius: 18,
             boxShadow: "0 30px 70px rgba(37,36,34,0.4)",
             border: "1px solid rgba(255,255,255,0.5)",
             overflow: "hidden",
@@ -9764,13 +9755,13 @@ function LayoutEditor({ layout, widgets, onChange, onReset, onClose }) {
       style={{
         border: "1px solid rgba(255,255,255,0.6)", borderRadius: 14,
         background: "rgba(255,255,255,0.62)",
-        backdropFilter: "blur(16px) saturate(160%)", WebkitBackdropFilter: "blur(16px) saturate(160%)",
+        ...lgFx(),
         boxShadow: "0 12px 32px rgba(37,36,34,0.10)",
         display: "flex", flexDirection: "column", height: "100%",
       }}>
       <div style={{
         display: "flex", alignItems: "center", gap: 8, padding: "8px 10px",
-        borderBottom: "1px solid rgba(64,61,57,0.15)", background: "rgba(255,252,242,0.5)", borderRadius: "14px 14px 0 0",
+        borderBottom: "1px solid rgba(64,61,57,0.15)", background: "rgba(255,252,242,0.5)", ...lgInner(), borderRadius: "14px 14px 0 0",
       }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: C.dark, display: "flex", alignItems: "center", gap: 5 }}><LayoutGrid size={13} /> Customize Layout</span>
         <div style={{ flex: 1 }} />
@@ -9850,7 +9841,7 @@ function LayoutEditor({ layout, widgets, onChange, onReset, onClose }) {
                   </motion.button>
                 )}
                 <span style={{
-                  border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+                  border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
                   padding: "3px 9px", fontSize: 9, fontWeight: 700, minWidth: 56, textAlign: "center",
                 }}>{size.w}% wide · {size.h}px tall</span>
               </Reorder.Item>
@@ -9899,7 +9890,7 @@ function TextStylePanel({ widgetLabel, textStyle, onChange, onReset }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 320, damping: 28 }}
       style={{
-        marginTop: 14, border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)",
+        marginTop: 14, border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", ...lgInner(),
         overflow: "hidden",
       }}
     >
@@ -9922,7 +9913,7 @@ function TextStylePanel({ widgetLabel, textStyle, onChange, onReset }) {
         <div style={{ flex: 1 }} />
         {!isDefault && (
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={onReset} title={`Reset ${widgetLabel} text style`} style={{
-            border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+            border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
             padding: "2px 8px", display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 9, fontWeight: 700,
           }}><RefreshCw size={10} /> Reset</motion.button>
         )}
@@ -9934,7 +9925,7 @@ function TextStylePanel({ widgetLabel, textStyle, onChange, onReset }) {
           key={`${widgetLabel}-${scalePct}-${ts.color}-${ts.font}-${ts.bold}`}
           initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}
           style={{
-            border: "1px solid #ece7d8", borderRadius: 8, background: "#fff", padding: "10px 12px", marginBottom: 12,
+            border: "1px solid #ece7d8", borderRadius: 8, background: "rgba(255,255,255,0.58)", ...lgInner(), padding: "10px 12px", marginBottom: 12,
           }}
         >
           <div style={{
@@ -9967,7 +9958,7 @@ function TextStylePanel({ widgetLabel, textStyle, onChange, onReset }) {
               <motion.div
                 layout
                 style={{
-                  position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 999, background: C.accent,
+                  position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 999, background: C.accent, ...lgInner(),
                   width: `${((ts.scale - TEXT_SCALE_MIN) / (TEXT_SCALE_MAX - TEXT_SCALE_MIN)) * 100}%`,
                 }}
                 transition={{ type: "spring", stiffness: 300, damping: 26 }}
@@ -10161,7 +10152,7 @@ function ScopeThemeEditor({ title, icon, value, onChange, onReset, includeTextCo
     <motion.div
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
       transition={{ type: "spring", stiffness: 320, damping: 28 }}
-      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", overflow: "hidden" }}
+      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", ...lgInner(), overflow: "hidden" }}
     >
       <div style={{
         display: "flex", alignItems: "center", gap: 6, padding: "8px 10px",
@@ -10172,7 +10163,7 @@ function ScopeThemeEditor({ title, icon, value, onChange, onReset, includeTextCo
         <div style={{ flex: 1 }} />
         {!isDefault && (
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={onReset} title={`Reset ${title} theme`} style={{
-            border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+            border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
             padding: "2px 8px", display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 9, fontWeight: 700,
           }}><RefreshCw size={10} /> Reset</motion.button>
         )}
@@ -10290,7 +10281,7 @@ function ScopeThemeEditor({ title, icon, value, onChange, onReset, includeTextCo
                   <motion.div
                     layout
                     style={{
-                      position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 999, background: C.accent,
+                      position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 999, background: C.accent, ...lgInner(),
                       width: `${((v.scale - THEME_SCALE_MIN) / (THEME_SCALE_MAX - THEME_SCALE_MIN)) * 100}%`,
                     }}
                     transition={{ type: "spring", stiffness: 300, damping: 26 }}
@@ -10379,7 +10370,7 @@ function AnalyticsColorsEditor({ value, onChange, onReset }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
       transition={{ type: "spring", stiffness: 320, damping: 28 }}
-      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", overflow: "hidden" }}
+      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", ...lgInner(), overflow: "hidden" }}
     >
       <div style={{
         display: "flex", alignItems: "center", gap: 6, padding: "8px 10px",
@@ -10390,7 +10381,7 @@ function AnalyticsColorsEditor({ value, onChange, onReset }) {
         <div style={{ flex: 1 }} />
         {!isDefault && (
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={onReset} title="Reset element colors" style={{
-            border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+            border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
             padding: "2px 8px", display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 9, fontWeight: 700,
           }}><RefreshCw size={10} /> Reset</motion.button>
         )}
@@ -10426,7 +10417,7 @@ function AnalyticsSummaryColorsEditor({ value, onChange, onReset }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
       transition={{ type: "spring", stiffness: 320, damping: 28 }}
-      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", overflow: "hidden" }}
+      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", ...lgInner(), overflow: "hidden" }}
     >
       <div style={{
         display: "flex", alignItems: "center", gap: 6, padding: "8px 10px",
@@ -10437,7 +10428,7 @@ function AnalyticsSummaryColorsEditor({ value, onChange, onReset }) {
         <div style={{ flex: 1 }} />
         {!isDefault && (
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={onReset} title="Reset element colors" style={{
-            border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+            border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
             padding: "2px 8px", display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 9, fontWeight: 700,
           }}><RefreshCw size={10} /> Reset</motion.button>
         )}
@@ -10472,7 +10463,7 @@ function MoneyColorsEditor({ value, onChange, onReset }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
       transition={{ type: "spring", stiffness: 320, damping: 28 }}
-      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", overflow: "hidden" }}
+      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", ...lgInner(), overflow: "hidden" }}
     >
       <div style={{
         display: "flex", alignItems: "center", gap: 6, padding: "8px 10px",
@@ -10483,7 +10474,7 @@ function MoneyColorsEditor({ value, onChange, onReset }) {
         <div style={{ flex: 1 }} />
         {!isDefault && (
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={onReset} title="Reset element colors" style={{
-            border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+            border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
             padding: "2px 8px", display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 9, fontWeight: 700,
           }}><RefreshCw size={10} /> Reset</motion.button>
         )}
@@ -10515,7 +10506,7 @@ function WidgetsThemeEditor({ widgetThemes, layoutSizes, onWidgetChange, onWidge
     <motion.div
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
       transition={{ type: "spring", stiffness: 320, damping: 28 }}
-      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", overflow: "hidden" }}
+      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", ...lgInner(), overflow: "hidden" }}
     >
       <div style={{
         display: "flex", alignItems: "center", gap: 6, padding: "8px 10px",
@@ -10573,7 +10564,7 @@ function WidgetsThemeEditor({ widgetThemes, layoutSizes, onWidgetChange, onWidge
                 onChange={(e) => onWidgetSize(w.id, e.target.value)}
                 style={{
                   fontSize: 9, fontWeight: 700, border: "1px solid #ddd6c4", borderRadius: 6,
-                  padding: "3px 5px", background: "#fff", color: C.text, cursor: "pointer",
+                  padding: "3px 5px", background: "rgba(255,255,255,0.58)", ...lgInner(), color: C.text, cursor: "pointer",
                 }}
               >
                 <option value="sm">Small</option>
@@ -10614,7 +10605,7 @@ function AnalyticsSummaryThemeEditor({ state, metrics, colors, onChange, onReset
     <motion.div
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
       transition={{ type: "spring", stiffness: 320, damping: 28 }}
-      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", overflow: "hidden" }}
+      style={{ border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", ...lgInner(), overflow: "hidden" }}
     >
       <div style={{
         display: "flex", alignItems: "center", gap: 6, padding: "8px 10px",
@@ -10625,7 +10616,7 @@ function AnalyticsSummaryThemeEditor({ state, metrics, colors, onChange, onReset
         <div style={{ flex: 1 }} />
         {!isDefault && (
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={onReset} title="Reset Analytics Summary metrics" style={{
-            border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+            border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
             padding: "2px 8px", display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 9, fontWeight: 700,
           }}><RefreshCw size={10} /> Reset</motion.button>
         )}
@@ -10655,7 +10646,7 @@ function AnalyticsSummaryThemeEditor({ state, metrics, colors, onChange, onReset
                   whileDrag={{ scale: 1.03, boxShadow: "0 4px 14px rgba(37,36,34,0.15)" }}
                   style={{
                     display: "flex", alignItems: "center", gap: 7, padding: "6px 8px",
-                    border: "1px solid #ece7d8", borderRadius: 8, background: "#fff", cursor: "grab",
+                    border: "1px solid #ece7d8", borderRadius: 8, background: "rgba(255,255,255,0.58)", ...lgInner(), cursor: "grab",
                   }}
                 >
                   <GripVertical size={12} style={{ color: "#c7c1ae", flexShrink: 0 }} />
@@ -10695,7 +10686,7 @@ function AnalyticsSummaryThemeEditor({ state, metrics, colors, onChange, onReset
                       style={{
                         display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 9.5, fontWeight: 800,
                         padding: "5px 10px", borderRadius: 999, border: "1px dashed #ddd6c4",
-                        background: "rgba(255,255,255,0.6)", color: C.text,
+                        background: "rgba(255,255,255,0.6)", ...lgInner(), color: C.text,
                       }}
                     ><Plus size={11} /> {Icon && <Icon size={11} style={{ color: m.color }} />} {m.label}</motion.button>
                   );
@@ -10716,7 +10707,7 @@ function AnalyticsSummaryThemeEditor({ state, metrics, colors, onChange, onReset
 function PanelPresetRow({ activePreset, onApply, onReset }) {
   return (
     <div style={{
-      border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)",
+      border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", ...lgInner(),
       padding: "10px 10px 12px", marginBottom: 14,
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 9 }}>
@@ -10725,7 +10716,7 @@ function PanelPresetRow({ activePreset, onApply, onReset }) {
         <div style={{ flex: 1 }} />
         {!!activePreset && (
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={onReset} title="Reset panel theme" style={{
-            border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+            border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
             padding: "2px 8px", display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 9, fontWeight: 700,
           }}><RefreshCw size={10} /> Reset</motion.button>
         )}
@@ -10782,22 +10773,22 @@ function LiquidGlassOptionsRow({ options, onChange, onReset }) {
   const isAuto = o.opacity == null;
   return (
     <div style={{
-      border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)",
+      border: "1px solid #ece7d8", borderRadius: 10, background: "rgba(255,255,255,0.7)", ...lgInner(),
       padding: "10px 10px 12px", marginBottom: 14,
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 9 }}>
         <Sparkles size={12} style={{ color: C.dark }} />
         <span style={{ fontSize: 11, fontWeight: 800, color: C.dark }}>Liquid Glass — fine-tune</span>
         <div style={{ flex: 1 }} />
-        <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={onReset} title="Reset blur/opacity/shadow" style={{
-          border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+        <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} onClick={onReset} title="Reset refraction/opacity/shadow" style={{
+          border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
           padding: "2px 8px", display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 9, fontWeight: 700,
         }}><RefreshCw size={10} /> Reset</motion.button>
       </div>
 
       <div style={{ marginBottom: 10 }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9.5, fontWeight: 700, color: "#8a8579", marginBottom: 4 }}>
-          <span>Blur</span><span>{o.blur}px</span>
+          <span>Refraction (lens bend)</span><span>{({ soft: "Soft", mid: "Medium", strong: "Strong" })[lgLevelFromAmount(o.blur)]}</span>
         </div>
         <input type="range" min={4} max={40} step={1} value={o.blur}
           onChange={(e) => onChange({ blur: Number(e.target.value) })}
@@ -10806,16 +10797,16 @@ function LiquidGlassOptionsRow({ options, onChange, onReset }) {
 
       <div style={{ marginBottom: 10 }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9.5, fontWeight: 700, color: "#8a8579", marginBottom: 4 }}>
-          <span>Frost opacity</span>
+          <span>Glass tint opacity</span>
           <span>{isAuto ? "Auto" : `${Math.round(o.opacity * 100)}%`}</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input type="range" min={20} max={95} step={1} value={isAuto ? 65 : Math.round(o.opacity * 100)}
+          <input type="range" min={20} max={95} step={1} value={isAuto ? 42 : Math.round(o.opacity * 100)}
             onChange={(e) => onChange({ opacity: Number(e.target.value) / 100 })}
             style={{ flex: 1 }} />
           {!isAuto && (
             <button onClick={() => onChange({ opacity: null })} style={{
-              border: "1px solid #ddd6c4", background: "#fff", color: "#8a8579", borderRadius: 999,
+              border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), color: "#8a8579", borderRadius: 999,
               padding: "2px 8px", cursor: "pointer", fontSize: 9, fontWeight: 700, flexShrink: 0,
             }}>Auto</button>
           )}
@@ -10827,7 +10818,7 @@ function LiquidGlassOptionsRow({ options, onChange, onReset }) {
         <span style={{ fontSize: 10, fontWeight: 700, color: C.dark }}>Soft shadow (neumorphic)</span>
       </label>
       <div style={{ fontSize: 8.5, color: "#8a8579", marginTop: 3, lineHeight: 1.4 }}>
-        Adds the embossed light/dark edge from the soft-UI moodboard under the glass blur, instead of a single floating shadow.
+        Adds the embossed light/dark edge from the soft-UI moodboard under the clear glass, instead of a single floating shadow. (There is no blur anywhere — refraction bends what is behind the glass instead.)
       </div>
     </div>
   );
@@ -11054,7 +11045,7 @@ function GoalGroup({ title, color, items }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
         {items.map((g, i) => (
           <motion.div key={g.id || i} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}
-            style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, background: "rgba(255,255,255,0.6)", borderRadius: 8, padding: "6px 9px", border: "1px solid rgba(255,255,255,0.7)" }}>
+            style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, background: "rgba(255,255,255,0.6)", ...lgInner(), borderRadius: 8, padding: "6px 9px", border: "1px solid rgba(255,255,255,0.7)" }}>
             <CheckCircle2 size={13} color="#4a7c59" style={{ flexShrink: 0 }} />
             {g.icon && <span>{g.icon}</span>}
             <span style={{ color: C.dark, textDecoration: "line-through", textDecorationColor: "#c9c2ac" }}>{g.text}</span>
@@ -11079,7 +11070,7 @@ function MemGoalsPanel({ summary }) {
 function MoneyStatCard({ label, value, color, Icon }) {
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -3 }}
-      style={{ flex: 1, background: "rgba(255,255,255,0.65)", border: "1px solid rgba(255,255,255,0.7)", borderRadius: 12, padding: 10, textAlign: "center" }}>
+      style={{ flex: 1, background: "rgba(255,255,255,0.65)", ...lgInner(), border: "1px solid rgba(255,255,255,0.7)", borderRadius: 12, padding: 10, textAlign: "center" }}>
       <Icon size={14} color={color} style={{ marginBottom: 4 }} />
       <div style={{ fontSize: 15, fontWeight: 900, color }}>₹{value.toFixed(0)}</div>
       <div style={{ fontSize: 9, color: "#8a8579" }}>{label}</div>
@@ -11109,7 +11100,7 @@ function MemMoneyEntryRow({ entry, index, onOpenPhoto }) {
       whileHover={{ x: 2, boxShadow: "0 6px 16px rgba(37,36,34,0.1)" }}
       style={{
         display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 12,
-        background: "rgba(255,255,255,0.62)", border: "1px solid rgba(255,255,255,0.7)",
+        background: "rgba(255,255,255,0.62)", ...lgInner(), border: "1px solid rgba(255,255,255,0.7)",
       }}
     >
       <div style={{
@@ -11224,9 +11215,9 @@ function MemPhotoLightbox({ src, onClose }) {
         style={{ maxWidth: "84%", maxHeight: "80%", borderRadius: 14, boxShadow: "0 24px 60px rgba(0,0,0,0.5)" }} />
       <div style={{ position: "absolute", top: 16, right: 16, display: "flex", gap: 8 }}>
         <motion.a whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} href={src} download="btl-memory.jpg" onClick={(e) => e.stopPropagation()}
-          style={{ background: "rgba(255,255,255,0.15)", borderRadius: 8, padding: 8, display: "flex", color: "#fff" }}><Download size={16} /></motion.a>
+          style={{ background: "rgba(255,255,255,0.15)", ...lgInner(), borderRadius: 8, padding: 8, display: "flex", color: "#fff" }}><Download size={16} /></motion.a>
         <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={onClose}
-          style={{ background: "rgba(255,255,255,0.15)", borderRadius: 8, padding: 8, display: "flex", color: "#fff", cursor: "pointer" }}><X size={16} /></motion.div>
+          style={{ background: "rgba(255,255,255,0.15)", ...lgInner(), borderRadius: 8, padding: 8, display: "flex", color: "#fff", cursor: "pointer" }}><X size={16} /></motion.div>
       </div>
     </motion.div>
   );
@@ -11238,7 +11229,7 @@ function MemNotesPanel({ summary, memInput, setMemInput, onSubmit, readOnly }) {
       {summary.dayNotes && (
         <div>
           <div style={{ fontSize: 9, fontWeight: 800, color: "#8a8579", marginBottom: 4 }}>Notes saved that day</div>
-          <div style={{ fontSize: 11, background: "rgba(255,255,255,0.6)", borderRadius: 10, padding: "8px 10px", border: "1px solid rgba(255,255,255,0.7)", whiteSpace: "pre-wrap" }}>{summary.dayNotes}</div>
+          <div style={{ fontSize: 11, background: "rgba(255,255,255,0.6)", ...lgInner(), borderRadius: 10, padding: "8px 10px", border: "1px solid rgba(255,255,255,0.7)", whiteSpace: "pre-wrap" }}>{summary.dayNotes}</div>
         </div>
       )}
       <div>
@@ -11249,7 +11240,7 @@ function MemNotesPanel({ summary, memInput, setMemInput, onSubmit, readOnly }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {summary.memoryNotes.map((m, i) => (
             <motion.div key={i} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}
-              style={{ fontSize: 11, background: "rgba(255,255,255,0.6)", borderRadius: 10, padding: "8px 10px", border: "1px solid rgba(255,255,255,0.7)" }}>
+              style={{ fontSize: 11, background: "rgba(255,255,255,0.6)", ...lgInner(), borderRadius: 10, padding: "8px 10px", border: "1px solid rgba(255,255,255,0.7)" }}>
               {m.text}
             </motion.div>
           ))}
@@ -11260,9 +11251,9 @@ function MemNotesPanel({ summary, memInput, setMemInput, onSubmit, readOnly }) {
           <input value={memInput} onChange={(e) => setMemInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && onSubmit()}
             placeholder="Write a memory for this day..."
-            style={{ flex: 1, fontSize: 11, padding: "8px 10px", borderRadius: 8, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.75)", outline: "none" }} />
+            style={{ flex: 1, fontSize: 11, padding: "8px 10px", borderRadius: 8, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.7)", ...lgInner(), outline: "none" }} />
           <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.93 }} onClick={onSubmit}
-            style={{ border: "none", background: C.dark, color: "#fff", borderRadius: 8, padding: "0 14px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
+            style={{ border: "none", background: C.dark, ...lgInner(), color: "#fff", borderRadius: 8, padding: "0 14px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
             Add
           </motion.button>
         </div>
@@ -11328,7 +11319,7 @@ export function MemoriesModal({ state, onAddMemory, onClose, readOnly }) {
       style={{
         position: "absolute", inset: 0, background: "rgba(37,36,34,0.32)", zIndex: 60,
         display: "flex", alignItems: "center", justifyContent: "center",
-        backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+        
       }}
       onClick={handleRequestClose}>
       <motion.div
@@ -11340,7 +11331,7 @@ export function MemoriesModal({ state, onAddMemory, onClose, readOnly }) {
         style={{
           width: "min(960px, 95vw)", height: "min(640px, 88vh)",
           background: "rgba(255,252,242,0.72)",
-          backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)",
+          ...lgFx(),
           border: "1px solid rgba(255,255,255,0.65)", borderRadius: 20,
           boxShadow: "0 30px 80px rgba(37,36,34,0.28), inset 0 1px 0 rgba(255,255,255,0.6)",
           display: "flex", overflow: "hidden", position: "relative",
@@ -11352,7 +11343,7 @@ export function MemoriesModal({ state, onAddMemory, onClose, readOnly }) {
         <div style={{ padding: "14px 14px 8px", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           <Sparkles size={14} color={C.accent} />
           <span style={{ fontWeight: 900, fontSize: 13, color: C.dark }}>{readOnly ? "Friend's Memories" : "Memories"}</span>
-          <span style={{ marginLeft: "auto", fontSize: 9, fontWeight: 700, color: "#9c9584", background: "rgba(255,255,255,0.6)", borderRadius: 999, padding: "2px 7px" }}>{dates.length}</span>
+          <span style={{ marginLeft: "auto", fontSize: 9, fontWeight: 700, color: "#9c9584", background: "rgba(255,255,255,0.6)", ...lgInner(), borderRadius: 999, padding: "2px 7px" }}>{dates.length}</span>
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "2px 8px 10px" }} className="btl-scroll">
           {dates.length === 0 && (
@@ -11531,7 +11522,7 @@ function LifeStoryMentionPopover({ pos, onPickEmoji, onAddPhoto, onClose }) {
       transition={{ type: "spring", stiffness: 420, damping: 28 }}
       style={{
         position: "absolute", top: pos.top, left: Math.min(pos.left, 300), zIndex: 60, width: 250,
-        background: "rgba(255,255,255,0.72)", backdropFilter: "blur(20px) saturate(180%)", WebkitBackdropFilter: "blur(20px) saturate(180%)",
+        background: "rgba(255,255,255,0.72)", ...lgFx(),
         border: "1px solid rgba(255,255,255,0.8)", borderRadius: 14, boxShadow: "0 16px 40px rgba(37,36,34,0.28)", padding: 10,
       }}
       onMouseDown={(e) => e.stopPropagation()}
@@ -11539,7 +11530,7 @@ function LifeStoryMentionPopover({ pos, onPickEmoji, onAddPhoto, onClose }) {
       <motion.button
         whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={onAddPhoto}
         style={{
-          width: "100%", display: "flex", alignItems: "center", gap: 8, border: "1px solid #ece7d8", background: "rgba(255,255,255,0.7)",
+          width: "100%", display: "flex", alignItems: "center", gap: 8, border: "1px solid #ece7d8", background: "rgba(255,255,255,0.7)", ...lgInner(),
           borderRadius: 10, padding: "7px 10px", fontSize: 11, fontWeight: 800, color: C.dark, cursor: "pointer", marginBottom: 8,
         }}
       ><Camera size={13} /> Add photo to today</motion.button>
@@ -11572,7 +11563,7 @@ function LifeStorySelectionToolbar({ pos, onBold, onItalic, onUnderline, onColor
       style={{
         position: "absolute", top: pos.top, left: pos.left, transform: "translate(-50%, -100%)", zIndex: 70,
         display: "flex", alignItems: "center", gap: 4,
-        background: "rgba(37,36,34,0.92)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
+        background: "rgba(37,36,34,0.92)", ...lgFx({ level: "soft" }),
         border: "1px solid rgba(255,255,255,0.12)", borderRadius: 999, boxShadow: "0 10px 28px rgba(0,0,0,0.35)", padding: "5px 6px",
         whiteSpace: "nowrap",
       }}
@@ -11631,7 +11622,7 @@ function LifeStoryLightbox({ src, onClose, onDelete }) {
       </motion.div>
       <motion.div
         whileHover={{ scale: 1.1, rotate: 90 }} whileTap={{ scale: 0.9 }} onClick={onClose}
-        style={{ position: "absolute", top: 16, right: 16, background: "rgba(255,255,255,0.15)", borderRadius: 8, padding: 8, color: "#fff", cursor: "pointer", display: "flex" }}
+        style={{ position: "absolute", top: 16, right: 16, background: "rgba(255,255,255,0.15)", ...lgInner(), borderRadius: 8, padding: 8, color: "#fff", cursor: "pointer", display: "flex" }}
       ><X size={16} /></motion.div>
     </motion.div>
   );
@@ -11651,13 +11642,13 @@ function LifeStoryProfileSetup({ onSave }) {
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      style={{ position: "absolute", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(20,19,17,0.45)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)", borderRadius: 10 }}
+      style={{ position: "absolute", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(20,19,17,0.45)",  borderRadius: 10 }}
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.85, y: 24 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9, y: 12 }}
         transition={{ type: "spring", stiffness: 260, damping: 24 }}
         style={{
-          width: 320, background: "rgba(255,255,255,0.75)", backdropFilter: "blur(24px) saturate(190%)", WebkitBackdropFilter: "blur(24px) saturate(190%)",
+          width: 320, background: "rgba(255,255,255,0.75)", ...lgFx(),
           border: "1px solid rgba(255,255,255,0.85)", borderRadius: 20, boxShadow: "0 30px 70px rgba(37,36,34,0.35)", padding: 24, textAlign: "center",
         }}
       >
@@ -11674,7 +11665,7 @@ function LifeStoryProfileSetup({ onSave }) {
           }}
         >
           {!image && <User size={26} color="#a39c86" />}
-          <div style={{ position: "absolute", bottom: -2, right: -2, background: C.dark, borderRadius: "50%", padding: 6, display: "flex", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+          <div style={{ position: "absolute", bottom: -2, right: -2, background: C.dark, ...lgInner(), borderRadius: "50%", padding: 6, display: "flex", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
             <Camera size={12} color="#fff" />
           </div>
         </motion.div>
@@ -11682,7 +11673,7 @@ function LifeStoryProfileSetup({ onSave }) {
 
         <input
           value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name"
-          style={{ width: "100%", boxSizing: "border-box", fontSize: 13, padding: "10px 12px", borderRadius: 10, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.8)", outline: "none", marginBottom: 14, textAlign: "center", fontWeight: 700, color: C.dark }}
+          style={{ width: "100%", boxSizing: "border-box", fontSize: 13, padding: "10px 12px", borderRadius: 10, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.7)", ...lgInner(), outline: "none", marginBottom: 14, textAlign: "center", fontWeight: 700, color: C.dark }}
         />
 
         <motion.button
@@ -11816,7 +11807,7 @@ function LifeStoryAccountModal({ story, onSaveProfile, onSaveSecurity, onClose }
       onClick={onClose}
       style={{
         position: "fixed", inset: 0, zIndex: 260, display: "flex", alignItems: "center", justifyContent: "center",
-        background: "rgba(20,19,17,0.5)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)", padding: 20,
+        background: "rgba(20,19,17,0.5)",  padding: 20,
       }}
     >
       <motion.div
@@ -11825,7 +11816,7 @@ function LifeStoryAccountModal({ story, onSaveProfile, onSaveSecurity, onClose }
         transition={{ type: "spring", stiffness: 320, damping: 28 }}
         style={{
           width: 360, maxWidth: "100%", maxHeight: "86vh", overflowY: "auto",
-          background: "rgba(255,255,255,0.78)", backdropFilter: "blur(26px) saturate(190%)", WebkitBackdropFilter: "blur(26px) saturate(190%)",
+          background: "rgba(255,255,255,0.78)", ...lgFx(),
           border: "1px solid rgba(255,255,255,0.85)", borderRadius: 20, boxShadow: "0 30px 70px rgba(37,36,34,0.35)", padding: 22,
         }}
         className="btl-scroll"
@@ -11849,7 +11840,7 @@ function LifeStoryAccountModal({ story, onSaveProfile, onSaveSecurity, onClose }
                 }}
               >
                 {!image && <User size={24} color="#a39c86" />}
-                <div style={{ position: "absolute", bottom: -2, right: -2, background: C.dark, borderRadius: "50%", padding: 6, display: "flex", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <div style={{ position: "absolute", bottom: -2, right: -2, background: C.dark, ...lgInner(), borderRadius: "50%", padding: 6, display: "flex", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
                   <Camera size={11} color="#fff" />
                 </div>
               </motion.div>
@@ -11869,7 +11860,7 @@ function LifeStoryAccountModal({ story, onSaveProfile, onSaveSecurity, onClose }
                 <div style={{ border: "1px solid #e6b0a8", background: "#fdf0ee", borderRadius: 10, padding: 10, marginBottom: 18 }}>
                   <div style={{ fontSize: 10, color: "#8b3a2f", fontWeight: 700, marginBottom: 8 }}>Clear your name & photo and go back to "Start your Life Story"? Your written entries stay untouched.</div>
                   <div style={{ display: "flex", gap: 6 }}>
-                    <button onClick={() => setConfirmReset(false)} style={{ flex: 1, border: "1px solid #ddd6c4", background: "#fff", borderRadius: 8, padding: "6px 0", fontSize: 10.5, fontWeight: 800, color: C.dark, cursor: "pointer" }}>Cancel</button>
+                    <button onClick={() => setConfirmReset(false)} style={{ flex: 1, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.58)", ...lgInner(), borderRadius: 8, padding: "6px 0", fontSize: 10.5, fontWeight: 800, color: C.dark, cursor: "pointer" }}>Cancel</button>
                     <button onClick={doReset} style={{ flex: 1, border: "none", background: "#c0392b", color: "#fff", borderRadius: 8, padding: "6px 0", fontSize: 10.5, fontWeight: 800, cursor: "pointer" }}>Yes, reset</button>
                   </div>
                 </div>
@@ -11907,7 +11898,7 @@ function LifeStoryAccountModal({ story, onSaveProfile, onSaveSecurity, onClose }
             </motion.div>
           ) : pwStep === "setup" || pwStep === "change_new" ? (
             <motion.div key="pwform" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }}>
-              <div style={{ fontSize: 9.5, color: "#8a8579", lineHeight: 1.5, marginBottom: 12, background: "rgba(255,252,242,0.7)", border: "1px solid #ece7d8", borderRadius: 10, padding: "8px 10px" }}>
+              <div style={{ fontSize: 9.5, color: "#8a8579", lineHeight: 1.5, marginBottom: 12, background: "rgba(255,252,242,0.7)", ...lgInner(), border: "1px solid #ece7d8", borderRadius: 10, padding: "8px 10px" }}>
                 <HelpCircle size={12} style={{ verticalAlign: -2, marginRight: 4 }} />
                 Answer these two — later, if you forget your password, these exact questions are what let you recover access.
               </div>
@@ -11936,7 +11927,7 @@ function LifeStoryAccountModal({ story, onSaveProfile, onSaveSecurity, onClose }
             </motion.div>
           ) : pwStep === "change_verify" || pwStep === "forgot_verify" ? (
             <motion.div key="pwverify" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }}>
-              <div style={{ fontSize: 9.5, color: "#8a8579", lineHeight: 1.5, marginBottom: 12, background: "rgba(255,252,242,0.7)", border: "1px solid #ece7d8", borderRadius: 10, padding: "8px 10px" }}>
+              <div style={{ fontSize: 9.5, color: "#8a8579", lineHeight: 1.5, marginBottom: 12, background: "rgba(255,252,242,0.7)", ...lgInner(), border: "1px solid #ece7d8", borderRadius: 10, padding: "8px 10px" }}>
                 <HelpCircle size={12} style={{ verticalAlign: -2, marginRight: 4 }} />
                 First, answer your two security questions to confirm it's you.
               </div>
@@ -12283,7 +12274,7 @@ function LifeStoryThemeSettings({ theme, onChange, onClose }) {
       transition={{ type: "spring", stiffness: 400, damping: 28 }}
       style={{
         position: "absolute", top: "115%", right: 0, width: 250, maxHeight: 380, overflowY: "auto", zIndex: 50,
-        background: "rgba(255,255,255,0.85)", backdropFilter: "blur(20px) saturate(180%)", WebkitBackdropFilter: "blur(20px) saturate(180%)",
+        background: "rgba(255,255,255,0.74)", ...lgFx(),
         border: "1px solid rgba(255,255,255,0.85)", borderRadius: 12, boxShadow: "0 16px 40px rgba(37,36,34,0.25)", padding: 10,
       }}
     >
@@ -12318,7 +12309,7 @@ function LifeStoryThemeSettings({ theme, onChange, onClose }) {
       <select
         value={theme.fontFamily}
         onChange={(e) => set({ fontFamily: e.target.value })}
-        style={{ width: "100%", fontSize: 11, fontWeight: 700, color: C.dark, padding: "6px 8px", borderRadius: 8, border: "1px solid #ece7d8", background: "#fff", marginBottom: 10, cursor: "pointer" }}
+        style={{ width: "100%", fontSize: 11, fontWeight: 700, color: C.dark, padding: "6px 8px", borderRadius: 8, border: "1px solid #ece7d8", background: "rgba(255,255,255,0.58)", ...lgInner(), marginBottom: 10, cursor: "pointer" }}
       >
         {LIFE_STORY_FONTS.map((f) => (
           <option key={f.id} value={f.stack} style={{ fontFamily: f.stack }}>{f.label}</option>
@@ -12399,7 +12390,7 @@ function LifeStoryThemeSettings({ theme, onChange, onClose }) {
       <motion.div
         whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }}
         onClick={() => onChange(LIFE_STORY_DEFAULT_THEME)}
-        style={{ marginTop: 10, textAlign: "center", fontSize: 10, fontWeight: 800, color: C.dark, border: "1px solid #ece7d8", borderRadius: 999, padding: "6px 0", cursor: "pointer", background: "#fff" }}
+        style={{ marginTop: 10, textAlign: "center", fontSize: 10, fontWeight: 800, color: C.dark, border: "1px solid #ece7d8", borderRadius: 999, padding: "6px 0", cursor: "pointer", background: "rgba(255,255,255,0.58)", ...lgInner() }}
       >
         Reset to default
       </motion.div>
@@ -12656,10 +12647,10 @@ function LifeStoryTodayGlassPopup({ open, toggleRef, children, onClose, cardBg =
       <div
         style={{
           position: "relative", width: "100%", height: "100%", borderRadius: 26,
-          background: `linear-gradient(150deg, ${hexToRgba(cardBg, 0.62)}, ${hexToRgba(cardBg, 0.22)} 55%, ${hexToRgba(cardBg, 0.34)})`,
+          background: hexToRgba(cardBg, 0.36), // flat tint — the sheen gradient now comes from liquid-glass.css
           border: `1px solid ${hexToRgba(cardBg, 0.75)}`,
           boxShadow: "0 26px 64px rgba(37,36,34,0.32), 0 2px 0 rgba(255,255,255,0.6) inset, 0 -1px 0 rgba(255,255,255,0.25) inset",
-          backdropFilter: "blur(26px) saturate(200%)", WebkitBackdropFilter: "blur(26px) saturate(200%)",
+          ...lgFx(),
           display: "flex", flexDirection: "column", overflow: "hidden",
         }}
       >
@@ -12670,7 +12661,7 @@ function LifeStoryTodayGlassPopup({ open, toggleRef, children, onClose, cardBg =
         }} />
         <div style={{
           position: "absolute", top: 10, left: "8%", right: "8%", height: 10, borderRadius: 999, pointerEvents: "none",
-          background: "linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.85), rgba(255,255,255,0))", filter: "blur(2px)",
+          background: "linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.85), rgba(255,255,255,0))",
         }} />
 
         <div style={{
@@ -12726,7 +12717,7 @@ function LifeStoryLockGate({ security, onUnlock, onClose }) {
   };
 
   return (
-    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", borderRadius: "0 0 10px 10px" }}>
+    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.58)", ...lgInner(), borderRadius: "0 0 10px 10px" }}>
       <motion.div
         key={shakeKey}
         initial={{ opacity: 0, scale: 0.88, y: 24 }}
@@ -12737,7 +12728,7 @@ function LifeStoryLockGate({ security, onUnlock, onClose }) {
         style={{
           width: "min(320px, 90vw)",
           background: "rgba(255,252,242,0.9)",
-          backdropFilter: "blur(24px) saturate(190%)", WebkitBackdropFilter: "blur(24px) saturate(190%)",
+          ...lgFx(),
           border: `1px solid ${error ? "rgba(192,57,43,0.45)" : "rgba(255,255,255,0.65)"}`, borderRadius: 18,
           boxShadow: "0 30px 70px rgba(37,36,34,0.18), inset 0 1px 0 rgba(255,255,255,0.6)",
           padding: 20, position: "relative", boxSizing: "border-box",
@@ -12762,7 +12753,7 @@ function LifeStoryLockGate({ security, onUnlock, onClose }) {
             style={{
               width: "100%", fontSize: 12, padding: "10px 34px 10px 12px", borderRadius: 10,
               border: `1.5px solid ${error ? "#c0392b" : "#ddd6c4"}`, outline: "none", boxSizing: "border-box",
-              background: "rgba(255,255,255,0.7)", color: C.dark, fontWeight: 700, letterSpacing: show ? 0 : 2,
+              background: "rgba(255,255,255,0.7)", ...lgInner(), color: C.dark, fontWeight: 700, letterSpacing: show ? 0 : 2,
             }}
           />
           <div onClick={() => setShow((v) => !v)} style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", cursor: "pointer", color: "#a39c86", display: "flex" }}>
@@ -12785,7 +12776,7 @@ function LifeStoryLockGate({ security, onUnlock, onClose }) {
           <motion.button
             onClick={onClose}
             whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }}
-            style={{ flex: 1, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.6)", borderRadius: 10, padding: "10px 0", fontSize: 11.5, fontWeight: 800, color: C.dark, cursor: "pointer" }}
+            style={{ flex: 1, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.6)", ...lgInner(), borderRadius: 10, padding: "10px 0", fontSize: 11.5, fontWeight: 800, color: C.dark, cursor: "pointer" }}
           >
             Cancel
           </motion.button>
@@ -12904,7 +12895,7 @@ function LifeStoryTab({ state, update, onClose }) {
   // still just close the tab) but swaps the diary content for the gate.
   if (!unlocked) {
     return (
-      <div style={{ border: `1px solid ${C.text}`, borderRadius: 10, background: "#fff", display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
+      <div style={{ border: `1px solid ${C.text}`, borderRadius: 10, background: "rgba(255,255,255,0.58)", ...lgInner(), display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderBottom: `1px solid ${C.text}`, borderRadius: "10px 10px 0 0" }}>
           <motion.div whileHover={{ x: -2 }} whileTap={{ scale: 0.9 }} onClick={onClose} style={{ cursor: "pointer", display: "flex", alignItems: "center" }}>
             <ArrowLeft size={15} color={C.dark} />
@@ -12922,7 +12913,7 @@ function LifeStoryTab({ state, update, onClose }) {
   }
 
   return (
-    <div style={{ border: `1px solid ${C.text}`, borderRadius: 10, background: "#fff", display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
+    <div style={{ border: `1px solid ${C.text}`, borderRadius: 10, background: "rgba(255,255,255,0.58)", ...lgInner(), display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderBottom: `1px solid ${C.text}`, borderRadius: "10px 10px 0 0", flexWrap: "wrap", rowGap: 6 }}>
         <motion.div whileHover={{ x: -2 }} whileTap={{ scale: 0.9 }} onClick={onClose} style={{ cursor: "pointer", display: "flex", alignItems: "center" }}>
           <ArrowLeft size={15} color={C.dark} />
@@ -12948,7 +12939,7 @@ function LifeStoryTab({ state, update, onClose }) {
         <div style={{ position: "relative" }}>
           <motion.button
             whileHover={{ y: -1 }} whileTap={{ scale: 0.95 }} onClick={() => setJumpOpen((v) => !v)}
-            style={{ border: `1px solid ${C.text}`, borderRadius: 999, padding: "5px 11px", background: "#fff", display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 10.5, fontWeight: 800, color: C.dark }}
+            style={{ border: `1px solid ${C.text}`, borderRadius: 999, padding: "5px 11px", background: "rgba(255,255,255,0.58)", ...lgInner(), display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 10.5, fontWeight: 800, color: C.dark }}
           ><Filter size={12} /> filters</motion.button>
           <AnimatePresence>
             {jumpOpen && (
@@ -12957,7 +12948,7 @@ function LifeStoryTab({ state, update, onClose }) {
                 transition={{ type: "spring", stiffness: 400, damping: 28 }}
                 style={{
                   position: "absolute", top: "115%", right: 0, width: 190, maxHeight: 240, overflowY: "auto", zIndex: 50,
-                  background: "rgba(255,255,255,0.85)", backdropFilter: "blur(20px) saturate(180%)", WebkitBackdropFilter: "blur(20px) saturate(180%)",
+                  background: "rgba(255,255,255,0.74)", ...lgFx(),
                   border: "1px solid rgba(255,255,255,0.85)", borderRadius: 12, boxShadow: "0 16px 40px rgba(37,36,34,0.25)", padding: 6,
                 }}
               >
@@ -12977,7 +12968,7 @@ function LifeStoryTab({ state, update, onClose }) {
         <div style={{ position: "relative" }}>
           <motion.button
             whileHover={{ y: -1 }} whileTap={{ scale: 0.95 }} onClick={() => setThemeOpen((v) => !v)}
-            style={{ border: `1px solid ${C.text}`, borderRadius: 999, padding: "5px 11px", background: "#fff", display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 10.5, fontWeight: 800, color: C.dark }}
+            style={{ border: `1px solid ${C.text}`, borderRadius: 999, padding: "5px 11px", background: "rgba(255,255,255,0.58)", ...lgInner(), display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 10.5, fontWeight: 800, color: C.dark }}
           ><Settings size={12} /> theme</motion.button>
           <AnimatePresence>
             {themeOpen && (
@@ -14938,7 +14929,7 @@ function FitnessInfoModal({ item, sectionColor, onClose }) {
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       style={{
         position: "fixed", inset: 0, zIndex: 420, display: "flex", alignItems: "center", justifyContent: "center",
-        background: "rgba(37,36,34,0.5)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)", padding: 18,
+        background: "rgba(37,36,34,0.5)",  padding: 18,
       }}
       onClick={onClose}
     >
@@ -14948,7 +14939,7 @@ function FitnessInfoModal({ item, sectionColor, onClose }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%", maxWidth: 380, maxHeight: "84vh", overflowY: "auto", borderRadius: 20, padding: 20,
-          background: "rgba(255,253,247,0.78)", backdropFilter: "blur(24px) saturate(200%)", WebkitBackdropFilter: "blur(24px) saturate(200%)",
+          background: "rgba(255,253,247,0.78)", ...lgFx(),
           border: "1px solid rgba(255,255,255,0.85)", boxShadow: "0 26px 64px rgba(37,36,34,0.35), inset 0 1px 0 rgba(255,255,255,0.75)",
         }}
         className="btl-scroll"
@@ -15026,7 +15017,7 @@ function FitnessCard({ item, index, sectionColor, onInfo, selectable, selected, 
             style={{
               position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: "50%",
               border: `1.5px solid ${selected ? sectionColor : "rgba(255,255,255,0.9)"}`,
-              background: selected ? sectionColor : "rgba(255,255,255,0.75)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)",
+              background: selected ? sectionColor : "rgba(255,255,255,0.75)", ...lgFx({ level: "soft" }),
               display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(37,36,34,0.2)",
             }}
           >
@@ -15040,7 +15031,7 @@ function FitnessCard({ item, index, sectionColor, onInfo, selectable, selected, 
             title="Info — kaise karein & fayde"
             style={{
               position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: "50%", border: "1px solid rgba(255,255,255,0.8)",
-              background: "rgba(255,255,255,0.75)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)",
+              background: "rgba(255,255,255,0.75)", ...lgFx({ level: "soft" }),
               display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 4px 12px rgba(37,36,34,0.2)",
             }}
           >
@@ -15101,7 +15092,7 @@ function FitnessTimeModal({ count, onCancel, onApply }) {
       style={{
         position: "absolute", inset: 0, background: "rgba(37,36,34,0.45)", zIndex: 90,
         display: "flex", alignItems: "center", justifyContent: "center",
-        backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
+        
       }}
       onClick={onCancel}
     >
@@ -15111,7 +15102,7 @@ function FitnessTimeModal({ count, onCancel, onApply }) {
         transition={{ type: "spring", stiffness: 320, damping: 26 }}
         style={{
           width: "min(340px, 90vw)", background: "rgba(255,252,242,0.94)",
-          backdropFilter: "blur(24px) saturate(190%)", WebkitBackdropFilter: "blur(24px) saturate(190%)",
+          ...lgFx(),
           border: "1px solid rgba(255,255,255,0.65)", borderRadius: 18,
           boxShadow: "0 30px 70px rgba(37,36,34,0.3), inset 0 1px 0 rgba(255,255,255,0.6)",
           padding: 20, boxSizing: "border-box",
@@ -15149,7 +15140,7 @@ function FitnessTimeModal({ count, onCancel, onApply }) {
         </div>
 
         <div style={{ display: "flex", gap: 8 }}>
-          <motion.button onClick={onCancel} whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} style={{ flex: 1, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.6)", borderRadius: 10, padding: "10px 0", fontSize: 11.5, fontWeight: 800, color: C.dark, cursor: "pointer" }}>
+          <motion.button onClick={onCancel} whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} style={{ flex: 1, border: "1px solid #ddd6c4", background: "rgba(255,255,255,0.6)", ...lgInner(), borderRadius: 10, padding: "10px 0", fontSize: 11.5, fontWeight: 800, color: C.dark, cursor: "pointer" }}>
             Cancel
           </motion.button>
           <motion.button
@@ -15234,7 +15225,7 @@ function FitnessWorkoutPlayer({ queue, perExerciseSeconds, onFinish, onCancel })
         onClick={() => onCancel(elapsedRef.current)} title="Emergency stop"
         style={{
           position: "absolute", top: 18, right: 18, display: "flex", alignItems: "center", gap: 6,
-          border: "1px solid rgba(255,255,255,0.35)", background: "rgba(255,255,255,0.08)", borderRadius: 999,
+          border: "1px solid rgba(255,255,255,0.35)", background: "rgba(255,255,255,0.08)", ...lgInner(), borderRadius: 999,
           padding: "8px 14px", color: "#fff", fontSize: 11, fontWeight: 800, cursor: "pointer",
         }}
       >
@@ -15271,7 +15262,7 @@ function FitnessWorkoutPlayer({ queue, perExerciseSeconds, onFinish, onCancel })
           >
             <motion.div
               animate={{ scale: [1, 1.05, 1] }} transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-              style={{ width: 190, height: 190, borderRadius: 24, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.15)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}
+              style={{ width: 190, height: 190, borderRadius: 24, background: "rgba(255,255,255,0.06)", ...lgInner(), border: "1px solid rgba(255,255,255,0.15)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}
             >
               <img src={current.gif} alt={current.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
             </motion.div>
@@ -15330,7 +15321,7 @@ function FitnessWorkoutPlayer({ queue, perExerciseSeconds, onFinish, onCancel })
             onClick={() => setPaused((p) => !p)}
             style={{
               position: "absolute", bottom: 20, display: "flex", alignItems: "center", gap: 6,
-              border: "1px solid rgba(255,255,255,0.35)", background: "rgba(255,255,255,0.08)", borderRadius: 999,
+              border: "1px solid rgba(255,255,255,0.35)", background: "rgba(255,255,255,0.08)", ...lgInner(), borderRadius: 999,
               padding: "8px 16px", color: "#fff", fontSize: 11, fontWeight: 800, cursor: "pointer",
             }}
           >
@@ -15400,7 +15391,7 @@ function FitnessTab({ state, update, onClose }) {
   };
 
   return (
-    <div style={{ border: `1px solid ${C.text}`, borderRadius: 10, background: "#fff", display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
+    <div style={{ border: `1px solid ${C.text}`, borderRadius: 10, background: "rgba(255,255,255,0.58)", ...lgInner(), display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderBottom: `1px solid ${C.text}`, borderRadius: "10px 10px 0 0", flexWrap: "wrap", rowGap: 8 }}>
         <motion.div whileHover={{ x: -2 }} whileTap={{ scale: 0.9 }} onClick={onClose} style={{ cursor: "pointer", display: "flex", alignItems: "center" }}>
           <ArrowLeft size={15} color={C.dark} />
@@ -16730,7 +16721,7 @@ function BTLDashboardInner() {
                       display: "flex", alignItems: "center", gap: 5, padding: "4px 9px 4px 7px",
                       borderRadius: 999, fontSize: 11, fontWeight: 700, letterSpacing: 0.2,
                       color: "#fff", background: `${C.accent}e6`, boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
-                      backdropFilter: "blur(6px)", whiteSpace: "nowrap",
+                      ...lgFx({ level: "soft" }), whiteSpace: "nowrap",
                     }}
                   >
                     {(() => { const Ic = MOBILE_QUICKVIEW_META[mobileQuickView].icon; return <Ic size={12} />; })()}
@@ -17152,7 +17143,7 @@ class BTLErrorBoundary extends Component {
           </div>
           <button
             onClick={() => this.setState({ hasError: false })}
-            style={{ border: "none", background: C.dark, color: "#fff", borderRadius: 999, padding: "8px 18px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
+            style={{ border: "none", background: C.dark, ...lgInner(), color: "#fff", borderRadius: 999, padding: "8px 18px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
             Reload dashboard
           </button>
         </div>

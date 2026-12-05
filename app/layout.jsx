@@ -1,4 +1,6 @@
+import "./liquid-glass.css";
 import { AuthProvider } from "@/lib/AuthContext";
+import LiquidGlassDefs from "@/components/LiquidGlassDefs";
 import PWARegister from "@/components/PWARegister";
 import InstallPrompt from "@/components/InstallPrompt";
 
@@ -75,6 +77,8 @@ export default function RootLayout({ children }) {
         `}</style>
       </head>
       <body className="btl-app-body" style={{ margin: 0, background: "#fffcf2", overflow: "hidden", height: "100vh" }}>
+        {/* Liquid Glass lenses (refraction filters, no blur) — referenced by every glass surface */}
+        <LiquidGlassDefs />
         <AuthProvider>{children}</AuthProvider>
         {/* Registers the service worker + shows the "Add to Home Screen"
             banner when the browser fires beforeinstallprompt. Both are

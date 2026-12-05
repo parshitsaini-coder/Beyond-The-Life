@@ -112,7 +112,7 @@ export default function TimeTable({ selectedDate = new Date().toISOString().spli
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: 'easeOut' }}
-      className="relative flex flex-col justify-between rounded-3xl bg-[#e3eceb] p-5 shadow-sm border border-[#ccd8d7] w-full min-h-[460px]"
+      className="relative flex flex-col justify-between rounded-3xl bg-[#e3eceb]/40 btl-lg-card p-5 border border-white/70 w-full min-h-[460px]"
     >
       {/* Top Header */}
       <div className="flex items-center justify-between mb-4">
@@ -127,7 +127,7 @@ export default function TimeTable({ selectedDate = new Date().toISOString().spli
         </div>
 
         {/* Filter Pills */}
-        <div className="flex items-center gap-1 bg-[#d3dfde] p-1 rounded-full text-[11px]">
+        <div className="flex items-center gap-1 bg-white/30 btl-lg-inner p-1 rounded-full text-[11px]">
           {['all', 'pending', 'completed'].map((type) => (
             <button
               key={type}
@@ -178,10 +178,10 @@ export default function TimeTable({ selectedDate = new Date().toISOString().spli
                   onClick={() => toggleComplete(item.id)}
                   className={`group relative flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all border ${
                     item.completed
-                      ? 'bg-[#d8e3e1]/60 border-transparent text-gray-400'
+                      ? 'bg-[#d8e3e1]/30 border-transparent text-gray-400'
                       : active
-                      ? 'bg-white border-amber-300 shadow-sm ring-2 ring-amber-300/40'
-                      : 'bg-[#edf4f3] border-white/60 hover:bg-white text-gray-800'
+                      ? 'bg-white/60 btl-lg-inner border-amber-300 shadow-sm ring-2 ring-amber-300/40'
+                      : 'bg-white/40 btl-lg-inner border-white/60 hover:bg-white/70 text-gray-800'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -241,9 +241,9 @@ export default function TimeTable({ selectedDate = new Date().toISOString().spli
       {/* Bottom Bar */}
       <form 
         onSubmit={handleAddItem}
-        className="mt-4 flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl shadow-sm border border-[#ccd8d7]"
+        className="mt-4 flex flex-wrap items-center gap-2 bg-white/40 btl-lg-inner p-2 rounded-2xl shadow-sm border border-white/70"
       >
-        <div className="flex items-center gap-1 bg-[#f0f5f4] px-2 py-1 rounded-xl border border-gray-200">
+        <div className="flex items-center gap-1 bg-white/40 px-2 py-1 rounded-xl border border-white/70">
           <input
             type="time"
             value={startTime}
@@ -270,7 +270,7 @@ export default function TimeTable({ selectedDate = new Date().toISOString().spli
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="bg-[#f0f5f4] text-gray-700 text-[11px] font-medium py-1 px-2 rounded-xl border border-gray-200 focus:outline-none cursor-pointer"
+          className="bg-white/40 text-gray-700 text-[11px] font-medium py-1 px-2 rounded-xl border border-gray-200 focus:outline-none cursor-pointer"
         >
           <option value="Routine">Routine</option>
           <option value="Trading">Trading</option>

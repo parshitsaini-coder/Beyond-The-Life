@@ -1,4 +1,5 @@
 "use client";
+import { lgInner } from "@/components/liquidGlass";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -47,7 +48,7 @@ export default function InstallPrompt() {
             position: "fixed", left: "50%", transform: "translateX(-50%)",
             bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 9999,
             display: "flex", alignItems: "center", gap: 10,
-            background: "#403d39", color: "#fffcf2", borderRadius: 999,
+            background: "#403d39", ...lgInner(), color: "#fffcf2", borderRadius: 999,
             padding: "10px 10px 10px 16px", boxShadow: "0 12px 32px rgba(37,36,34,0.35)",
             fontFamily: "Inter, system-ui, sans-serif", maxWidth: "92vw",
           }}
