@@ -27,6 +27,10 @@ import { isCustomSoundId, customSoundUrl, customSoundName, loadCustomSounds, use
 import RadialDialMenu from "@/components/RadialDialMenu";
 import TabletModeFx from "@/components/TabletModeFx";
 import MoneyProWidgets from "@/components/MoneyPro";
+import {
+  AN, DARK_ROOT_STYLE, DARK_BG_HEX, AnalyticsThemeProvider, useAnalyticsTheme, useAnalyticsDark,
+  AnalyticsDecor, AnalyticsThemeToggle, TiltBox, AnCount, BorderBeam, darkSafeColors,
+} from "@/components/AnalyticsPro";
 import { useViewMode, writeTabletFlag } from "@/components/tabletMode";
 import RadialPanel from "@/components/RadialPanel";
 import {
@@ -5713,6 +5717,7 @@ function ShareJourneyModal({ state, lifeScore, userName, userPhoto, onClose }) {
 
 function Heatmap({ completionHistory, accentColor, weeks = 12, cellSize = 10 }) {
   const accent = accentColor || C.accent;
+  const darkHeat = useAnalyticsDark(); // true only inside the Analytics dark shell
   const WEEKS = weeks;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -5732,12 +5737,17 @@ function Heatmap({ completionHistory, accentColor, weeks = 12, cellSize = 10 }) 
     cols.push(col);
   }
 
+  // Dark mode: empty cells are a faint lift off the background and levels
+  // climb from a translucent accent to a glowing full accent — instead of
+  // tinting toward white, which made the grid nearly invisible/blinding.
+  const levels = darkHeat
+    ? ["rgba(255,255,255,0.07)", `color-mix(in srgb, ${accent} 34%, transparent)`, `color-mix(in srgb, ${accent} 66%, transparent)`, accent]
+    : [tintHex(accent, 0.88), tintHex(accent, 0.62), tintHex(accent, 0.32), accent];
   const colorFor = (pct) => {
-    if (pct === undefined) return tintHex(accent, 0.88);
-    if (pct === 0) return tintHex(accent, 0.88);
-    if (pct < 40) return tintHex(accent, 0.62);
-    if (pct < 75) return tintHex(accent, 0.32);
-    return accent;
+    if (pct === undefined || pct === 0) return levels[0];
+    if (pct < 40) return levels[1];
+    if (pct < 75) return levels[2];
+    return levels[3];
   };
 
   return (
@@ -5753,16 +5763,16 @@ function Heatmap({ completionHistory, accentColor, weeks = 12, cellSize = 10 }) 
                 <div key={di} title={`${iso}${pct !== undefined ? `: ${Math.round(pct)}%` : ""}`} style={{
                   width: cellSize, height: cellSize, borderRadius: 2,
                   background: isFuture ? "transparent" : colorFor(pct),
-                  border: isFuture ? "1px dashed #ece7d8" : "none",
+                  border: isFuture ? `1px dashed ${AN.line}` : "none",
                 }} />
               );
             })}
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 9, color: "#b3ac99", marginTop: 4 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 9, color: AN.faint, marginTop: 4 }}>
         Less
-        {[tintHex(accent, 0.88), tintHex(accent, 0.62), tintHex(accent, 0.32), accent].map((c) => (
+        {levels.map((c) => (
           <div key={c} style={{ width: 9, height: 9, borderRadius: 2, background: c }} />
         ))}
         More
@@ -5992,34 +6002,38 @@ function ProCard({ title, icon: Icon, color, index, wide, children }) {
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 260, damping: 26, delay: index * 0.06 }}
-      whileHover={{ y: -3, boxShadow: "0 14px 26px rgba(37,36,34,0.12)" }}
+      whileHover={{ y: -3, boxShadow: `0 16px 34px rgba(0,0,0,0.22), 0 0 0 1px ${color}40` }}
       style={{
         flex: wide ? "1 1 100%" : "1 1 260px", minWidth: wide ? undefined : 240,
-        border: "1px solid #ece7d8", borderRadius: 10, padding: 12, boxSizing: "border-box",
-        background: `linear-gradient(160deg, ${color}0d, transparent)`,
+        border: `1px solid ${AN.line}`, borderRadius: 12, padding: 12, boxSizing: "border-box",
+        background: `linear-gradient(160deg, ${color}14, transparent 70%)`, position: "relative",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
-        <Icon size={13} color={color} />
-        <span style={{ fontSize: 11, fontWeight: 800, color: C.dark }}>{title}</span>
-      </div>
-      {children}
+      <TiltBox max={wide ? 2 : 5}>
+        <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10 }}>
+          <span style={{ width: 22, height: 22, borderRadius: 7, background: `${color}26`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 0 14px ${color}33` }}>
+            <Icon size={12} color={color} />
+          </span>
+          <span style={{ fontSize: 11, fontWeight: 800, color: AN.text }}>{title}</span>
+        </div>
+        {children}
+      </TiltBox>
     </motion.div>
   );
 }
 
 function EmptyNote({ text }) {
-  return <div style={{ fontSize: 9.5, color: "#b3ac99", padding: "8px 0" }}>{text}</div>;
+  return <div style={{ fontSize: 9.5, color: AN.faint, padding: "8px 0" }}>{text}</div>;
 }
 
 function AnimatedBarRow({ label, pct, color, rightLabel, delay }) {
   return (
     <div style={{ marginBottom: 8 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9.5, color: "#7a7566", marginBottom: 3 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9.5, color: AN.muted2, marginBottom: 3 }}>
         <span>{label}</span>
-        <span style={{ fontWeight: 800, color: C.dark }}>{rightLabel !== undefined ? rightLabel : `${pct}%`}</span>
+        <span style={{ fontWeight: 800, color: AN.text }}>{rightLabel !== undefined ? rightLabel : `${pct}%`}</span>
       </div>
-      <div style={{ height: 7, borderRadius: 999, background: "#f0ece0", overflow: "hidden" }}>
+      <div style={{ height: 7, borderRadius: 999, background: AN.track, overflow: "hidden" }}>
         <motion.div
           initial={{ width: 0 }}
           animate={{ width: `${Math.max(0, Math.min(100, pct))}%` }}
@@ -6036,14 +6050,14 @@ function RadialMini({ pct, color, size = 54 }) {
   const circ = 2 * Math.PI * r;
   return (
     <svg width={size} height={size} style={{ flexShrink: 0 }}>
-      <circle cx={size / 2} cy={size / 2} r={r} stroke="#f0ece0" strokeWidth={6} fill="none" />
+      <circle cx={size / 2} cy={size / 2} r={r} stroke={AN.track} strokeWidth={6} fill="none" />
       <motion.circle
         cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={6} fill="none" strokeLinecap="round"
         strokeDasharray={circ} initial={{ strokeDashoffset: circ }} animate={{ strokeDashoffset: circ - (circ * pct) / 100 }}
         transition={{ type: "spring", stiffness: 80, damping: 20 }}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
       />
-      <text x="50%" y="50%" textAnchor="middle" dominantBaseline="central" fontSize={12} fontWeight={900} fill={C.dark}>{pct}%</text>
+      <text x="50%" y="50%" textAnchor="middle" dominantBaseline="central" fontSize={12} fontWeight={900} fill={AN.text}>{pct}%</text>
     </svg>
   );
 }
@@ -6321,7 +6335,7 @@ function DeepAnalyticsGrid({ state, ac }) {
 
   return (
     <div>
-      <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || C.dark, margin: "20px 0 8px" }}>🔬 Deep Analytics</div>
+      <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || AN.text, margin: "20px 0 8px" }}>🔬 Deep Analytics</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
 
         <ProCard title="Category performance" icon={Tag} color={C.accent} index={0}>
@@ -6341,10 +6355,10 @@ function DeepAnalyticsGrid({ state, ac }) {
             <div style={{ height: 130 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={weekdayStats.data} margin={{ top: 6, right: 8, left: -22, bottom: 0 }}>
-                  <CartesianGrid stroke={ac.chartAxis || "#f0ece0"} vertical={false} />
-                  <XAxis dataKey="day" tick={{ fontSize: 9, fill: ac.chartAxis || "#b3ac99" }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 9, fill: ac.chartAxis || "#b3ac99" }} width={28} />
-                  <Tooltip formatter={(v, n, p) => [`${v}%`, p.payload.n ? `${p.payload.n} day(s)` : "No data"]} contentStyle={{ fontSize: 10 }} />
+                  <CartesianGrid stroke={ac.chartAxis || AN.track} vertical={false} />
+                  <XAxis dataKey="day" tick={{ fontSize: 9, fill: ac.chartAxis || AN.faint }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 9, fill: ac.chartAxis || AN.faint }} width={28} />
+                  <Tooltip formatter={(v, n, p) => [`${v}%`, p.payload.n ? `${p.payload.n} day(s)` : "No data"]} contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 10 }} />
                   <Bar dataKey="avg" radius={[6, 6, 0, 0]} isAnimationActive animationDuration={900}>
                     {weekdayStats.data.map((d, i) => (
                       <Cell key={i} fill={i === weekdayStats.bestI ? (ac.weekdayBest || "#4a7c59") : i === weekdayStats.worstI ? (ac.weekdayWorst || "#e07a5f") : tintHex(ac.weekdayOther || C.accent, 0.35)} />
@@ -6361,17 +6375,17 @@ function DeepAnalyticsGrid({ state, ac }) {
             <div style={{ textAlign: "center" }}>
               <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}
                 style={{ fontSize: 22, fontWeight: 900, color: C.accent }}>{String(streakStats.current).padStart(3, "0")}</motion.div>
-              <div style={{ fontSize: 9, color: "#b3ac99" }}>Current streak</div>
+              <div style={{ fontSize: 9, color: AN.faint }}>Current streak</div>
             </div>
-            <div style={{ width: 1, height: 30, background: "#ece7d8" }} />
+            <div style={{ width: 1, height: 30, background: AN.line }} />
             <div style={{ textAlign: "center" }}>
               <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}
-                style={{ fontSize: 22, fontWeight: 900, color: C.dark }}>{String(streakStats.longest).padStart(3, "0")}</motion.div>
-              <div style={{ fontSize: 9, color: "#b3ac99" }}>Longest streak</div>
+                style={{ fontSize: 22, fontWeight: 900, color: AN.text }}>{String(streakStats.longest).padStart(3, "0")}</motion.div>
+              <div style={{ fontSize: 9, color: AN.faint }}>Longest streak</div>
             </div>
           </div>
           {streakStats.current > 0 && streakStats.current >= streakStats.longest && (
-            <div style={{ marginTop: 8, textAlign: "center", fontSize: 9.5, fontWeight: 800, color: "#4a7c59" }}>🏆 You're on your all-time best run!</div>
+            <div style={{ marginTop: 8, textAlign: "center", fontSize: 9.5, fontWeight: 800, color: AN.good }}>🏆 You're on your all-time best run!</div>
           )}
         </ProCard>
 
@@ -6384,15 +6398,15 @@ function DeepAnalyticsGrid({ state, ac }) {
                     <Pie data={moodPie} dataKey="value" nameKey="name" innerRadius={26} outerRadius={42} paddingAngle={3} isAnimationActive animationDuration={800}>
                       {moodPie.map((s, i) => <Cell key={i} fill={s.color} />)}
                     </Pie>
-                    <Tooltip formatter={(v, n) => [`${v} day(s)`, n]} contentStyle={{ fontSize: 10 }} />
+                    <Tooltip formatter={(v, n) => [`${v} day(s)`, n]} contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 10 }} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 {[["Happy", MOOD_COLORS.happy, moodPct("happy")], ["Neutral", MOOD_COLORS.neutral, moodPct("neutral")], ["Sad", MOOD_COLORS.sad, moodPct("sad")]].map(([label, color, pct]) => (
-                  <div key={label} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 9.5, color: C.text }}>
+                  <div key={label} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 9.5, color: AN.text2 }}>
                     <span style={{ width: 8, height: 8, borderRadius: "50%", background: color, flexShrink: 0 }} />
-                    {label} · <b style={{ color: C.dark }}>{pct}%</b>
+                    {label} · <b style={{ color: AN.text }}>{pct}%</b>
                   </div>
                 ))}
               </div>
@@ -6404,13 +6418,13 @@ function DeepAnalyticsGrid({ state, ac }) {
           <div style={{ height: 130 }}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={moneyVelocity.days} margin={{ top: 6, right: 8, left: -22, bottom: 0 }}>
-                <CartesianGrid stroke={ac.chartAxis || "#f0ece0"} vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 8, fill: ac.chartAxis || "#b3ac99" }} interval={2} />
-                <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || "#b3ac99" }} width={30} />
-                <Tooltip contentStyle={{ fontSize: 10 }} />
+                <CartesianGrid stroke={ac.chartAxis || AN.track} vertical={false} />
+                <XAxis dataKey="date" tick={{ fontSize: 8, fill: ac.chartAxis || AN.faint }} interval={2} />
+                <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || AN.faint }} width={30} />
+                <Tooltip contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 10 }} />
                 <Bar dataKey="earn" fill={tintHex("#4a7c59", 0.2)} radius={[3, 3, 0, 0]} isAnimationActive animationDuration={900} />
                 <Bar dataKey="spend" fill={tintHex("#e07a5f", 0.2)} radius={[3, 3, 0, 0]} isAnimationActive animationDuration={900} />
-                <Line type="monotone" dataKey="net" stroke={C.dark} strokeWidth={2} dot={false} isAnimationActive animationDuration={1000} />
+                <Line type="monotone" dataKey="net" stroke={AN.text} strokeWidth={2} dot={false} isAnimationActive animationDuration={1000} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -6424,8 +6438,8 @@ function DeepAnalyticsGrid({ state, ac }) {
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
               <RadialMini pct={subtaskStats.rate} color={C.blue} />
               <div>
-                <div style={{ fontSize: 18, fontWeight: 900, color: C.dark }}>{subtaskStats.done}/{subtaskStats.total}</div>
-                <div style={{ fontSize: 9, color: "#b3ac99" }}>Subtasks completed across all goals</div>
+                <div style={{ fontSize: 18, fontWeight: 900, color: AN.text }}>{subtaskStats.done}/{subtaskStats.total}</div>
+                <div style={{ fontSize: 9, color: AN.faint }}>Subtasks completed across all goals</div>
               </div>
             </div>
           ) : <EmptyNote text="Add subtasks to a goal to track this." />}
@@ -6455,8 +6469,8 @@ function DeepAnalyticsGrid({ state, ac }) {
                   }}>
                     <Flame size={10} color={g.listKey === "daily" ? C.accent : C.blue} />
                   </span>
-                  <span style={{ fontSize: 9.5, flex: 1, minWidth: 0, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.text}</span>
-                  <span style={{ fontSize: 10.5, fontWeight: 900, color: C.dark }}>{g.streak}d</span>
+                  <span style={{ fontSize: 9.5, flex: 1, minWidth: 0, color: AN.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.text}</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 900, color: AN.text }}>{g.streak}d</span>
                 </div>
               ))}
             </div>
@@ -6495,9 +6509,9 @@ function DeepAnalyticsGrid({ state, ac }) {
                     }}>
                       <Award size={10} color={g.listKey === "daily" ? C.accent : C.blue} />
                     </span>
-                    <span style={{ fontSize: 9.5, flex: 1, minWidth: 0, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.text}</span>
-                    <span style={{ fontSize: 10.5, fontWeight: 900, color: C.dark }}>{g.bestStreak}d</span>
-                    {isLive && <span style={{ fontSize: 7, fontWeight: 900, color: "#4a7c59" }}>● NOW</span>}
+                    <span style={{ fontSize: 9.5, flex: 1, minWidth: 0, color: AN.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.text}</span>
+                    <span style={{ fontSize: 10.5, fontWeight: 900, color: AN.text }}>{g.bestStreak}d</span>
+                    {isLive && <span style={{ fontSize: 7, fontWeight: 900, color: AN.good }}>● NOW</span>}
                   </div>
                 );
               })}
@@ -6510,13 +6524,13 @@ function DeepAnalyticsGrid({ state, ac }) {
             <div style={{ height: 140 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={monthlyMoneyTrend} margin={{ top: 6, right: 8, left: -22, bottom: 0 }}>
-                  <CartesianGrid stroke={ac.chartAxis || "#f0ece0"} vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 9, fill: ac.chartAxis || "#b3ac99" }} />
-                  <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || "#b3ac99" }} width={34} />
-                  <Tooltip contentStyle={{ fontSize: 10 }} />
+                  <CartesianGrid stroke={ac.chartAxis || AN.track} vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 9, fill: ac.chartAxis || AN.faint }} />
+                  <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || AN.faint }} width={34} />
+                  <Tooltip contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 10 }} />
                   <Bar dataKey="earn" fill={tintHex("#4a7c59", 0.2)} radius={[3, 3, 0, 0]} isAnimationActive animationDuration={900} />
                   <Bar dataKey="spend" fill={tintHex("#e07a5f", 0.2)} radius={[3, 3, 0, 0]} isAnimationActive animationDuration={900} />
-                  <Line type="monotone" dataKey="net" stroke={C.dark} strokeWidth={2} dot={false} isAnimationActive animationDuration={1000} />
+                  <Line type="monotone" dataKey="net" stroke={AN.text} strokeWidth={2} dot={false} isAnimationActive animationDuration={1000} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -6529,10 +6543,10 @@ function DeepAnalyticsGrid({ state, ac }) {
               <div style={{ height: 100 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={savingsRateTrend} margin={{ top: 6, right: 8, left: -22, bottom: 0 }}>
-                    <CartesianGrid stroke={ac.chartAxis || "#f0ece0"} vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 8, fill: ac.chartAxis || "#b3ac99" }} />
-                    <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || "#b3ac99" }} width={30} />
-                    <Tooltip formatter={(v) => (v === null ? ["No data", ""] : [`${v}%`, "Savings rate"])} contentStyle={{ fontSize: 10 }} />
+                    <CartesianGrid stroke={ac.chartAxis || AN.track} vertical={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 8, fill: ac.chartAxis || AN.faint }} />
+                    <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || AN.faint }} width={30} />
+                    <Tooltip formatter={(v) => (v === null ? ["No data", ""] : [`${v}%`, "Savings rate"])} contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 10 }} />
                     <Line type="monotone" dataKey="rate" stroke="#4a7c59" strokeWidth={2} dot={{ r: 2 }} connectNulls isAnimationActive animationDuration={900} />
                   </LineChart>
                 </ResponsiveContainer>
@@ -6549,10 +6563,10 @@ function DeepAnalyticsGrid({ state, ac }) {
             <div style={{ height: 130 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={fitnessVolumeWeekly} margin={{ top: 6, right: 8, left: -22, bottom: 0 }}>
-                  <CartesianGrid stroke={ac.chartAxis || "#f0ece0"} vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 8, fill: ac.chartAxis || "#b3ac99" }} />
-                  <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || "#b3ac99" }} width={30} />
-                  <Tooltip formatter={(v) => [`${v} min`, "Workout time"]} contentStyle={{ fontSize: 10 }} />
+                  <CartesianGrid stroke={ac.chartAxis || AN.track} vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 8, fill: ac.chartAxis || AN.faint }} />
+                  <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || AN.faint }} width={30} />
+                  <Tooltip formatter={(v) => [`${v} min`, "Workout time"]} contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 10 }} />
                   <Bar dataKey="minutes" fill={tintHex(C.blue, 0.2)} radius={[3, 3, 0, 0]} isAnimationActive animationDuration={900} />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -6565,14 +6579,14 @@ function DeepAnalyticsGrid({ state, ac }) {
             <div style={{ display: "flex", gap: 16, alignItems: "center", justifyContent: "space-around", padding: "4px 0" }}>
               <div style={{ textAlign: "center" }}>
                 <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}
-                  style={{ fontSize: 20, fontWeight: 900, color: "#e07a5f" }}>{fitnessRecord.bestDayMinutes}m</motion.div>
-                <div style={{ fontSize: 9, color: "#b3ac99" }}>Best day{fitnessRecord.bestDayLabel ? ` · ${fitnessRecord.bestDayLabel}` : ""}</div>
+                  style={{ fontSize: 20, fontWeight: 900, color: AN.warn }}>{fitnessRecord.bestDayMinutes}m</motion.div>
+                <div style={{ fontSize: 9, color: AN.faint }}>Best day{fitnessRecord.bestDayLabel ? ` · ${fitnessRecord.bestDayLabel}` : ""}</div>
               </div>
-              <div style={{ width: 1, height: 30, background: "#ece7d8" }} />
+              <div style={{ width: 1, height: 30, background: AN.line }} />
               <div style={{ textAlign: "center" }}>
                 <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}
-                  style={{ fontSize: 20, fontWeight: 900, color: C.dark }}>{fitnessRecord.bestWeekAvg}m/d</motion.div>
-                <div style={{ fontSize: 9, color: "#b3ac99" }}>Best 7-day avg</div>
+                  style={{ fontSize: 20, fontWeight: 900, color: AN.text }}>{fitnessRecord.bestWeekAvg}m/d</motion.div>
+                <div style={{ fontSize: 9, color: AN.faint }}>Best 7-day avg</div>
               </div>
             </div>
           ) : <EmptyNote text="Log a workout in Fitness to start tracking your personal bests." />}
@@ -6728,12 +6742,24 @@ function PastDataModal({ state, user, onClose }) {
   );
 }
 
-function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
+function AnalyticsTab(props) {
+  return (
+    <AnalyticsThemeProvider>
+      <AnalyticsTabInner {...props} />
+    </AnalyticsThemeProvider>
+  );
+}
+
+function AnalyticsTabInner({ state, user, onClose, onOpenMoneyManagement }) {
+  const { dark } = useAnalyticsTheme();
   const [showShare, setShowShare] = useState(false);
   const [showPastData, setShowPastData] = useState(false);
-  const at = normalizeScopeTheme(state.theme?.analytics);
+  const atRaw = normalizeScopeTheme(state.theme?.analytics);
+  // Dark mode owns the surface + base text; font/size/bold choices still apply.
+  const at = dark ? { ...atRaw, bg: DARK_BG_HEX, text: "" } : atRaw;
   const atFontFamily = at.font ? fontStackFor(at.font) : undefined;
-  const ac = normalizeAnalyticsColors(state.theme?.analyticsColors);
+  const acRaw = normalizeAnalyticsColors(state.theme?.analyticsColors);
+  const ac = useMemo(() => darkSafeColors(acRaw, dark), [state.theme?.analyticsColors, dark]);
   const moodData = useMemo(() => {
     const arr = [];
     for (let i = 29; i >= 0; i--) {
@@ -6834,7 +6860,7 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
       const diff = Math.round(happyAvg - lowAvg);
       if (Math.abs(diff) >= 10) {
         cards.push({
-          icon: "😊", color: "#4a7c59",
+          icon: "😊", color: AN.good,
           text: diff > 0
             ? `On days you feel happy, you complete ${diff}% more goals than on low-mood days.`
             : `Mood dips seem linked to higher completion here — worth a closer look at what's driving that.`,
@@ -6900,28 +6926,31 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
       display: "flex", flexDirection: "column", height: "100%",
       color: at.text || undefined, fontFamily: atFontFamily, fontWeight: at.bold ? 600 : undefined,
       zoom: at.scale !== 1 ? at.scale : undefined,
-      ...glassCardStyle(at.bg, at.border),
+      ...(dark ? DARK_ROOT_STYLE : glassCardStyle(at.bg, at.border)),
     }}>
+      {dark && <AnalyticsDecor />}
       <div style={{
-        display: "flex", alignItems: "center", gap: 8, padding: "8px 10px",
-        borderBottom: `1px solid ${hexLuminance(at.bg || "#fffdf7") < 0.5 ? "rgba(255,255,255,0.14)" : "rgba(64,61,57,0.12)"}`,
-        background: "transparent", borderRadius: "10px 10px 0 0",
+        display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", flexWrap: "wrap", rowGap: 6,
+        borderBottom: `1px solid ${dark || hexLuminance(at.bg || "#fffdf7") < 0.5 ? "rgba(255,255,255,0.14)" : "rgba(64,61,57,0.12)"}`,
+        background: dark ? "rgba(13,16,22,0.55)" : "transparent", backdropFilter: dark ? "blur(10px)" : undefined,
+        borderRadius: "10px 10px 0 0", position: "relative", zIndex: 2,
       }}>
-        <BarChart3 size={14} color={ac.header || C.dark} />
-        <span style={{ fontSize: 13, fontWeight: 800, color: ac.header || C.dark }}>Analytics & Insights</span>
+        <BarChart3 size={14} color={ac.header || AN.text} />
+        <span style={{ fontSize: 13, fontWeight: 800, color: ac.header || AN.text }}>Analytics & Insights</span>
         <div style={{ flex: 1 }} />
+        <AnalyticsThemeToggle />
         <button onClick={() => setShowPastData(true)} style={{
-          border: `1px solid ${hexToRgba(C.dark, 0.16)}`, borderRadius: 8, padding: "5px 10px", background: "transparent", color: C.dark,
+          border: `1px solid ${AN.line}`, borderRadius: 8, padding: "5px 10px", background: AN.surface, color: AN.text,
           fontSize: 10, fontWeight: 800, cursor: "pointer", marginRight: 6,
         }}>📁 Past Data</button>
         <button onClick={() => setShowShare(true)} style={{
-          border: "none", borderRadius: 8, padding: "5px 10px", background: C.accent, color: "#fff",
+          border: "none", borderRadius: 8, padding: "5px 10px", background: "linear-gradient(135deg,#ffc861,#fca311)", color: "#1a1306", boxShadow: "0 4px 14px rgba(252,163,17,0.35)",
           fontSize: 10, fontWeight: 800, cursor: "pointer", marginRight: 6,
         }}>📤 Share Journey</button>
         <button className="btl-tap44" onClick={onClose} style={{
-          border: "none", borderRadius: "50%", width: 24, height: 24, background: "#e9e4d3",
+          border: "none", borderRadius: "50%", width: 24, height: 24, background: AN.line,
           display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
-        }}><X size={13} color={C.dark} /></button>
+        }}><X size={13} color={AN.text} /></button>
       </div>
 
       <AnimatePresence>
@@ -6929,50 +6958,52 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
       </AnimatePresence>
 
 
-      <div style={{ flex: 1, overflowY: "auto", padding: 14 }} className="btl-scroll">
+      <div style={{ flex: 1, overflowY: "auto", padding: 14, position: "relative", zIndex: 1 }} className="btl-scroll an-scroll">
         {/* Life Score badge */}
         <div style={{
           display: "flex", alignItems: "center", gap: 14, marginBottom: 16,
-          border: `1px solid ${lifeScore.color}`, borderRadius: 12, padding: "12px 16px",
-          background: `linear-gradient(135deg, ${lifeScore.color}14, transparent)`,
+          border: `1px solid ${lifeScore.color}`, borderRadius: 12, padding: "12px 16px", position: "relative",
+          background: `linear-gradient(135deg, ${lifeScore.color}1f, transparent 75%)`,
+          boxShadow: dark ? `0 10px 34px ${lifeScore.color}22` : undefined,
         }}>
+          <BorderBeam color={lifeScore.color} />
           <div style={{
             width: 62, height: 62, borderRadius: "50%", flexShrink: 0,
             border: `4px solid ${lifeScore.color}`, display: "flex", flexDirection: "column",
-            alignItems: "center", justifyContent: "center", background: "#fff",
+            alignItems: "center", justifyContent: "center", background: AN.surface, boxShadow: `0 0 24px ${lifeScore.color}55`,
           }}>
-            <span style={{ fontSize: 16, fontWeight: 900, color: lifeScore.color, lineHeight: 1 }}>{lifeScore.score}</span>
-            <span style={{ fontSize: 7, color: "#a39c86", fontWeight: 700 }}>/ 100</span>
+            <span style={{ fontSize: 16, fontWeight: 900, color: lifeScore.color, lineHeight: 1 }}><AnCount value={lifeScore.score} /></span>
+            <span style={{ fontSize: 7, color: AN.muted, fontWeight: 700 }}>/ 100</span>
           </div>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 900, color: ac.header || C.dark }}>{lifeScore.emoji} {lifeScore.label}</div>
-            <div style={{ fontSize: 9, color: ac.lifeScoreDesc || "#a39c86", marginTop: 2 }}>Life Score — last 7 days completion, streak & mood combined</div>
+            <div style={{ fontSize: 13, fontWeight: 900, color: ac.header || AN.text }}>{lifeScore.emoji} {lifeScore.label}</div>
+            <div style={{ fontSize: 9, color: ac.lifeScoreDesc || AN.muted, marginTop: 2 }}>Life Score — last 7 days completion, streak & mood combined</div>
           </div>
         </div>
 
         {/* insights row */}
         <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 120, border: "1px solid #ece7d8", borderRadius: 8, padding: 10, textAlign: "center" }}>
+          <div style={{ flex: 1, minWidth: 120, border: `1px solid ${AN.line}`, borderRadius: 8, padding: 10, textAlign: "center" }}>
             <TrendingUp size={14} color={ac.statAvgIcon || C.accent} />
-            <div style={{ fontSize: 16, fontWeight: 900, color: ac.statAvgIcon || C.dark }}>{insights ? `${Math.round(insights.avg)}%` : "—"}</div>
-            <div style={{ fontSize: 9, color: ac.statLabel || "#b3ac99" }}>Average completion</div>
+            <div style={{ fontSize: 16, fontWeight: 900, color: ac.statAvgIcon || AN.text }}>{insights ? `${Math.round(insights.avg)}%` : "—"}</div>
+            <div style={{ fontSize: 9, color: ac.statLabel || AN.faint }}>Average completion</div>
           </div>
-          <div style={{ flex: 1, minWidth: 120, border: "1px solid #ece7d8", borderRadius: 8, padding: 10, textAlign: "center" }}>
-            <Award size={14} color={ac.statBestIcon || "#4a7c59"} />
-            <div style={{ fontSize: 12, fontWeight: 900, color: ac.statBestIcon || C.dark }}>{insights ? `${Math.round(insights.best[1])}%` : "—"}</div>
-            <div style={{ fontSize: 9, color: ac.statLabel || "#b3ac99" }}>Best day{insights ? ` · ${insights.best[0]}` : ""}</div>
+          <div style={{ flex: 1, minWidth: 120, border: `1px solid ${AN.line}`, borderRadius: 8, padding: 10, textAlign: "center" }}>
+            <Award size={14} color={ac.statBestIcon || AN.good} />
+            <div style={{ fontSize: 12, fontWeight: 900, color: ac.statBestIcon || AN.text }}>{insights ? `${Math.round(insights.best[1])}%` : "—"}</div>
+            <div style={{ fontSize: 9, color: ac.statLabel || AN.faint }}>Best day{insights ? ` · ${insights.best[0]}` : ""}</div>
           </div>
-          <div style={{ flex: 1, minWidth: 120, border: "1px solid #ece7d8", borderRadius: 8, padding: 10, textAlign: "center" }}>
+          <div style={{ flex: 1, minWidth: 120, border: `1px solid ${AN.line}`, borderRadius: 8, padding: 10, textAlign: "center" }}>
             <Flame size={14} color={ac.statToughIcon || "#e07a5f"} />
-            <div style={{ fontSize: 12, fontWeight: 900, color: ac.statToughIcon || C.dark }}>{insights ? `${Math.round(insights.worst[1])}%` : "—"}</div>
-            <div style={{ fontSize: 9, color: ac.statLabel || "#b3ac99" }}>Toughest day{insights ? ` · ${insights.worst[0]}` : ""}</div>
+            <div style={{ fontSize: 12, fontWeight: 900, color: ac.statToughIcon || AN.text }}>{insights ? `${Math.round(insights.worst[1])}%` : "—"}</div>
+            <div style={{ fontSize: 9, color: ac.statLabel || AN.faint }}>Toughest day{insights ? ` · ${insights.worst[0]}` : ""}</div>
           </div>
         </div>
 
         {/* Smart insight cards */}
         {smartInsights.length > 0 && (
           <div style={{ marginBottom: 18 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: ac.smartHeader || C.dark, marginBottom: 6 }}>🧠 Smart Insights</div>
+            <div style={{ fontSize: 11, fontWeight: 800, color: ac.smartHeader || AN.text, marginBottom: 6 }}>🧠 Smart Insights</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {smartInsights.map((c, i) => {
                 const cardColor = ac.smartAccent || c.color;
@@ -6982,7 +7013,7 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
                     borderRadius: 8, background: `${cardColor}12`, border: `1px solid ${cardColor}33`,
                   }}>
                     <span style={{ fontSize: 15, flexShrink: 0 }}>{c.icon}</span>
-                    <span style={{ fontSize: 10.5, color: C.text, lineHeight: 1.4 }}>{c.text}</span>
+                    <span style={{ fontSize: 10.5, color: AN.text2, lineHeight: 1.4 }}>{c.text}</span>
                   </div>
                 );
               })}
@@ -6990,39 +7021,39 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
           </div>
         )}
 
-        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || C.dark, marginBottom: 6 }}>Daily goal completion — last 13 weeks</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || AN.text, marginBottom: 6 }}>Daily goal completion — last 13 weeks</div>
         <Heatmap completionHistory={state.completionHistory || {}} accentColor={ac.heatmap} />
 
-        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || C.dark, margin: "18px 0 6px" }}>Mood trend — last 30 days</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || AN.text, margin: "18px 0 6px" }}>Mood trend — last 30 days</div>
         <div style={{ height: 140 }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={moodData} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>
-              <CartesianGrid stroke={ac.chartAxis || "#f0ece0"} vertical={false} />
-              <XAxis dataKey="date" tick={{ fontSize: 8, fill: ac.chartAxis || "#b3ac99" }} interval={4} />
+              <CartesianGrid stroke={ac.chartAxis || AN.track} vertical={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 8, fill: ac.chartAxis || AN.faint }} interval={4} />
               <YAxis domain={[0, 1]} ticks={[0, 0.5, 1]} tickFormatter={(v) => v === 1 ? "🙂" : v === 0.5 ? "😐" : "🙁"} tick={{ fontSize: 10, fill: ac.chartAxis || undefined }} width={24} />
-              <Tooltip formatter={(v) => v === 1 ? "Happy" : v === 0.5 ? "Neutral" : v === 0 ? "Sad" : "No entry"} labelStyle={{ fontSize: 10 }} contentStyle={{ fontSize: 10 }} />
+              <Tooltip formatter={(v) => v === 1 ? "Happy" : v === 0.5 ? "Neutral" : v === 0 ? "Sad" : "No entry"} labelStyle={{ fontSize: 10 }} contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 10 }} />
               <Line type="monotone" dataKey="mood" stroke={ac.moodLine || C.blue} strokeWidth={2} dot={{ r: 2 }} connectNulls />
             </LineChart>
           </ResponsiveContainer>
         </div>
 
         {/* ---------- Focus Timer analytics (this update) ---------- */}
-        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || C.dark, margin: "18px 0 6px" }}>Focus Time — last 30 days</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || AN.text, margin: "18px 0 6px" }}>Focus Time — last 30 days</div>
         <div style={{ display: "flex", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 100, border: "1px solid #ece7d8", borderRadius: 8, padding: 10, textAlign: "center" }}>
+          <div style={{ flex: 1, minWidth: 100, border: `1px solid ${AN.line}`, borderRadius: 8, padding: 10, textAlign: "center" }}>
             <Gauge size={14} color={C.accent} />
-            <div style={{ fontSize: 13, fontWeight: 900, color: C.dark }}>{formatFocusDuration(focusTodaySeconds)}</div>
-            <div style={{ fontSize: 9, color: "#b3ac99" }}>Focused today</div>
+            <div style={{ fontSize: 13, fontWeight: 900, color: AN.text }}>{formatFocusDuration(focusTodaySeconds)}</div>
+            <div style={{ fontSize: 9, color: AN.faint }}>Focused today</div>
           </div>
-          <div style={{ flex: 1, minWidth: 100, border: "1px solid #ece7d8", borderRadius: 8, padding: 10, textAlign: "center" }}>
+          <div style={{ flex: 1, minWidth: 100, border: `1px solid ${AN.line}`, borderRadius: 8, padding: 10, textAlign: "center" }}>
             <TrendingUp size={14} color="#4a7c59" />
-            <div style={{ fontSize: 13, fontWeight: 900, color: C.dark }}>{formatMinutesAsHours(focus7dAvgMinutes)}</div>
-            <div style={{ fontSize: 9, color: "#b3ac99" }}>7-day avg / day</div>
+            <div style={{ fontSize: 13, fontWeight: 900, color: AN.text }}>{formatMinutesAsHours(focus7dAvgMinutes)}</div>
+            <div style={{ fontSize: 9, color: AN.faint }}>7-day avg / day</div>
           </div>
-          <div style={{ flex: 1, minWidth: 100, border: "1px solid #ece7d8", borderRadius: 8, padding: 10, textAlign: "center" }}>
+          <div style={{ flex: 1, minWidth: 100, border: `1px solid ${AN.line}`, borderRadius: 8, padding: 10, textAlign: "center" }}>
             <Award size={14} color={C.blue} />
-            <div style={{ fontSize: 12, fontWeight: 900, color: C.dark }}>{focusBreakdown30d[0]?.label || "—"}</div>
-            <div style={{ fontSize: 9, color: "#b3ac99" }}>Top category · 30d</div>
+            <div style={{ fontSize: 12, fontWeight: 900, color: AN.text }}>{focusBreakdown30d[0]?.label || "—"}</div>
+            <div style={{ fontSize: 9, color: AN.faint }}>Top category · 30d</div>
           </div>
         </div>
 
@@ -7043,17 +7074,17 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
                   key={cat.id}
                   style={{
                     flex: "1 1 100px", minWidth: 100, borderRadius: 8, padding: "8px 10px",
-                    border: `1px solid ${running ? cat.color : "#ece7d8"}`,
+                    border: `1px solid ${running ? cat.color : AN.line}`,
                     background: running ? hexToRgba(cat.color, 0.08) : "transparent",
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 4 }}>
                     <span style={{ width: 7, height: 7, borderRadius: "50%", background: cat.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: 9.5, fontWeight: 800, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cat.label}</span>
+                    <span style={{ fontSize: 9.5, fontWeight: 800, color: AN.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cat.label}</span>
                     {running && <span style={{ fontSize: 7, fontWeight: 900, color: cat.color, marginLeft: "auto" }}>● LIVE</span>}
                   </div>
-                  <div style={{ fontSize: 13, fontWeight: 900, color: C.dark }}>{formatFocusDuration(secs)}</div>
-                  <div style={{ fontSize: 8, color: "#b3ac99" }}>Today</div>
+                  <div style={{ fontSize: 13, fontWeight: 900, color: AN.text }}>{formatFocusDuration(secs)}</div>
+                  <div style={{ fontSize: 8, color: AN.faint }}>Today</div>
                 </div>
               );
             })}
@@ -7063,23 +7094,23 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
         <div style={{ height: 130, marginBottom: 14 }}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={focusDailyTotals} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>
-              <CartesianGrid stroke={ac.chartAxis || "#f0ece0"} vertical={false} />
-              <XAxis dataKey="date" tick={{ fontSize: 8, fill: ac.chartAxis || "#b3ac99" }} interval={4} />
+              <CartesianGrid stroke={ac.chartAxis || AN.track} vertical={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 8, fill: ac.chartAxis || AN.faint }} interval={4} />
               <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || undefined }} width={28} />
-              <Tooltip formatter={(v) => [`${v}m`, "Focused"]} labelStyle={{ fontSize: 10 }} contentStyle={{ fontSize: 10 }} />
+              <Tooltip formatter={(v) => [`${v}m`, "Focused"]} labelStyle={{ fontSize: 10 }} contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 10 }} />
               <Bar dataKey="minutes" fill={C.accent} radius={[4, 4, 0, 0]} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
         {focusBreakdown30d.length > 0 && (
-          <div style={{ marginBottom: 18, padding: "8px 10px", background: "rgba(0,0,0,0.03)", borderRadius: 8, display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ marginBottom: 18, padding: "8px 10px", background: AN.soft, borderRadius: 8, display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ width: 74, height: 74, flexShrink: 0 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={focusBreakdown30d} dataKey="minutes" nameKey="label" innerRadius={20} outerRadius={34} paddingAngle={2} strokeWidth={1} stroke="#fff">
+                  <Pie data={focusBreakdown30d} dataKey="minutes" nameKey="label" innerRadius={20} outerRadius={34} paddingAngle={2} strokeWidth={1} stroke={AN.surfaceSolid}>
                     {focusBreakdown30d.map((c) => <Cell key={c.key} fill={c.color} />)}
                   </Pie>
-                  <Tooltip formatter={(v, n, p) => [`${v}m`, p?.payload?.label]} contentStyle={{ fontSize: 9, borderRadius: 8, border: "1px solid #ece7d8" }} />
+                  <Tooltip formatter={(v, n, p) => [`${v}m`, p?.payload?.label]} contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 9, borderRadius: 8, border: `1px solid ${AN.line}` }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -7089,9 +7120,9 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
                 return (
                   <div key={c.key} style={{ display: "flex", alignItems: "center", gap: 5 }}>
                     <span style={{ width: 7, height: 7, borderRadius: "50%", background: c.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: 9.5, flex: 1, color: C.text }}>{c.label}</span>
+                    <span style={{ fontSize: 9.5, flex: 1, color: AN.text2 }}>{c.label}</span>
                     <span style={{ fontSize: 9.5, fontWeight: 800, color: C.accent }}>{Math.round(c.minutes)}m</span>
-                    <span style={{ fontSize: 8, color: "#a39c86", width: 26, textAlign: "right" }}>{totalMin ? Math.round((c.minutes / totalMin) * 100) : 0}%</span>
+                    <span style={{ fontSize: 8, color: AN.muted, width: 26, textAlign: "right" }}>{totalMin ? Math.round((c.minutes / totalMin) * 100) : 0}%</span>
                   </div>
                 );
               })}
@@ -7100,22 +7131,22 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
         )}
 
         {/* ---------- Fitness Time analytics (this update) ---------- */}
-        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || C.dark, margin: "18px 0 6px" }}>🏋️ Fitness Time — last 30 days</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || AN.text, margin: "18px 0 6px" }}>🏋️ Fitness Time — last 30 days</div>
         <div style={{ display: "flex", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 100, border: "1px solid #ece7d8", borderRadius: 8, padding: 10, textAlign: "center" }}>
+          <div style={{ flex: 1, minWidth: 100, border: `1px solid ${AN.line}`, borderRadius: 8, padding: 10, textAlign: "center" }}>
             <Dumbbell size={14} color="#e85d4c" />
-            <div style={{ fontSize: 13, fontWeight: 900, color: C.dark }}>{formatFocusDuration(fitnessTodaySeconds)}</div>
-            <div style={{ fontSize: 9, color: "#b3ac99" }}>Worked out today</div>
+            <div style={{ fontSize: 13, fontWeight: 900, color: AN.text }}>{formatFocusDuration(fitnessTodaySeconds)}</div>
+            <div style={{ fontSize: 9, color: AN.faint }}>Worked out today</div>
           </div>
-          <div style={{ flex: 1, minWidth: 100, border: "1px solid #ece7d8", borderRadius: 8, padding: 10, textAlign: "center" }}>
+          <div style={{ flex: 1, minWidth: 100, border: `1px solid ${AN.line}`, borderRadius: 8, padding: 10, textAlign: "center" }}>
             <TrendingUp size={14} color="#4a7c59" />
-            <div style={{ fontSize: 13, fontWeight: 900, color: C.dark }}>{formatMinutesAsHours(fitness7dAvgMinutes)}</div>
-            <div style={{ fontSize: 9, color: "#b3ac99" }}>7-day avg / day</div>
+            <div style={{ fontSize: 13, fontWeight: 900, color: AN.text }}>{formatMinutesAsHours(fitness7dAvgMinutes)}</div>
+            <div style={{ fontSize: 9, color: AN.faint }}>7-day avg / day</div>
           </div>
-          <div style={{ flex: 1, minWidth: 100, border: "1px solid #ece7d8", borderRadius: 8, padding: 10, textAlign: "center" }}>
+          <div style={{ flex: 1, minWidth: 100, border: `1px solid ${AN.line}`, borderRadius: 8, padding: 10, textAlign: "center" }}>
             <Award size={14} color={C.blue} />
-            <div style={{ fontSize: 12, fontWeight: 900, color: C.dark }}>{fitnessBreakdown30d[0]?.label || "—"}</div>
-            <div style={{ fontSize: 9, color: "#b3ac99" }}>Top category · 30d</div>
+            <div style={{ fontSize: 12, fontWeight: 900, color: AN.text }}>{fitnessBreakdown30d[0]?.label || "—"}</div>
+            <div style={{ fontSize: 9, color: AN.faint }}>Top category · 30d</div>
           </div>
         </div>
         {fitnessDailyTotals.some((d) => d.minutes > 0) ? (
@@ -7123,23 +7154,23 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
             <div style={{ height: 130, marginBottom: 14 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={fitnessDailyTotals} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>
-                  <CartesianGrid stroke={ac.chartAxis || "#f0ece0"} vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 8, fill: ac.chartAxis || "#b3ac99" }} interval={4} />
+                  <CartesianGrid stroke={ac.chartAxis || AN.track} vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 8, fill: ac.chartAxis || AN.faint }} interval={4} />
                   <YAxis tick={{ fontSize: 9, fill: ac.chartAxis || undefined }} width={28} />
-                  <Tooltip formatter={(v) => [`${v}m`, "Worked out"]} labelStyle={{ fontSize: 10 }} contentStyle={{ fontSize: 10 }} />
+                  <Tooltip formatter={(v) => [`${v}m`, "Worked out"]} labelStyle={{ fontSize: 10 }} contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 10 }} />
                   <Bar dataKey="minutes" fill="#e85d4c" radius={[4, 4, 0, 0]} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
             {fitnessBreakdown30d.length > 0 && (
-              <div style={{ marginBottom: 18, padding: "8px 10px", background: "rgba(0,0,0,0.03)", borderRadius: 8, display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ marginBottom: 18, padding: "8px 10px", background: AN.soft, borderRadius: 8, display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ width: 74, height: 74, flexShrink: 0 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={fitnessBreakdown30d} dataKey="minutes" nameKey="label" innerRadius={20} outerRadius={34} paddingAngle={2} strokeWidth={1} stroke="#fff">
+                      <Pie data={fitnessBreakdown30d} dataKey="minutes" nameKey="label" innerRadius={20} outerRadius={34} paddingAngle={2} strokeWidth={1} stroke={AN.surfaceSolid}>
                         {fitnessBreakdown30d.map((c) => <Cell key={c.key} fill={c.color} />)}
                       </Pie>
-                      <Tooltip formatter={(v, n, p) => [`${v}m`, p?.payload?.label]} contentStyle={{ fontSize: 9, borderRadius: 8, border: "1px solid #ece7d8" }} />
+                      <Tooltip formatter={(v, n, p) => [`${v}m`, p?.payload?.label]} contentStyle={{ backgroundColor: AN.surfaceSolid, color: AN.text, fontSize: 9, borderRadius: 8, border: `1px solid ${AN.line}` }} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -7149,9 +7180,9 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
                     return (
                       <div key={c.key} style={{ display: "flex", alignItems: "center", gap: 5 }}>
                         <span style={{ width: 7, height: 7, borderRadius: "50%", background: c.color, flexShrink: 0 }} />
-                        <span style={{ fontSize: 9.5, flex: 1, color: C.text }}>{c.label}</span>
+                        <span style={{ fontSize: 9.5, flex: 1, color: AN.text2 }}>{c.label}</span>
                         <span style={{ fontSize: 9.5, fontWeight: 800, color: C.accent }}>{Math.round(c.minutes)}m</span>
-                        <span style={{ fontSize: 8, color: "#a39c86", width: 26, textAlign: "right" }}>{totalMin ? Math.round((c.minutes / totalMin) * 100) : 0}%</span>
+                        <span style={{ fontSize: 8, color: AN.muted, width: 26, textAlign: "right" }}>{totalMin ? Math.round((c.minutes / totalMin) * 100) : 0}%</span>
                       </div>
                     );
                   })}
@@ -7160,13 +7191,13 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
             )}
           </>
         ) : (
-          <div style={{ fontSize: 10, fontWeight: 700, color: "#a39c86", padding: "10px 0 18px", textAlign: "center" }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: AN.muted, padding: "10px 0 18px", textAlign: "center" }}>
             Fitness tab me "Start" se ek guided workout complete karein — yahan uski timing aur category-wise breakdown dikhne lagegi.
           </div>
         )}
 
         {/* ---------- Money Management nav card — detailed money analytics live in their own tab ---------- */}
-        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || C.dark, margin: "20px 0 8px" }}>💰 Money</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: ac.sectionHeader || AN.text, margin: "20px 0 8px" }}>💰 Money</div>
         <motion.div
           onClick={onOpenMoneyManagement}
           whileHover={{ y: -3, boxShadow: "0 14px 30px rgba(37,36,34,0.14)" }}
@@ -7180,26 +7211,26 @@ function AnalyticsTab({ state, user, onClose, onOpenMoneyManagement }) {
           }}
         >
           <div style={{
-            width: 44, height: 44, borderRadius: 12, flexShrink: 0, background: "#fff",
+            width: 44, height: 44, borderRadius: 12, flexShrink: 0, background: AN.surface,
             display: "flex", alignItems: "center", justifyContent: "center", border: `1px solid ${C.accent}40`,
           }}>
             <Wallet size={20} color={C.accent} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 900, color: C.dark }}>Money Management</div>
-            <div style={{ fontSize: 9.5, color: "#8a8579", marginTop: 1 }}>Category breakdown, earn vs spend trend & recent activity</div>
+            <div style={{ fontSize: 12.5, fontWeight: 900, color: AN.text }}>Money Management</div>
+            <div style={{ fontSize: 9.5, color: AN.muted2, marginTop: 1 }}>Category breakdown, earn vs spend trend & recent activity</div>
           </div>
           <div style={{ display: "flex", gap: 10, flexShrink: 0 }}>
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: 8.5, color: ac.earn || "#6b8f77", fontWeight: 700 }}>Earned</div>
-              <div style={{ fontSize: 12, fontWeight: 900, color: ac.earn || "#4a7c59" }}>₹{moneySummary.earn.toFixed(0)}</div>
+              <div style={{ fontSize: 12, fontWeight: 900, color: ac.earn || AN.good }}>₹{moneySummary.earn.toFixed(0)}</div>
             </div>
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: 8.5, color: ac.spend || "#c0776b", fontWeight: 700 }}>Spent</div>
-              <div style={{ fontSize: 12, fontWeight: 900, color: ac.spend || "#c0392b" }}>₹{moneySummary.spend.toFixed(0)}</div>
+              <div style={{ fontSize: 12, fontWeight: 900, color: ac.spend || AN.bad }}>₹{moneySummary.spend.toFixed(0)}</div>
             </div>
           </div>
-          <ChevronRight size={18} color="#a39c86" />
+          <ChevronRight size={18} color={AN.muted} />
         </motion.div>
 
         <DeepAnalyticsGrid state={state} ac={ac} />
