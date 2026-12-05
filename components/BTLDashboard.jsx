@@ -25,8 +25,8 @@ import BTLLoadingScreen from "@/components/BTLLoadingScreen";
 import LiquidBackground, { LIQUID_BG_DEFAULT_COLORS } from "@/components/LiquidBackground";
 import { isCustomSoundId, customSoundUrl, customSoundName, loadCustomSounds, useCustomSounds, addCustomSound, removeCustomSound, CUSTOM_SOUND_MAX_BYTES } from "@/components/customSounds";
 import RadialDialMenu from "@/components/RadialDialMenu";
-import TabletWindow from "@/components/TabletWindow";
-import { useViewMode } from "@/components/tabletMode";
+import TabletModeFx from "@/components/TabletModeFx";
+import { useViewMode, writeTabletFlag } from "@/components/tabletMode";
 import RadialPanel from "@/components/RadialPanel";
 import {
   WaterReminderWidget, WaterRingModal, normalizeWater, waterMarkDone, waterDayKey, notifyWaterDue,
@@ -15557,12 +15557,13 @@ function BTLDashboardInner() {
   const viewInfo = useViewMode();
   const isMobileView = viewInfo.mode === "phone"; // gates which of desktop/mobile trees actually mounts (perf)
   const isTabletView = viewInfo.mode === "tablet";
-  // Tablet Mode button (phone quick-nav + tablet header): opens the animated Tablet window
-  // (the widgets in the tablet layout, floating above the current view). It never switches the
-  // app into another layout — closing the window leaves everything exactly as it was.
-  const [tabletWinOpen, setTabletWinOpen] = useState(false);
-  const openTabletWin = useCallback(() => setTabletWinOpen(true), []);
-  const closeTabletWin = useCallback(() => setTabletWinOpen(false), []);
+  // Tablet Mode button (phone quick-nav + tablet header): 4s animation, then the FULL tablet view
+  // (header options + widgets, full screen) is switched on/off. The choice is saved in
+  // localStorage ("btl-tablet-mode"), so it is still on after a restart. See tabletMode.js.
+  const [tabletFx, setTabletFx] = useState(null); // null | { to: boolean }
+  const toggleTabletMode = useCallback(() => {
+    setTabletFx((cur) => (cur ? cur : { to: !isTabletView }));
+  }, [isTabletView]);
   // Lets app/layout.jsx's <=768px body-background rule skip tablets (see .btl-tablet-body).
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
@@ -16534,9 +16535,13 @@ function BTLDashboardInner() {
       `}</style>
 
       <ShineOverlay active={shine} />
-      <TabletWindow open={tabletWinOpen} onClose={closeTabletWin}>
-        {(cols) => <WidgetGrid layout={state.layout} widgets={widgetsMap} tabletCols={cols} />}
-      </TabletWindow>
+      {tabletFx && (
+        <TabletModeFx
+          kind={tabletFx.to ? "tablet" : "standard"}
+          onApply={() => { writeTabletFlag(tabletFx.to ? "on" : "off"); }}
+          onDone={() => setTabletFx(null)}
+        />
+      )}
       <Confetti active={confetti} />
       <RibbonCelebration active={ribbonCelebrate} />
       <MilestoneBanner streak={milestoneStreak} visible={!!milestoneStreak} />
@@ -16609,7 +16614,7 @@ function BTLDashboardInner() {
               <button type="button" className="btl-mobile-quicknav-btn" aria-label="Fitness" onClick={() => setTab("fitness")}>
                 <Dumbbell size={17} />
               </button>
-              <button type="button" className="btl-mobile-quicknav-btn" aria-label="Tablet Mode" onClick={openTabletWin}>
+              <button type="button" className="btl-mobile-quicknav-btn" aria-label="Tablet Mode" onClick={toggleTabletMode}>
                 <Tablet size={17} />
               </button>
             </div>
@@ -16845,7 +16850,7 @@ function BTLDashboardInner() {
               <GlowIconButton icon={BarChart3} label="Analytics" active={tab === "analytics"} color="#4f5d75" onClick={() => setTab("analytics")} />
               <GlowIconButton icon={LayoutGrid} label="Layout" active={tab === "layout"} color={C.dark} onClick={() => setTab("layout")} />
               {viewInfo.touchTablet && (
-                <GlowIconButton icon={Tablet} label="Tablet Mode" active={tabletWinOpen} color="#2a9d8f" onClick={openTabletWin} />
+                <GlowIconButton icon={Tablet} label="Tablet Mode" active={isTabletView} color="#2a9d8f" onClick={toggleTabletMode} />
               )}
             </div>
 

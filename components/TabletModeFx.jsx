@@ -3,22 +3,20 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 /* ---------------------------------------------------------------------------
-   Tablet Mode — full-screen 4 second animation.
+   Tablet Mode — full-screen 4 second animation (all CSS keyframes; only opacity /
+   transform / stroke-dashoffset animate).
 
-   Timeline (all CSS keyframes, compositor friendly: only opacity / transform /
-   stroke-dashoffset animate):
      0.00 – 0.30s  dark backdrop fades in
      0.25 – 1.35s  the tablet outline DRAWS itself, screen fades in
      1.30 – 2.45s  the dashboard widgets pop onto the screen one by one
      2.30 – 3.00s  a light sweep runs across the screen
-     0.80 – 2.80s  "Saare widgets tablet ke hisaab se adjust ho rahe hain…"
-     2.90s on      "✓ Tablet view ready" + one soft pulse
-     3.30s         onApply()  — the real layout switch happens here, while the
-                   backdrop is still fully opaque (so the page never visibly jumps)
+     2.90s on      "✓ Tablet view ready"
+     3.30s         onApply() — the real switch happens here, while the backdrop is still
+                   fully opaque (so the page never visibly jumps)
      3.40 – 4.00s  backdrop fades out, revealing the new layout
      4.00s         onDone()
 
-   kind="tablet" = switching the tablet layout ON, kind="standard" = switching it OFF.
+   kind="tablet" = switching Tablet Mode ON, kind="standard" = switching it OFF.
 --------------------------------------------------------------------------- */
 
 export const TABLET_FX_MS = 4000;
@@ -35,10 +33,14 @@ const TABLET_TILES = [
 ];
 
 const SPARKS = [
-  { l: "18%", t: "62%", d: 0.9, s: 5 }, { l: "82%", t: "58%", d: 1.2, s: 4 },
-  { l: "30%", t: "30%", d: 1.5, s: 6 }, { l: "70%", t: "26%", d: 1.0, s: 5 },
-  { l: "12%", t: "40%", d: 1.8, s: 4 }, { l: "90%", t: "42%", d: 2.0, s: 6 },
-  { l: "50%", t: "16%", d: 1.4, s: 4 }, { l: "40%", t: "74%", d: 2.2, s: 5 },
+  { l: "18%", t: "62%", d: 0.9, s: 5 },
+  { l: "82%", t: "58%", d: 1.2, s: 4 },
+  { l: "30%", t: "30%", d: 1.5, s: 6 },
+  { l: "70%", t: "26%", d: 1, s: 5 },
+  { l: "12%", t: "40%", d: 1.8, s: 4 },
+  { l: "90%", t: "42%", d: 2, s: 6 },
+  { l: "50%", t: "16%", d: 1.4, s: 4 },
+  { l: "40%", t: "74%", d: 2.2, s: 5 }
 ];
 
 const FX_CSS = `
@@ -155,7 +157,7 @@ export default function TabletModeFx({ kind = "tablet", onApply, onDone }) {
       <div className="btl-dm-text">
         <h2 className="btl-dm-title">{on ? "Tablet Mode" : "Standard View"}</h2>
         <p className="btl-dm-sub btl-dm-sub1">
-          {on ? "Saare widgets tablet ke hisaab se adjust ho rahe hain…" : "Layout wapas normal ho raha hai…"}
+          {on ? "Poora dashboard tablet view mein khul raha hai…" : "Layout wapas normal ho raha hai…"}
         </p>
         <p className="btl-dm-sub btl-dm-sub2">{on ? "✓ Tablet view ready" : "✓ Standard view ready"}</p>
       </div>

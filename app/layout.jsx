@@ -25,10 +25,37 @@ export const viewport = {
 };
 
 
+// Tablet Mode (button in the dashboard, saved in localStorage "btl-tablet-mode" = "on"):
+// on a touch device NARROWER than 800px (a phone) the page is laid out 800px wide and the
+// browser scales it to fit the screen, so the full tablet view — header options + widgets —
+// shows full screen. Runs in <head> before first paint, so a restart opens straight into it.
+// Everything else (tablets, PCs, Tablet Mode off) keeps the normal device-width viewport.
+const TABLET_VIEWPORT_SCRIPT = `
+(function () {
+  var W = 800;
+  function on() { try { return localStorage.getItem("btl-tablet-mode") === "on"; } catch (e) { return false; } }
+  function coarse() { try { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); } catch (e) { return false; } }
+  function apply() {
+    try {
+      var content = on() && coarse() && window.screen.width < W ? "width=" + W : "width=device-width, initial-scale=1";
+      var m = document.querySelector('meta[name="viewport"]');
+      if (!m) { m = document.createElement("meta"); m.setAttribute("name", "viewport"); document.head.appendChild(m); }
+      if (m.getAttribute("content") !== content) m.setAttribute("content", content);
+    } catch (e) {}
+  }
+  window.__btlApplyViewport = apply;
+  apply();
+  document.addEventListener("DOMContentLoaded", apply);
+  window.addEventListener("orientationchange", function () { setTimeout(apply, 120); });
+  window.addEventListener("resize", apply);
+})();
+`;
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: TABLET_VIEWPORT_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
