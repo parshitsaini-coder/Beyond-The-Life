@@ -647,6 +647,28 @@ function normalizeSize(size) {
   }
   return { w: DEFAULT_WIDGET_W, h: 215 };
 }
+/* ---- Tablet custom layout (this update) ----
+   layout.tablet = { order: [ids], sizes: { id: { w: % of row width, h: px } } }
+   Saved separately from the desktop order/sizes so adjusting widgets on a tablet never touches
+   the desktop layout (and vice-versa). Width is stored as a % (not a column count) so it still
+   makes sense when the tablet rotates between 2 and 3 columns. Absent = automatic tidy plan. */
+function normalizeTabletLayout(t) {
+  if (!t || typeof t !== "object") return null;
+  const validIds = WIDGETS.map((w) => w.id);
+  const order = Array.isArray(t.order) ? t.order.filter((id, i, a) => validIds.includes(id) && a.indexOf(id) === i) : [];
+  const sizes = {};
+  if (t.sizes && typeof t.sizes === "object") {
+    validIds.forEach((id) => {
+      const z = t.sizes[id];
+      if (!z || typeof z !== "object") return;
+      const w = Number(z.w), h = Number(z.h);
+      if (!Number.isFinite(w) || !Number.isFinite(h)) return;
+      sizes[id] = { w: Math.min(100, Math.max(10, Math.round(w))), h: Math.min(MAX_WIDGET_H, Math.max(MIN_WIDGET_H, Math.round(h))) };
+    });
+  }
+  if (!order.length && !Object.keys(sizes).length) return null;
+  return { order, sizes };
+}
 /* Backfills missing fields on load — handles old saved states that
    predate this feature (string sizes get migrated to { w, h } via
    normalizeSize), and any new widgets added later. */
@@ -667,7 +689,8 @@ function ensureLayoutDefaults(s) {
   const legacyGlobal = layout.textStyle && typeof layout.textStyle === "object" ? layout.textStyle : null;
   const rawTextStyles = layout.textStyles || (legacyGlobal ? Object.fromEntries(TEXT_STYLE_WIDGET_IDS.map((id) => [id, legacyGlobal])) : {});
   const textStyles = normalizeTextStyles(rawTextStyles);
-  return { ...s, layout: { order, sizes, pinned, hidden, textStyles } };
+  const tablet = normalizeTabletLayout(layout.tablet);
+  return { ...s, layout: { order, sizes, pinned, hidden, textStyles, ...(tablet ? { tablet } : {}) } };
 }
 
 /* ---------------- GOAL MANAGEMENT: categories & priorities ---------------- */
@@ -9489,7 +9512,7 @@ function AnalyticsSummaryWidget({ state, onOpen, cardBg, metrics, colors }) {
    editable (Layout tab) mode. Pointer-driven — no extra drag library:
    pointerdown captures the pointer on the handle itself, pointermove
    computes the new width/height, pointerup commits it. */
-function ResizeHandle({ onPointerDown, onPointerMove, onPointerUp }) {
+function ResizeHandle({ onPointerDown, onPointerMove, onPointerUp, big }) {
   return (
     <div
       onPointerDown={onPointerDown}
@@ -9498,14 +9521,14 @@ function ResizeHandle({ onPointerDown, onPointerMove, onPointerUp }) {
       onPointerCancel={onPointerUp}
       title="Drag to resize"
       style={{
-        position: "absolute", right: 3, bottom: 3, width: 18, height: 18, zIndex: 5,
+        position: "absolute", right: 3, bottom: 3, width: big ? 34 : 18, height: big ? 34 : 18, zIndex: big ? 12 : 5,
         display: "flex", alignItems: "center", justifyContent: "center",
         cursor: "nwse-resize", touchAction: "none",
         background: "rgba(255,255,255,0.92)", border: `1px solid ${C.text}`, borderRadius: 5,
         color: C.dark, boxShadow: "0 1px 4px rgba(37,36,34,0.15)",
       }}
     >
-      <svg width="10" height="10" viewBox="0 0 10 10" style={{ display: "block", pointerEvents: "none" }}>
+      <svg width={big ? 16 : 10} height={big ? 16 : 10} viewBox="0 0 10 10" style={{ display: "block", pointerEvents: "none" }}>
         <line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         <line x1="9" y1="5" x2="5" y2="9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
       </svg>
@@ -9517,7 +9540,7 @@ function ResizeHandle({ onPointerDown, onPointerMove, onPointerUp }) {
    Small grip in the top-left corner. Drag a widget over another one
    and drop to swap their order — pure pointer-event math, same
    pattern as the resize handle (no extra drag library). */
-function MoveHandle({ onPointerDown, onPointerMove, onPointerUp, dragging }) {
+function MoveHandle({ onPointerDown, onPointerMove, onPointerUp, dragging, big }) {
   return (
     <div
       onPointerDown={onPointerDown}
@@ -9526,14 +9549,14 @@ function MoveHandle({ onPointerDown, onPointerMove, onPointerUp, dragging }) {
       onPointerCancel={onPointerUp}
       title="Drag to reorder"
       style={{
-        position: "absolute", left: 3, top: 3, width: 20, height: 20, zIndex: 6,
+        position: "absolute", left: 3, top: 3, width: big ? 34 : 20, height: big ? 34 : 20, zIndex: big ? 12 : 6,
         display: "flex", alignItems: "center", justifyContent: "center",
         cursor: dragging ? "grabbing" : "grab", touchAction: "none",
         background: "rgba(255,255,255,0.92)", border: `1px solid ${C.text}`, borderRadius: 5,
         color: C.dark, boxShadow: "0 1px 4px rgba(37,36,34,0.15)",
       }}
     >
-      <Move size={11} style={{ pointerEvents: "none" }} />
+      <Move size={big ? 17 : 11} style={{ pointerEvents: "none" }} />
     </div>
   );
 }
@@ -9555,7 +9578,7 @@ function MoveHandle({ onPointerDown, onPointerMove, onPointerUp, dragging }) {
    continuously, one drag-pixel at a time — because GRID_COLS is a fine
    100-unit (%) grid instead of a coarse 6-column one. See handleResizeMove
    below and the GRID_COLS/MIN_WIDGET_W comments above. */
-function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onDropOnto, onExpand, children }) {
+function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onDropOnto, onExpand, tabletCols = 0, children }) {
   const [liveSize, setLiveSize] = useState(null);  // live resize preview, null = not resizing
   const [dragPos, setDragPos] = useState(null);     // live reorder drag offset {x,y}, null = not dragging
   const resizeRef = useRef(null);
@@ -9574,6 +9597,7 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
       startX: e.clientX, startY: e.clientY,
       startW: size.w, startH: size.h,
       containerWidth: rect.width,
+      cols: tabletCols,
     };
     setLiveSize({ ...size });
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -9588,8 +9612,12 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
     // free-form resizing (same feel as height) rather than snapping in
     // big fixed jumps. Only clamped to a sane minimum so a widget can't
     // be dragged down to an unusably thin sliver.
+    // Tablet: width snaps to whole columns (1..cols) so rows stay tidy; desktop stays free-form.
+    const colPitch = d.cols ? (d.containerWidth + GRID_GAP) / d.cols : 0;
     const rawFraction = d.startW / GRID_COLS + deltaX / d.containerWidth;
-    const w = Math.min(GRID_COLS, Math.max(MIN_WIDGET_W, Math.round(rawFraction * GRID_COLS)));
+    const w = d.cols
+      ? Math.min(d.cols, Math.max(1, Math.round(d.startW + deltaX / colPitch)))
+      : Math.min(GRID_COLS, Math.max(MIN_WIDGET_W, Math.round(rawFraction * GRID_COLS)));
     // Height stays free-form (px), just clamped to a sane range.
     const h = Math.min(MAX_WIDGET_H, Math.max(MIN_WIDGET_H, Math.round(d.startH + deltaY)));
     setLiveSize({ w, h });
@@ -9621,9 +9649,15 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
     const d = moveRef.current;
     if (!d || e.pointerId !== d.pointerId) return;
     moveRef.current = null;
-    const el = typeof document !== "undefined" ? document.elementFromPoint(e.clientX, e.clientY) : null;
-    const overEl = el?.closest?.("[data-widget-id]");
-    const overId = overEl?.getAttribute("data-widget-id");
+    // The dragged tile itself sits right under the pointer, so look through the whole stack of
+    // elements at that point and take the first OTHER widget (fixes drop-to-swap hitting itself).
+    const stack = typeof document !== "undefined" ? document.elementsFromPoint(e.clientX, e.clientY) : [];
+    let overId = null;
+    for (const node of stack) {
+      const w = node.closest?.("[data-widget-id]");
+      const wid = w?.getAttribute("data-widget-id");
+      if (wid && wid !== id) { overId = wid; break; }
+    }
     setDragPos(null);
     if (overId && overId !== id) onDropOnto?.(id, overId);
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
@@ -9658,8 +9692,14 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
       {children}
       {editable && (
         <>
-          <MoveHandle onPointerDown={handleMoveDown} onPointerMove={handleMoveMove} onPointerUp={handleMoveUp} dragging={!!dragPos} />
-          <ResizeHandle onPointerDown={handleResizeDown} onPointerMove={handleResizeMove} onPointerUp={handleResizeUp} />
+          {tabletCols >= 2 && (
+            /* Tablet edit mode: a transparent shield over the widget so a finger on its content
+               never ticks a goal / opens a popup by accident while arranging. Vertical page
+               scroll still works through it (pan-y). Handles sit above this (zIndex 12). */
+            <div className="btl-tablet-edit-shield" aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 4, touchAction: "pan-y", borderRadius: 8 }} />
+          )}
+          <MoveHandle big={tabletCols >= 2} onPointerDown={handleMoveDown} onPointerMove={handleMoveMove} onPointerUp={handleMoveUp} dragging={!!dragPos} />
+          <ResizeHandle big={tabletCols >= 2} onPointerDown={handleResizeDown} onPointerMove={handleResizeMove} onPointerUp={handleResizeUp} />
         </>
       )}
       {/* ---- Widget expand button (this update) ----
@@ -9816,7 +9856,7 @@ function planTabletLayout(visibleIds, cols) {
    `editable` + `onResize` + `onReorder` to turn on the corner
    drag-to-resize / drag-and-drop-to-reorder handles (used in the
    Layout tab); omit them for the plain read-only dashboard view. */
-function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, onExpand, tabletCols = 0 }) {
+function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, onExpand, tabletCols = 0, onTabletChange }) {
   const gridRef = useRef(null);
   let visible = layout.order.filter((id) => {
     if (id === "analyticsSummary") return !!layout.pinned.analyticsSummary;
@@ -9824,10 +9864,44 @@ function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, on
   });
   // Tablet layout (read-only view only): its own order + sizes, so rows are tidy and equal height.
   // The user's saved desktop sizes/order in state.layout are NOT touched.
-  const tabletPlan = !editable && tabletCols >= 2 ? planTabletLayout(visible, tabletCols) : null;
-  if (tabletPlan) visible = tabletPlan.order;
+  let tabletPlan = tabletCols >= 2 ? planTabletLayout(visible, tabletCols) : null;
+  if (tabletPlan) {
+    // Custom tablet arrangement (layout.tablet) wins over the automatic plan, per widget:
+    // saved order first (anything new/unsaved follows in plan order), saved size where present.
+    const custom = layout.tablet;
+    if (custom) {
+      const savedOrder = (custom.order || []).filter((id) => tabletPlan.order.includes(id));
+      const order = savedOrder.concat(tabletPlan.order.filter((id) => !savedOrder.includes(id)));
+      const sizes = { ...tabletPlan.sizes };
+      order.forEach((id) => {
+        const z = custom.sizes && custom.sizes[id];
+        if (z) sizes[id] = { w: Math.min(tabletCols, Math.max(1, Math.round((z.w / 100) * tabletCols))), h: z.h };
+      });
+      tabletPlan = { order, sizes };
+    }
+    visible = tabletPlan.order;
+  }
+  // Tablet edits always save the FULL current arrangement (so the first tweak "freezes" what the
+  // person is looking at, and later rotation/auto-plan changes can't shuffle it under them).
+  const commitTablet = (order, sizes) => {
+    if (!onTabletChange) return;
+    const out = {};
+    order.forEach((id) => { const z = sizes[id]; out[id] = { w: Math.round((z.w / tabletCols) * 100), h: z.h }; });
+    onTabletChange({ order, sizes: out });
+  };
+  const handleTabletResize = (id, z) => commitTablet(tabletPlan.order, { ...tabletPlan.sizes, [id]: z });
 
   const handleDropOnto = (draggedId, overId) => {
+    if (tabletPlan) {
+      if (draggedId === overId) return;
+      const order = tabletPlan.order.slice();
+      const from = order.indexOf(draggedId), to = order.indexOf(overId);
+      if (from === -1 || to === -1) return;
+      order.splice(from, 1);
+      order.splice(to, 0, draggedId);
+      commitTablet(order, tabletPlan.sizes);
+      return;
+    }
     if (!onReorder || draggedId === overId) return;
     const newOrder = layout.order.slice();
     const from = newOrder.indexOf(draggedId);
@@ -9855,9 +9929,10 @@ function WidgetGrid({ layout, widgets, editable = false, onResize, onReorder, on
           size={tabletPlan ? tabletPlan.sizes[id] : normalizeSize(layout.sizes[id])}
           editable={editable}
           gridRef={gridRef}
-          onResize={onResize}
+          onResize={tabletPlan ? handleTabletResize : onResize}
           onDropOnto={handleDropOnto}
           onExpand={onExpand}
+          tabletCols={tabletPlan ? tabletCols : 0}
         >
           {widgets[id]}
         </ResizableWidgetTile>
@@ -15708,6 +15783,9 @@ function BTLDashboardInner() {
   const viewInfo = useViewMode();
   const isMobileView = viewInfo.mode === "phone"; // gates which of desktop/mobile trees actually mounts (perf)
   const isTabletView = viewInfo.mode === "tablet";
+  // Tablet "Adjust widgets" mode: drag the corner grips to move / resize widgets right on the dashboard.
+  const [tabletEdit, setTabletEdit] = useState(false);
+  useEffect(() => { if (!isTabletView) setTabletEdit(false); }, [isTabletView]);
   // Tablet Mode button (phone quick-nav + tablet header): 4s animation, then the FULL tablet view
   // (header options + widgets, full screen) is switched on/off. The choice is saved in
   // localStorage ("btl-tablet-mode"), so it is still on after a restart. See tabletMode.js.
@@ -16234,6 +16312,9 @@ function BTLDashboardInner() {
 
   const updateLayout = (fn) => update((s) => { s.layout = fn(s.layout); return s; });
   const resetLayout = () => update((s) => { s.layout = defaultLayout(); return s; });
+  // Tablet-only arrangement (see normalizeTabletLayout) — independent of the desktop layout.
+  const setTabletLayout = (t) => update((s) => { s.layout = { ...s.layout, tablet: t }; return s; });
+  const resetTabletLayout = () => update((s) => { const { tablet, ...rest } = s.layout; s.layout = rest; return s; });
 
   /* ---- Theme (Settings → 🎨 Theme) handlers ---- */
   const setThemeScope = (scope, patch) => update((s) => {
@@ -17061,6 +17142,9 @@ function BTLDashboardInner() {
               {viewInfo.touchTablet && (
                 <GlowIconButton icon={Tablet} label="Tablet Mode" active={isTabletView} color="#2a9d8f" onClick={toggleTabletMode} />
               )}
+              {isTabletView && (
+                <GlowIconButton icon={Move} label="Adjust widgets" active={tabletEdit} color="#e76f51" onClick={() => setTabletEdit((v) => !v)} />
+              )}
             </div>
 
 
@@ -17126,7 +17210,36 @@ function BTLDashboardInner() {
               {!isMobileView && (
               <div className={"btl-desktop-only-grid" + (isTabletView ? " btl-tablet-grid" : "")} style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
                 <div style={{ flex: 1, minHeight: 0, height: "100%", overflowY: "auto", overscrollBehavior: "contain", scrollbarGutter: "stable" }} className="btl-scroll">
-                  <WidgetGrid layout={state.layout} widgets={widgetsMap} onExpand={setExpandedWidgetId} tabletCols={isTabletView ? viewInfo.cols : 0} />
+                  <AnimatePresence initial={false}>
+                    {isTabletView && tabletEdit && (
+                      <motion.div
+                        key="tablet-edit-bar"
+                        initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }}
+                        transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                        style={{
+                          position: "sticky", top: 0, zIndex: 40, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
+                          padding: "8px 10px", marginBottom: 10, borderRadius: 12,
+                          background: "rgba(37,36,34,0.88)", color: "#fffcf2", boxShadow: "0 8px 24px rgba(0,0,0,0.3)",
+                        }}
+                      >
+                        <Move size={16} style={{ flexShrink: 0, color: "#fca311" }} />
+                        <span style={{ flex: 1, minWidth: 150, fontSize: 12, fontWeight: 700, lineHeight: 1.3 }}>
+                          Adjust widgets — drag the top-left grip to move, the bottom-right grip to resize.
+                        </span>
+                        <Oval onClick={resetTabletLayout} style={{ padding: "5px 12px", fontSize: 12, background: "transparent", color: "#fffcf2", borderColor: "rgba(255,252,242,0.5)", cursor: "pointer" }}>
+                          <RotateCcw size={12} style={{ marginRight: 5 }} />Auto layout
+                        </Oval>
+                        <Oval onClick={() => setTabletEdit(false)} style={{ padding: "5px 14px", fontSize: 12, background: "#fca311", color: "#252422", borderColor: "#fca311", cursor: "pointer" }}>
+                          <CheckCircle2 size={13} style={{ marginRight: 5 }} />Done
+                        </Oval>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                  <WidgetGrid
+                    layout={state.layout} widgets={widgetsMap} onExpand={setExpandedWidgetId}
+                    tabletCols={isTabletView ? viewInfo.cols : 0}
+                    editable={isTabletView && tabletEdit} onTabletChange={setTabletLayout}
+                  />
                 </div>
               </div>
               )}
