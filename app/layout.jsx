@@ -6,7 +6,7 @@ import { TIME_CHIP_CSS } from "@/components/timeChipCss";
 import ContrastGuard from "@/components/ContrastGuard";
 
 export const metadata = {
-  title: "Byound The Life",
+  title: "Beyond The Life",
   description: "Personal life-goals dashboard",
   // ---------------- Step 9 — PWA metadata ----------------
   // manifest.json + apple-mobile-web-app tags are what actually make

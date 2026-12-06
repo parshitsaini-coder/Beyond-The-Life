@@ -2240,7 +2240,7 @@ function QuickNavFab({ tab, setTab, focusMode, setFocusMode, setMemOpen, setSett
   const [open, setOpen] = useState(false);
 
   const items = [
-    { key: "memor", label: "memor", icon: BookOpen, bg: C.blue, fg: C.dark, onClick: () => { setMemOpen(true); setOpen(false); } },
+    { key: "memor", label: "Memory", icon: BookOpen, bg: C.blue, fg: C.dark, onClick: () => { setMemOpen(true); setOpen(false); } },
     { key: "lifeStory", label: "Life Story", icon: Pencil, bg: "#b083f0", fg: "#fff", onClick: () => { setTab("lifeStory"); setOpen(false); } },
     { key: "fitness", label: "Fitness", icon: Dumbbell, bg: "#e85d4c", fg: "#fff", onClick: () => { setTab("fitness"); setOpen(false); } },
     { key: "focus", label: "Focus Mode", icon: Target, bg: focusMode ? C.accent : "#fff", fg: focusMode ? "#fff" : C.dark, ring: !focusMode, onClick: () => { setFocusMode((v) => !v); setOpen(false); } },
@@ -2326,7 +2326,7 @@ function LoginScreen({ onLogin }) {
         padding: "28px 24px", boxShadow: "0 8px 24px rgba(37,36,34,0.08)", textAlign: "center",
       }}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: C.accent }}>BTL</div>
-        <h1 style={{ fontSize: 18, margin: "4px 0 2px", color: C.dark }}>Byound The Life</h1>
+        <h1 style={{ fontSize: 18, margin: "4px 0 2px", color: C.dark }}>Beyond The Life</h1>
         <p style={{ fontSize: 11, color: "#8a8579", margin: "0 0 18px" }}>Sign in to load your goals & progress</p>
         <input
           value={name} onChange={(e) => setName(e.target.value)}
@@ -5930,7 +5930,7 @@ async function generateShareCard(state, lifeScore, userName, userPhoto) {
 
   ctx.font = "700 20px Inter, sans-serif";
   ctx.fillStyle = "#a39c86";
-  ctx.fillText("Made with Byound The Life", W / 2, y + 50);
+  ctx.fillText("Made with Beyond The Life", W / 2, y + 50);
 
   return canvas.toDataURL("image/png");
 }
@@ -5987,7 +5987,7 @@ function ShareJourneyModal({ state, lifeScore, userName, userPhoto, onClose }) {
       const res = await fetch(imgUrl);
       const blob = await res.blob();
       const file = new File([blob], "btl-journey.png", { type: "image/png" });
-      await navigator.share({ files: [file], title: "My Byound The Life journey" });
+      await navigator.share({ files: [file], title: "My Beyond The Life journey" });
     } catch (e) { /* user cancelled or unsupported; ignore */ }
   };
 
@@ -17254,16 +17254,16 @@ function BTLDashboardInner() {
                 transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut" }}
                 style={{ position: "absolute", inset: -3, borderRadius: 999, pointerEvents: "none" }}
               />
-              <Oval style={{ background: C.dark, color: C.bg, borderColor: C.dark, fontSize: 16, fontWeight: 900, position: "relative" }}>Byound The Life</Oval>
+              <Oval style={{ background: C.dark, color: C.bg, borderColor: C.dark, fontSize: 16, fontWeight: 900, position: "relative" }}>Beyond The Life</Oval>
             </motion.div>
             <NavPill icon={Lock} label="Goals" color="#8b8b8b" textColor={dashTheme.text} disabled delay={0.05} />
             <div className="btl-hd-money" style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}>
               <MoneyChip kind="earn" value={state.totalEarnLife} delay={0.1} />
               <MoneyChip kind="spend" value={state.totalSpendLife || 0} delay={0.18} />
             </div>
-            <NavPill icon={BookOpen} label="memor" color={C.blue} textColor={C.dark} onClick={() => setMemOpen(true)} delay={0.25} />
-            <NavPill icon={Pencil} label="life story" color="#b083f0" onClick={() => setTab("lifeStory")} delay={0.32} />
-            <NavPill icon={Dumbbell} label="fitness" color="#e85d4c" onClick={() => setTab("fitness")} delay={0.39} />
+            <NavPill icon={BookOpen} label="Memory" color={C.blue} textColor={C.dark} onClick={() => setMemOpen(true)} delay={0.25} />
+            <NavPill icon={Pencil} label="Life Story" color="#b083f0" onClick={() => setTab("lifeStory")} delay={0.32} />
+            <NavPill icon={Dumbbell} label="Fitness" color="#e85d4c" onClick={() => setTab("fitness")} delay={0.39} />
             <div className="btl-hd-icons" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <GlowIconButton icon={Target} label="Focus Mode" active={focusMode} color={C.accent} onClick={() => setFocusMode((v) => !v)} />
               <GlowIconButton icon={Sparkles} label="Share Journey" color="#b083f0" onClick={() => setShowShare(true)} />
@@ -17299,10 +17299,10 @@ function BTLDashboardInner() {
               <SaveStatus status={saveStatus} />
               <DayStreakBadge streak={state.streak} accent={C.accent} dark={theme.analyticsSummaryColors.streak || C.dark} />
               <ActiveStreaksBadge count={activeStreakCount} dark={theme.analyticsSummaryColors.streak || C.dark} />
-              <RingStat pct={dailyPct} label="Daily Goal" sub="Staytus" color={theme.analyticsSummaryColors.daily || C.accent} textColor={theme.analyticsSummaryColors.text || undefined} />
-              <RingStat pct={extryPct} label="Extry Goal" sub="Staytus" color={theme.analyticsSummaryColors.extry || C.blue} textColor={theme.analyticsSummaryColors.text || undefined} />
+              <RingStat pct={dailyPct} label="Daily Goal" sub="Status" color={theme.analyticsSummaryColors.daily || C.accent} textColor={theme.analyticsSummaryColors.text || undefined} />
+              <RingStat pct={extryPct} label="Extry Goal" sub="Status" color={theme.analyticsSummaryColors.extry || C.blue} textColor={theme.analyticsSummaryColors.text || undefined} />
               <RingStat pct={overallPct} label="Goal" color={theme.analyticsSummaryColors.overall || dashTheme.text || C.dark} textColor={theme.analyticsSummaryColors.text || undefined} />
-              <RingStat pct={timeTablePct} label="Time Table" sub="Staytus" color={theme.analyticsSummaryColors.timeTable || "#8a6fd6"} textColor={theme.analyticsSummaryColors.text || undefined} />
+              <RingStat pct={timeTablePct} label="Time Table" sub="Status" color={theme.analyticsSummaryColors.timeTable || "#8a6fd6"} textColor={theme.analyticsSummaryColors.text || undefined} />
               <div style={{ position: "relative" }}>
                 <ProfileButton user={fbUser} open={profileOpen} onToggle={() => setProfileOpen((v) => !v)} />
                 <ProfilePopup

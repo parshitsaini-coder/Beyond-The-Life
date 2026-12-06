@@ -120,9 +120,15 @@ const HUB_CSS = `
   -webkit-backdrop-filter: blur(var(--an-blur, 14px)) saturate(165%) !important;
   backdrop-filter: blur(var(--an-blur, 14px)) saturate(165%) !important;
 }
-[data-an-glass][data-variant="chip"], [data-an-glass][data-variant="row"] {
-  -webkit-backdrop-filter: blur(var(--an-blur-sm, 8px)) saturate(150%) !important;
-  backdrop-filter: blur(var(--an-blur-sm, 8px)) saturate(150%) !important;
+/* PERF (fixes cards "disappearing" on GPUs that run out of layer memory): chips/rows never blur,
+   and a card only blurs while it is within ~one screen of the viewport (data-far="0"). */
+[data-an-glass][data-variant="chip"], [data-an-glass][data-variant="row"],
+[data-an-glass][data-far="1"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+[data-an-glass][data-variant="chip"], [data-an-glass][data-variant="row"], [data-an-glass][data-far="1"] {
+  background-color: color-mix(in srgb, var(--an-glass-solid, #fff) 38%, transparent);
 }
 [data-an-scrim] {
   -webkit-backdrop-filter: blur(calc(var(--an-blur, 14px) * 0.7)) saturate(130%) !important;
@@ -249,6 +255,9 @@ export function AnGlass({
   const { style: st } = useAnStyle();
   const calm = useCalm();
   const inView = useReveal(ref, 6);
+  const near = useInView(ref, { margin: "600px 0px 600px 0px" });
+  const [tilting, setTilting] = useState(false);
+  const tiltOff = useRef(null);
   const rx = useMotionValue(0), ry = useMotionValue(0);
   const srx = useSpring(rx, { stiffness: 190, damping: 24 });
   const sry = useSpring(ry, { stiffness: 190, damping: 24 });
@@ -260,9 +269,18 @@ export function AnGlass({
     const px = (e.clientX - r.left) / Math.max(1, r.width);
     const py = (e.clientY - r.top) / Math.max(1, r.height);
     if (st.spotlight) { el.style.setProperty("--mx", `${px * 100}%`); el.style.setProperty("--my", `${py * 100}%`); }
-    if (!calm && tilt) { ry.set((px - 0.5) * 2 * tilt); rx.set(-(py - 0.5) * 2 * tilt); }
+    if (!calm && tilt) {
+      clearTimeout(tiltOff.current);
+      setTilting(true);
+      ry.set((px - 0.5) * 2 * tilt); rx.set(-(py - 0.5) * 2 * tilt);
+    }
   };
-  const onLeave = () => { rx.set(0); ry.set(0); };
+  const onLeave = () => {
+    rx.set(0); ry.set(0);
+    clearTimeout(tiltOff.current);
+    tiltOff.current = setTimeout(() => setTilting(false), 600); // let the spring settle, then drop the 3D layer
+  };
+  useEffect(() => () => clearTimeout(tiltOff.current), []);
 
   return (
     <motion.div
@@ -270,6 +288,7 @@ export function AnGlass({
       data-an-glass=""
       data-variant={variant}
       data-spot={st.spotlight ? "1" : "0"}
+      data-far={near ? "0" : "1"}
       className={className}
       initial={calm ? false : { opacity: 0, y: 22, scale: 0.985 }}
       animate={calm || inView ? { opacity: 1, y: 0, scale: 1 } : undefined}
@@ -281,7 +300,7 @@ export function AnGlass({
       onClick={onClick}
       style={{
         "--card-c": color || "var(--an-a)",
-        rotateX: calm ? 0 : srx, rotateY: calm ? 0 : sry, transformPerspective: 900,
+        ...(tilting && !calm ? { rotateX: srx, rotateY: sry, transformPerspective: 900 } : null),
         cursor: onClick ? "pointer" : undefined,
         ...style,
       }}

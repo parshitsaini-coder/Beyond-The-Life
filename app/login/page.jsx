@@ -32,7 +32,7 @@ export default function LoginPage() {
         width: 320, border: `1px solid ${C.dark}`, borderRadius: 14, padding: 28,
         background: "#fff", textAlign: "center",
       }}>
-        <div style={{ fontSize: 20, fontWeight: 900, color: C.dark, marginBottom: 4 }}>Byound The Life</div>
+        <div style={{ fontSize: 20, fontWeight: 900, color: C.dark, marginBottom: 4 }}>Beyond The Life</div>
         <div style={{ fontSize: 12, color: "#8a8579", marginBottom: 22 }}>Sign in to sync your goals everywhere</div>
         <button
           onClick={handleSignIn}
