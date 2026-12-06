@@ -1,931 +1,858 @@
 "use client";
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence, animate, useMotionValue, useSpring, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie } from "recharts";
+import { useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "framer-motion";
 import {
-  Wallet, ArrowUpCircle, ArrowDownCircle, ArrowUpRight, ArrowDownRight, TrendingUp, TrendingDown, Minus, PiggyBank, Flame, Coins,
-  ChevronRight, Gauge, CalendarDays, Hourglass, Sparkles, Trophy, ShieldCheck, ReceiptText, Utensils, HeartPulse, Shirt, Users,
-  Plane, ShoppingBag, Receipt, Clapperboard, CircleDot, BarChart3, Activity, Grid3x3, PieChart as PieIcon, Zap, Target,
+  Wallet, ArrowUpRight, ArrowDownRight, TrendingUp, TrendingDown, PiggyBank, Receipt, Flame, Crown,
+  ImagePlus, Smile, Meh, Frown, Plus, Sparkles, ChevronRight, ShieldCheck, Zap, Target, Activity,
 } from "lucide-react";
+import { INK, GREEN, ROSE, BLUE, ACC, EASE, TRACK, pad2, isoOf, Tilt, Ring, useCountUp } from "@/components/GoalsHub";
+import MoneyProWidgets from "@/components/MoneyPro";
 
-/* MONEY TAB — full upgrade (desktop sidebar → Money).
-   Left  : new "Add money" quick panel + the REAL Earn / Spend / Notes / Mood widget (same state, same saving) in an animated frame.
-   Right : balance card + Income / Expenses / Saving tiles (vs last month), Overview line chart (range + metric tabs),
-           Profit-and-Loss bars, Income-vs-Expenses butterfly, Spending heatmap, category donut,
-           then pro widgets: health score, month pace, cash runway, weekday pattern, insights, recent activity.
-   Everything is derived from state.moneyHistory / moneyEntries / totalEarnLife / totalSpendLife — no schema change,
-   no new dependency (framer-motion, recharts, lucide-react are already used). The old "Analytics Summary" widget is gone from this tab. */
+/* MONEY TAB — full redesign (desktop sidebar → Money).
+   Top   : dark-green balance card with a 3D coin + 3 KPI tiles with month-over-month deltas.
+   Mid   : navy "Overview" smooth line chart (hover tooltip, 7D/30D/90D, Net/Earned/Spent) + new Quick Add widget.
+   Below : Profit & Loss bars, Income vs Expenses butterfly, Spending heat-calendar, category donut,
+           weekday spend, insight tiles, recent activity, then the Money Pro suite (budgets, goals, bills, 3D vault).
+   Everything is derived from existing state (moneyHistory, moneyEntries, totalEarnLife/totalSpendLife) —
+   no schema change, no new dependency. Sizes are deliberately compact so more fits on screen. */
 
-const GREEN = "#2fb67c";
-const EMER = "#0f5a43";
-const LIME = "#c3f53c";
-const ROSE = "#e5484d";
-const GOLD = "#f0b429";
-const VIOLET = "#7c6cf0";
-const SKY = "#4aa8e8";
-const EASE = [0.22, 1, 0.36, 1];
-const MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
+const GREEN_D = "#0e3b2c";
+const GREEN_D2 = "#1c6b4d";
+const NAVY = "#0c1233";
+const NAVY2 = "#18235a";
+const LIGHT_BAR = "#cfcfcf";
+const DARK_BAR = "#232323";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const CATS = [
-  { id: "food", label: "Food", icon: Utensils, color: "#f08a24", re: /food|eat|grocer/ },
-  { id: "health", label: "Health", icon: HeartPulse, color: "#e5484d", re: /health|medic/ },
-  { id: "cloth", label: "Cloth", icon: Shirt, color: "#7c6cf0", re: /cloth|fashion/ },
-  { id: "friends", label: "Friends", icon: Users, color: "#e86aa8", re: /friend/ },
-  { id: "travel", label: "Travelling", icon: Plane, color: "#4aa8e8", re: /travel|transport/ },
-  { id: "shopping", label: "Shopping", icon: ShoppingBag, color: "#2bb5a0", re: /shop/ },
-  { id: "bills", label: "Bills", icon: Receipt, color: "#f0b429", re: /bill|rent|recharge/ },
-  { id: "fun", label: "Fun", icon: Clapperboard, color: "#9b5de5", re: /entertain|fun|movie|game/ },
-  { id: "other", label: "Other", icon: CircleDot, color: "#8a8f98", re: /./ },
+  { key: "food", label: "Food", emoji: "🍔", color: "#e07a5f" },
+  { key: "health", label: "Health", emoji: "💊", color: "#4a7c59" },
+  { key: "cloth", label: "Cloth", emoji: "👕", color: "#98c1d9" },
+  { key: "friends", label: "Friends", emoji: "🧑‍🤝‍🧑", color: "#f4d35e" },
+  { key: "travel", label: "Traveling", emoji: "✈️", color: "#fca311" },
+  { key: "shopping", label: "Shopping", emoji: "🛍️", color: "#b083f0" },
+  { key: "bills", label: "Bills", emoji: "🧾", color: "#6b8f9c" },
+  { key: "entertainment", label: "Entertainment", emoji: "🎬", color: "#e8998d" },
+  { key: "other", label: "Other", emoji: "🔖", color: "#b3ac99" },
 ];
-const catOf = (c) => { const s = String(c || "").toLowerCase(); return CATS.find((k) => k.re.test(s)) || CATS[CATS.length - 1]; };
+const catOf = (k) => CATS.find((c) => c.key === k) || CATS[CATS.length - 1];
 
-const pad2 = (n) => String(n).padStart(2, "0");
-const isoOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const inr = (n) => (n < 0 ? "-" : "") + "₹" + Math.round(Math.abs(n) || 0).toLocaleString("en-IN");
-const compact = (n) => {
-  const a = Math.abs(n || 0), s = n < 0 ? "-" : "";
-  if (a >= 1e7) return `${s}₹${(a / 1e7).toFixed(1)}Cr`;
-  if (a >= 1e5) return `${s}₹${(a / 1e5).toFixed(1)}L`;
-  if (a >= 1e3) return `${s}₹${(a / 1e3).toFixed(a >= 1e4 ? 0 : 1)}k`;
-  return `${s}₹${Math.round(a)}`;
+const inr = (n) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
+const short = (n) => {
+  const a = Math.abs(n);
+  const s = a >= 10000000 ? `${(a / 10000000).toFixed(1)}Cr` : a >= 100000 ? `${(a / 100000).toFixed(1)}L` : a >= 1000 ? `${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k` : `${Math.round(a)}`;
+  return (n < 0 ? "−" : "") + s;
 };
-const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
-const pctDelta = (a, b) => (b > 0 ? ((a - b) / b) * 100 : null);
+const niceMax = (v) => {
+  if (v <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  const f = v / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+};
 
-function entryIso(e) {
-  const v = e?.date ?? e?.iso ?? e?.day ?? e?.ts ?? e?.createdAt;
-  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? "" : isoOf(d);
-}
-const isEarnEntry = (e) => ["earn", "income", "earning"].includes(String(e?.type || "").toLowerCase());
-
-function sparkPath(vals, w, h, pad = 2) {
-  if (!vals.length) return "";
-  const mn = Math.min(...vals), mx = Math.max(...vals), r = mx - mn || 1;
-  return vals
-    .map((v, i) => `${i ? "L" : "M"}${(pad + (i * (w - pad * 2)) / Math.max(1, vals.length - 1)).toFixed(1)} ${(h - pad - ((v - mn) / r) * (h - pad * 2)).toFixed(1)}`)
-    .join(" ");
-}
-
-const HUB_CSS = `
+const CSS = `
+@keyframes mhCoin { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+@keyframes mhFloat { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(10px,-12px,0); } }
+@keyframes mhFloat2 { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(-14px,10px,0); } }
 @keyframes mhSheen { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(380%) skewX(-18deg); } }
-@keyframes mhPulse { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.75; transform: scale(1.18); } }
-@keyframes mhFloat { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-5px) rotate(8deg); } }
-@keyframes mhRise { 0% { transform: translateY(8px) scale(0.6); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translateY(-46px) scale(1); opacity: 0; } }
-@keyframes mhDot { 0%, 100% { box-shadow: 0 0 0 0 rgba(195,245,60,0.55); } 50% { box-shadow: 0 0 0 5px rgba(195,245,60,0); } }
-.mh-sheen { animation: mhSheen 3.4s ease-in-out infinite; }
-.mh-pulse { animation: mhPulse 3.4s ease-in-out infinite; }
-.mh-float { animation: mhFloat 3.2s ease-in-out infinite; }
-.mh-rise { animation: mhRise 3.6s ease-in infinite; }
-.mh-dot { animation: mhDot 1.8s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .mh-sheen, .mh-pulse, .mh-float, .mh-rise, .mh-dot { animation: none !important; } }
+@keyframes mhPulse { 0%,100% { opacity: .35; transform: scale(1); } 50% { opacity: .8; transform: scale(1.5); } }
+@keyframes mhRise { 0% { transform: translateY(0) scale(.6); opacity: 0; } 20% { opacity: .8; } 100% { transform: translateY(-90px) scale(1); opacity: 0; } }
+@keyframes mhDash { to { stroke-dashoffset: -24; } }
+.mh-coin { animation: mhCoin 7s linear infinite; transform-style: preserve-3d; }
+.mh-orb1 { animation: mhFloat 9s ease-in-out infinite; }
+.mh-orb2 { animation: mhFloat2 11s ease-in-out infinite; }
+.mh-sheen { animation: mhSheen 4.2s ease-in-out infinite; }
+.mh-pulse { animation: mhPulse 2.6s ease-in-out infinite; }
+.mh-rise { animation: mhRise 5s ease-in infinite; }
+.mh-dash { animation: mhDash 1.2s linear infinite; }
+.mh-root > * { flex-shrink: 0; }
+.mh-input::placeholder { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .mh-coin, .mh-orb1, .mh-orb2, .mh-sheen, .mh-pulse, .mh-rise, .mh-dash { animation: none !important; } }
 `;
 
-const Ctx = createContext({ panelStyle: {}, reduce: false });
-const useCtx = () => useContext(Ctx);
+/* ------------------------------------------------------------------ data */
 
-/* ------------------------------------------------------------ primitives */
+function useMoneyModel(state) {
+  return useMemo(() => {
+    const now = new Date();
+    const today = isoOf(now);
+    const hist = state.moneyHistory || {};
+    const entries = Array.isArray(state.moneyEntries) ? state.moneyEntries : [];
+    const earnLife = state.totalEarnLife || 0;
+    const spendLife = state.totalSpendLife || 0;
+    const balance = earnLife - spendLife;
 
-function Count({ value, money = false, prefix = "", suffix = "", decimals = 0 }) {
-  const { reduce } = useCtx();
-  const [v, setV] = useState(reduce ? value : 0);
-  const prev = useRef(0);
-  useEffect(() => {
-    if (reduce) { setV(value); prev.current = value; return undefined; }
-    const c = animate(prev.current, value, { duration: 0.9, ease: EASE, onUpdate: (x) => setV(x) });
-    prev.current = value;
-    return () => c.stop();
-  }, [value, reduce]);
-  const shown = money ? inr(v) : `${prefix}${decimals ? v.toFixed(decimals) : Math.round(v).toLocaleString("en-IN")}${suffix}`;
-  return <span style={{ fontVariantNumeric: "tabular-nums" }}>{shown}</span>;
+    // daily series, 365 days
+    const days = [];
+    for (let i = 364; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const iso = isoOf(d);
+      const r = hist[iso] || {};
+      const earn = r.earn || 0, spend = r.spend || 0;
+      days.push({ iso, date: d, dow: (d.getDay() + 6) % 7, label: `${d.getDate()} ${MONTHS[d.getMonth()]}`, earn, spend, net: earn - spend });
+    }
+    // running balance ending at the true lifetime balance
+    let run = balance;
+    for (let i = days.length - 1; i >= 0; i--) { days[i].bal = run; run -= days[i].net; }
+
+    const sum = (arr, k) => arr.reduce((s, x) => s + x[k], 0);
+    const monthKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+    const thisKey = monthKey(now);
+    const prevD = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevKey = monthKey(prevD);
+    const inMonth = (k) => days.filter((d) => d.iso.startsWith(k));
+    const mNow = inMonth(thisKey), mPrev = inMonth(prevKey);
+    const monthEarn = sum(mNow, "earn"), monthSpend = sum(mNow, "spend");
+    const prevEarn = sum(mPrev, "earn"), prevSpend = sum(mPrev, "spend");
+    const saved = monthEarn - monthSpend, prevSaved = prevEarn - prevSpend;
+    const saveRate = monthEarn > 0 ? Math.max(0, Math.min(100, Math.round((saved / monthEarn) * 100))) : 0;
+    const delta = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : a > 0 ? 100 : 0);
+
+    // monthly series — last 12 calendar months
+    const months = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const k = monthKey(d);
+      const ds = days.filter((x) => x.iso.startsWith(k));
+      months.push({ key: k, label: MONTHS[d.getMonth()], earn: sum(ds, "earn"), spend: sum(ds, "spend") });
+    }
+
+    // today
+    const todayRec = days[days.length - 1];
+
+    // categories (all time + this month)
+    const catMap = {};
+    entries.forEach((e) => { if (e.type === "spend") { const k = e.category || "other"; catMap[k] = (catMap[k] || 0) + (e.amount || 0); } });
+    const cats = CATS.map((c) => ({ ...c, total: catMap[c.key] || 0 })).filter((c) => c.total > 0).sort((a, b) => b.total - a.total);
+    const catTotal = cats.reduce((s, c) => s + c.total, 0);
+
+    // weekday spend (last 90 days)
+    const last90 = days.slice(-90);
+    const wSum = Array(7).fill(0), wCnt = Array(7).fill(0);
+    last90.forEach((d) => { wSum[d.dow] += d.spend; wCnt[d.dow] += 1; });
+    const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((n, i) => ({ day: n, v: wCnt[i] ? Math.round(wSum[i] / wCnt[i]) : 0 }));
+
+    // heat calendar: last 12 weeks, columns = weeks
+    const heatDays = days.slice(-84);
+    const spends = heatDays.map((d) => d.spend).filter((v) => v > 0).sort((a, b) => a - b);
+    const q = (p) => (spends.length ? spends[Math.min(spends.length - 1, Math.floor(spends.length * p))] : 0);
+    const t1 = q(0.5), t2 = q(0.8);
+
+    // insights
+    const spendDays = days.slice(-30);
+    const avgDaily = Math.round(sum(spendDays, "spend") / 30);
+    let noSpendRun = 0;
+    for (let i = days.length - 1; i >= 0; i--) { if (days[i].spend === 0) noSpendRun++; else break; }
+    const noSpend30 = spendDays.filter((d) => d.spend === 0).length;
+    const biggest = entries.filter((e) => e.type === "spend").reduce((b, e) => ((e.amount || 0) > (b?.amount || 0) ? e : b), null);
+    const bestEarnDay = days.slice(-90).reduce((b, d) => (d.earn > (b?.earn || 0) ? d : b), null);
+    const dom = now.getDate();
+    const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const projected = dom ? Math.round((monthSpend / dom) * dim) : 0;
+    const limit = Number(state.moneyMonthlyLimit) || 0;
+
+    return {
+      today, days, months, balance, earnLife, spendLife, monthEarn, monthSpend, saved, saveRate,
+      dEarn: delta(monthEarn, prevEarn), dSpend: delta(monthSpend, prevSpend), dSaved: delta(saved, Math.max(prevSaved, 0)),
+      prevEarn, prevSpend, prevSaved, todayRec, cats, catTotal, weekday, heatDays, t1, t2,
+      avgDaily, noSpendRun, noSpend30, biggest, bestEarnDay, projected, limit, entries,
+    };
+  }, [state.moneyHistory, state.moneyEntries, state.totalEarnLife, state.totalSpendLife, state.moneyMonthlyLimit]);
 }
 
-function Tilt({ children, max = 5, style }) {
-  const { reduce } = useCtx();
-  const rx = useMotionValue(0), ry = useMotionValue(0);
-  const srx = useSpring(rx, { stiffness: 220, damping: 20 }), sry = useSpring(ry, { stiffness: 220, damping: 20 });
-  const move = (e) => {
-    if (reduce) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    ry.set(((e.clientX - r.left) / r.width - 0.5) * max * 2);
-    rx.set(-((e.clientY - r.top) / r.height - 0.5) * max * 2);
-  };
-  const leave = () => { rx.set(0); ry.set(0); };
-  return (
-    <motion.div onPointerMove={move} onPointerLeave={leave} style={{ rotateX: srx, rotateY: sry, transformPerspective: 800, minWidth: 0, ...style }}>
-      {children}
-    </motion.div>
-  );
+/* ---------------------------------------------------------------- pieces */
+
+function Money({ value, reduce, prefix = "₹", signed = false }) {
+  const v = useCountUp(Math.abs(value), { reduce });
+  const sign = value < 0 ? "−" : signed && value > 0 ? "+" : "";
+  return <>{sign}{prefix}{Number(v).toLocaleString("en-IN")}</>;
 }
 
-function Surface({ children, style, accent, delay = 0 }) {
-  const { panelStyle, reduce } = useCtx();
+function Chip({ pct, good = true }) {
+  const up = pct >= 0;
+  const ok = good ? up : !up;
   return (
-    <motion.div
-      initial={reduce ? false : { opacity: 0, y: 12, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.45, ease: EASE, delay }}
-      style={{ ...panelStyle, borderRadius: 16, position: "relative", overflow: "hidden", minWidth: 0, ...style }}
+    <motion.span
+      initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 420, damping: 18, delay: 0.6 }}
+      style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: "2px 7px", borderRadius: 999, fontSize: 9.5, fontWeight: 900, background: ok ? "#c9f2a0" : "#ffb4a8", color: ok ? "#1d4a05" : "#7a1408" }}
     >
-      {accent ? <span aria-hidden style={{ position: "absolute", left: 14, right: 14, top: 0, height: 2, borderRadius: 2, background: `linear-gradient(90deg, transparent, ${accent}, transparent)`, opacity: 0.8 }} /> : null}
-      {children}
-    </motion.div>
-  );
-}
-
-function Head({ icon: Icon, title, sub, accent = GREEN, right }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-      <span style={{ width: 26, height: 26, borderRadius: 9, background: `${accent}26`, color: accent, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon size={14} /></span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 900, lineHeight: 1.2 }}>{title}</div>
-        {sub ? <div style={{ fontSize: 9.5, opacity: 0.6 }}>{sub}</div> : null}
-      </div>
-      {right}
-    </div>
-  );
-}
-
-function Seg({ options, value, onChange, accent = GREEN }) {
-  const id = useId();
-  return (
-    <div style={{ display: "inline-flex", padding: 2, borderRadius: 999, background: "rgba(128,128,128,0.16)", gap: 1 }}>
-      {options.map((o) => {
-        const on = o.id === value;
-        return (
-          <button key={o.id} type="button" onClick={() => onChange(o.id)} style={{ position: "relative", border: 0, background: "transparent", color: "inherit", cursor: "pointer", padding: "3px 9px", fontSize: 10, fontWeight: 800, borderRadius: 999, opacity: on ? 1 : 0.6 }}>
-            {on && <motion.span layoutId={`seg-${id}`} transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 999, background: "rgba(255,255,255,0.22)", boxShadow: `0 0 0 1px ${accent}66 inset` }} />}
-            <span style={{ position: "relative" }}>{o.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function Delta({ pct, goodWhenUp = true }) {
-  if (pct === null || pct === undefined || !Number.isFinite(pct)) {
-    return <span style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 7px", borderRadius: 999, background: "rgba(128,128,128,0.2)", fontSize: 9.5, fontWeight: 900 }}><Minus size={10} />New</span>;
-  }
-  const up = pct >= 0, good = up === goodWhenUp;
-  const c = Math.abs(pct) < 0.05 ? "#8a8f98" : good ? GREEN : ROSE;
-  const Ic = up ? ArrowUpRight : ArrowDownRight;
-  return (
-    <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 380, damping: 18, delay: 0.3 }}
-      style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: "2px 7px", borderRadius: 999, background: `${c}26`, color: c, fontSize: 9.5, fontWeight: 900 }}>
-      <Ic size={11} />{Math.abs(pct).toFixed(1)}%
+      {up ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}{Math.abs(pct)}%
     </motion.span>
   );
 }
 
-function Spark({ vals, color = GREEN, w = 70, h = 26 }) {
-  const id = useId().replace(/:/g, "");
-  const { reduce } = useCtx();
-  const d = sparkPath(vals, w, h);
-  if (!d) return null;
+function Card({ panelStyle, children, style, delay = 0, title, sub, right, dark, accent = ACC }) {
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: "block", overflow: "visible" }} aria-hidden>
-      <defs><linearGradient id={id} x1="0" x2="1"><stop offset="0" stopColor={color} stopOpacity="0.2" /><stop offset="1" stopColor={color} /></linearGradient></defs>
-      <motion.path d={d} fill="none" stroke={`url(#${id})`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-        initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1, ease: EASE, delay: 0.2 }} />
+    <motion.div
+      initial={{ opacity: 0, y: 18, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.55, ease: EASE, delay }}
+      whileHover={{ y: -2 }}
+      style={{
+        ...(dark ? { background: dark, color: "#fff", boxShadow: "0 14px 34px rgba(5,10,40,0.35), inset 0 1px 0 rgba(255,255,255,0.12)" } : { ...panelStyle, color: INK }),
+        borderRadius: 18, position: "relative", overflow: "hidden", minWidth: 0, padding: 12, ...style,
+      }}
+    >
+      {!dark && <span aria-hidden style={{ position: "absolute", left: 0, right: 0, top: 0, height: 2, background: `linear-gradient(90deg, transparent, ${accent}, transparent)`, opacity: 0.8 }} />}
+      {(title || right) && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: -0.2 }}>{title}</div>
+            {sub ? <div style={{ fontSize: 9.5, opacity: 0.6, marginTop: 1 }}>{sub}</div> : null}
+          </div>
+          {right}
+        </div>
+      )}
+      {children}
+    </motion.div>
+  );
+}
+
+function Pills({ items, value, onChange, id, dark }) {
+  return (
+    <LayoutGroup id={id}>
+      <div style={{ display: "inline-flex", gap: 2, padding: 2, borderRadius: 999, background: dark ? "rgba(255,255,255,0.1)" : "rgba(37,36,34,0.08)" }}>
+        {items.map((it) => {
+          const on = it.id === value;
+          return (
+            <button key={it.id} type="button" onClick={() => onChange(it.id)}
+              style={{ position: "relative", border: 0, background: "transparent", cursor: "pointer", padding: "4px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: on ? (dark ? NAVY : "#fff") : dark ? "#c9d1ff" : INK }}>
+              {on && <motion.span layoutId={`p-${id}`} transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 999, background: dark ? "#fff" : INK }} />}
+              <span style={{ position: "relative", zIndex: 1 }}>{it.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </LayoutGroup>
+  );
+}
+
+function Spark({ values, color = "#7ef0b5", w = 120, h = 34 }) {
+  if (values.length < 2) return null;
+  const mn = Math.min(...values), mx = Math.max(...values), rg = mx - mn || 1;
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * w, h - 4 - ((v - mn) / rg) * (h - 8)]);
+  const d = smoothPath(pts);
+  return (
+    <svg width={w} height={h} style={{ overflow: "visible", display: "block" }} aria-hidden>
+      <motion.path d={`${d} L${w} ${h} L0 ${h} Z`} fill={color} opacity={0.12} initial={{ opacity: 0 }} animate={{ opacity: 0.16 }} transition={{ delay: 0.8 }} />
+      <motion.path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.3, ease: EASE, delay: 0.3 }} />
+      <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r={3} fill={color} className="mh-pulse" />
     </svg>
   );
 }
 
-function Ring({ size = 64, pct, from = GREEN, to = LIME, stroke = 7, children }) {
-  const id = useId().replace(/:/g, "");
-  const { reduce } = useCtx();
-  const r = (size - stroke) / 2, c = size / 2;
+function smoothPath(pts) {
+  if (pts.length < 2) return "";
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+/* ------------------------------------------------------------------ hero */
+
+function BalanceCard({ m, reduce, onAdd }) {
+  const series = m.days.slice(-30).map((d) => d.bal);
+  const spark = series.length ? series : [0, 0];
   return (
-    <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: "rotate(-90deg)" }}>
-        <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={from} /><stop offset="1" stopColor={to} /></linearGradient></defs>
-        <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(128,128,128,0.22)" strokeWidth={stroke} />
-        <motion.circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${id})`} strokeWidth={stroke} strokeLinecap="round"
-          initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: clamp(pct) / 100 }} transition={{ duration: 1.1, ease: EASE, delay: 0.2 }} />
-      </svg>
-      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center" }}>{children}</div>
-    </div>
+    <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }} style={{ minWidth: 0 }}>
+      <Tilt max={7} style={{ borderRadius: 20 }}>
+        <div style={{ position: "relative", overflow: "hidden", borderRadius: 20, padding: 14, minHeight: 168, color: "#fff", background: `radial-gradient(120% 120% at 100% 0%, ${GREEN_D2} 0%, ${GREEN_D} 55%, #06241a 100%)`, boxShadow: "0 16px 38px rgba(4,30,20,0.45), inset 0 1px 0 rgba(255,255,255,0.18)" }}>
+          <span className="mh-orb1" aria-hidden style={{ position: "absolute", right: -30, top: -36, width: 130, height: 130, borderRadius: "50%", background: "radial-gradient(circle, rgba(126,240,181,0.45), transparent 65%)" }} />
+          <span className="mh-orb2" aria-hidden style={{ position: "absolute", left: -40, bottom: -50, width: 140, height: 140, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,209,102,0.22), transparent 65%)" }} />
+          <svg aria-hidden width="100%" height="100%" viewBox="0 0 300 170" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, opacity: 0.25 }}>
+            <path d="M-10 120 C 70 40, 150 190, 320 60" fill="none" stroke="#7ef0b5" strokeWidth="1" strokeDasharray="4 6" className="mh-dash" />
+          </svg>
+          <span className="mh-sheen" aria-hidden style={{ position: "absolute", top: 0, bottom: 0, width: "22%", background: "linear-gradient(100deg, transparent, rgba(255,255,255,0.18), transparent)", pointerEvents: "none" }} />
+          {!reduce && Array.from({ length: 5 }).map((_, i) => (
+            <i key={i} className="mh-rise" aria-hidden style={{ position: "absolute", bottom: 10, left: `${58 + i * 7}%`, width: 5, height: 5, borderRadius: "50%", background: "#ffd166", animationDelay: `${i * 1}s` }} />
+          ))}
+
+          <div style={{ position: "relative", transform: "translateZ(30px)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: 0.8, opacity: 0.75, textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 5 }}><Wallet size={12} /> Total balance</span>
+              <span style={{ fontSize: 9, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "rgba(255,255,255,0.14)", display: "inline-flex", alignItems: "center", gap: 4 }}><ShieldCheck size={10} /> life</span>
+            </div>
+            <div style={{ fontSize: 30, fontWeight: 900, letterSpacing: -1.2, lineHeight: 1.1, marginTop: 6, textShadow: "0 4px 18px rgba(0,0,0,0.35)" }}>
+              <Money value={m.balance} reduce={reduce} />
+            </div>
+            <div style={{ fontSize: 10, opacity: 0.7, marginTop: 2 }}>Earned {inr(m.earnLife)} · Spent {inr(m.spendLife)}</div>
+            <div style={{ marginTop: 8 }}><Spark values={spark} w={150} h={34} /></div>
+            {onAdd && <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+              <motion.button type="button" whileHover={{ y: -2 }} whileTap={{ scale: 0.94 }} onClick={() => onAdd("earn")}
+                style={{ border: 0, cursor: "pointer", padding: "6px 11px", borderRadius: 999, fontSize: 10.5, fontWeight: 900, background: "#c9f2a0", color: "#14400a", display: "inline-flex", alignItems: "center", gap: 4 }}><ArrowUpRight size={12} />Earn</motion.button>
+              <motion.button type="button" whileHover={{ y: -2 }} whileTap={{ scale: 0.94 }} onClick={() => onAdd("spend")}
+                style={{ border: "1px solid rgba(255,255,255,0.3)", cursor: "pointer", padding: "6px 11px", borderRadius: 999, fontSize: 10.5, fontWeight: 900, background: "rgba(255,255,255,0.1)", color: "#fff", display: "inline-flex", alignItems: "center", gap: 4 }}><ArrowDownRight size={12} />Spend</motion.button>
+            </div>}
+          </div>
+
+          {/* 3D spinning coin */}
+          <div aria-hidden style={{ position: "absolute", right: 16, top: 38, width: 62, height: 62, perspective: 400, transform: "translateZ(50px)" }}>
+            <div className="mh-coin" style={{ width: "100%", height: "100%", position: "relative" }}>
+              {[0, 180].map((r) => (
+                <div key={r} style={{ position: "absolute", inset: 0, borderRadius: "50%", backfaceVisibility: "hidden", transform: `rotateY(${r}deg)`, background: "radial-gradient(circle at 30% 28%, #fff3b0, #ffc43d 45%, #b97a08 100%)", boxShadow: "inset 0 0 0 3px rgba(255,255,255,0.35), inset 0 -6px 12px rgba(120,60,0,0.35), 0 8px 18px rgba(0,0,0,0.35)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, fontWeight: 900, color: "#8a5200" }}>₹</div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Tilt>
+    </motion.div>
   );
 }
 
-/* ------------------------------------------------------------------- data */
-
-function useNowMinute() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30000);
-    const resync = () => { if (document.visibilityState === "visible") setNow(new Date()); };
-    document.addEventListener("visibilitychange", resync);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", resync); };
-  }, []);
-  return now;
-}
-
-function useMoneyModel(state, now) {
-  const nowKey = isoOf(now);
-  return useMemo(() => {
-    const mh = state.moneyHistory || {};
-    const E = (iso) => Number(mh[iso]?.earn) || 0;
-    const S = (iso) => Number(mh[iso]?.spend) || 0;
-    const today = isoOf(now);
-    const days = [];
-    for (let i = 111; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-      const iso = isoOf(d);
-      days.push({ iso, d, earn: E(iso), spend: S(iso), net: E(iso) - S(iso), label: `${d.getDate()}/${d.getMonth() + 1}`, dow: d.getDay() });
-    }
-    const sum = (arr, k) => arr.reduce((s, x) => s + x[k], 0);
-    const earnLife = Number(state.totalEarnLife) || 0, spendLife = Number(state.totalSpendLife) || 0;
-    const balance = earnLife - spendLife;
-
-    // running balance at the end of each day (back-calculated from the lifetime totals)
-    const bal = new Array(days.length);
-    let run = balance;
-    for (let i = days.length - 1; i >= 0; i--) { bal[i] = run; run -= days[i].net; }
-
-    const agg = {};
-    Object.keys(mh).forEach((iso) => { const k = iso.slice(0, 7); const o = agg[k] || (agg[k] = { earn: 0, spend: 0 }); o.earn += E(iso); o.spend += S(iso); });
-    const months = [];
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const a = agg[`${d.getFullYear()}-${pad2(d.getMonth() + 1)}`] || { earn: 0, spend: 0 };
-      months.push({ label: MN[d.getMonth()], earn: a.earn, spend: a.spend, net: a.earn - a.spend, saved: Math.max(0, a.earn - a.spend) });
-    }
-    const monthBal = new Array(12);
-    let mrun = balance;
-    for (let i = 11; i >= 0; i--) { monthBal[i] = mrun; mrun -= months[i].net; }
-    const cur = months[11], prev = months[10];
-
-    const entries = (Array.isArray(state.moneyEntries) ? state.moneyEntries : []).map((e, i) => ({
-      i, iso: entryIso(e), type: isEarnEntry(e) ? "earn" : "spend", amount: Math.abs(Number(e?.amount) || 0),
-      cat: catOf(e?.category), note: e?.note || "", image: e?.image || e?.photo || null,
-    }));
-    const recent = entries.slice().reverse().slice(0, 7);
-    const spends = entries.filter((e) => e.type === "spend");
-    const biggest = spends.reduce((b, e) => (!b || e.amount > b.amount ? e : b), null);
-
-    const catTotals = (fromIso) => {
-      const map = {};
-      spends.forEach((e) => { if (fromIso && e.iso < fromIso) return; map[e.cat.id] = (map[e.cat.id] || 0) + e.amount; });
-      return CATS.map((c) => ({ ...c, value: map[c.id] || 0 })).filter((c) => c.value > 0).sort((a, b) => b.value - a.value);
-    };
-    const cat30 = catTotals(days[days.length - 30].iso), catAll = catTotals("");
-
-    // weekday spend pattern
-    const dowAgg = Array.from({ length: 7 }, () => ({ spend: 0, n: 0 }));
-    days.forEach((d) => { dowAgg[d.dow].spend += d.spend; dowAgg[d.dow].n += 1; });
-    const dowAvg = dowAgg.map((x, i) => ({ day: DOW[i], v: x.n ? x.spend / x.n : 0 }));
-    const dowMax = Math.max(...dowAvg.map((x) => x.v), 0);
-
-    // 16-week heatmap, aligned to weekdays
-    const startWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() - 15 * 7);
-    const heat = [];
-    for (let w = 0; w < 16; w++) {
-      for (let dw = 0; dw < 7; dw++) {
-        const d = new Date(startWeek.getFullYear(), startWeek.getMonth(), startWeek.getDate() + w * 7 + dw);
-        const iso = isoOf(d);
-        heat.push({ iso, w, dw, future: iso > today, spend: iso > today ? 0 : S(iso), label: `${d.getDate()} ${MN[d.getMonth()]}` });
-      }
-    }
-    const nz = heat.filter((h) => h.spend > 0).map((h) => h.spend).sort((a, b) => a - b);
-    const q = (p) => nz[Math.min(nz.length - 1, Math.floor(nz.length * p))] || 0;
-    const cuts = [q(0.25), q(0.5), q(0.75)];
-    const heatTotal = heat.reduce((s, h) => s + h.spend, 0);
-
-    const d30 = days.slice(-30), d14 = days.slice(-14), d7 = days.slice(-7);
-    const spend30 = sum(d30, "spend"), earn30 = sum(d30, "earn");
-    const avgDaily = spend30 / 30;
-    const runway = balance > 0 && avgDaily > 0 ? balance / avgDaily : null;
-    const hasData = earnLife + spendLife > 0 || entries.length > 0;
-    let noSpend = 0;
-    for (let i = days.length - 1; i >= 0 && days[i].spend === 0; i--) noSpend++;
-    const noSpend30 = d30.filter((d) => d.spend === 0).length;
-    const active14 = d14.filter((d) => d.earn > 0 || d.spend > 0).length;
-
-    const elapsed = now.getDate(), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const projected = elapsed ? (cur.spend / elapsed) * dim : 0;
-    const rate = cur.earn > 0 ? ((cur.earn - cur.spend) / cur.earn) * 100 : 0;
-
-    const ratio = cur.earn > 0 ? cur.spend / cur.earn : cur.spend > 0 ? 2 : 0.85;
-    const paceScore = cur.earn === 0 && cur.spend === 0 ? 50 : ratio <= 0.7 ? 100 : ratio >= 1 ? 0 : ((1 - ratio) / 0.3) * 100;
-    const parts = [
-      { label: "Saving rate", v: clamp((rate / 30) * 100), w: 0.4, hint: "30% saved = full" },
-      { label: "Spend pace", v: clamp(paceScore), w: 0.25, hint: "spent vs earned" },
-      { label: "No-spend days", v: clamp((noSpend30 / 8) * 100), w: 0.2, hint: "8 in 30 days = full" },
-      { label: "Tracking", v: clamp((active14 / 14) * 100), w: 0.15, hint: "days logged in 2 weeks" },
-    ];
-    const score = hasData ? Math.round(parts.reduce((s, p) => s + p.v * p.w, 0)) : 0;
-
-    const bestDay = d30.reduce((b, d) => (d.net > (b?.net ?? -Infinity) ? d : b), null);
-    const t = days[days.length - 1];
-
-    return {
-      days, d7, d14, d30, bal, months, monthBal, cur, prev, balance, earnLife, spendLife, today: t, todayIso: today,
-      entries, recent, biggest, cat30, catAll, dowAvg, dowMax, heat, cuts, heatTotal, spend30, earn30, avgDaily, runway, hasData,
-      noSpend, noSpend30, projected, elapsed, dim, rate, parts, score, bestDay,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.moneyHistory, state.moneyEntries, state.totalEarnLife, state.totalSpendLife, nowKey]);
-}
-
-/* ----------------------------------------------------------- hero + tiles */
-
-function BalanceCard({ m }) {
-  const { reduce } = useCtx();
-  const spark = m.bal.slice(-14);
+function Kpi({ label, value, chip, hint, icon: Icon, color, delay, panelStyle, reduce, children }) {
   return (
-    <Tilt max={6} style={{ height: "100%" }}>
-      <motion.div
-        initial={reduce ? false : { opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.5, ease: EASE }}
-        style={{ position: "relative", overflow: "hidden", height: "100%", minHeight: 112, borderRadius: 16, padding: 12, color: "#fff", background: `linear-gradient(145deg, ${EMER}, #0a3d2e 62%, #072a20)`, boxShadow: "0 10px 26px rgba(7,42,32,0.38), inset 0 1px 0 rgba(255,255,255,0.14)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}
-      >
-        <svg aria-hidden width="100%" height="100%" viewBox="0 0 200 120" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, opacity: 0.2 }}>
-          <path d="M-10 110 C 60 20, 120 140, 220 30" fill="none" stroke="#fff" strokeWidth="1" />
-          <path d="M-10 90 C 70 10, 130 120, 220 14" fill="none" stroke="#fff" strokeWidth="0.6" />
-        </svg>
-        <span aria-hidden className="mh-sheen" style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 36, background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.18), transparent)", pointerEvents: "none" }} />
-        <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: 10, fontWeight: 800, opacity: 0.8, display: "inline-flex", alignItems: "center", gap: 5 }}><Wallet size={12} />Balance</span>
-          <span className="mh-dot" style={{ width: 8, height: 8, borderRadius: "50%", background: LIME }} />
-        </div>
-        <div style={{ position: "relative" }}>
-          <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: -0.8, lineHeight: 1.1 }}><Count value={m.balance} money /></div>
-          <div style={{ fontSize: 9.5, opacity: 0.7, marginTop: 2 }}>earned minus spent, all time</div>
-        </div>
-        <div style={{ position: "relative", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 6 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 9.5, fontWeight: 800 }}>
-            <span style={{ color: LIME }}>+{compact(m.today.earn)} today</span>
-            <span style={{ color: "#ff9aa0" }}>-{compact(m.today.spend)} today</span>
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE, delay }} style={{ minWidth: 0 }}>
+      <Tilt max={6} style={{ borderRadius: 18, height: "auto" }}>
+        <div style={{ ...panelStyle, color: INK, borderRadius: 18, padding: "11px 13px", position: "relative", overflow: "hidden" }}>
+          <span aria-hidden style={{ position: "absolute", right: -16, top: -16, width: 64, height: 64, borderRadius: "50%", background: `${color}26` }} />
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", transform: "translateZ(20px)" }}>
+            <span style={{ fontSize: 11, fontWeight: 800 }}>{label}</span>
+            <motion.span animate={reduce ? undefined : { y: [0, -2, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut", delay }} style={{ color, display: "inline-flex" }}><Icon size={14} /></motion.span>
           </div>
-          <Spark vals={spark} color={LIME} w={78} h={26} />
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, transform: "translateZ(28px)", marginTop: 3 }}>
+            <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: -0.8, lineHeight: 1.15 }}>{value}</div>
+            {children}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5, fontSize: 9.5, opacity: 0.85 }}>
+            {chip}<span style={{ opacity: 0.65 }}>{hint}</span>
+          </div>
+        </div>
+      </Tilt>
+    </motion.div>
+  );
+}
+
+/* -------------------------------------------------------------- overview */
+
+function Overview({ m, reduce }) {
+  const [range, setRange] = useState(30);
+  const [metric, setMetric] = useState("bal");
+  const [hover, setHover] = useState(null);
+  const svgRef = useRef(null);
+  const W = 560, H = 168, PX = 30, PT = 14, PB = 22;
+
+  const data = useMemo(() => m.days.slice(-range).map((d) => ({ ...d, v: metric === "bal" ? d.bal : metric === "earn" ? d.earn : d.spend })), [m.days, range, metric]);
+  const { pts, lo, hi, d, area } = useMemo(() => {
+    const vals = data.map((x) => x.v);
+    let lo = Math.min(0, ...vals), hi = Math.max(...vals, 1);
+    if (metric === "bal") { lo = Math.min(...vals); hi = Math.max(...vals); if (hi === lo) { hi += 1; lo -= 1; } }
+    const pad = (hi - lo) * 0.12;
+    const mn = lo - (metric === "bal" ? pad : 0), mx = hi + pad;
+    const pts = data.map((x, i) => [PX + (i / Math.max(1, data.length - 1)) * (W - PX - 8), PT + (1 - (x.v - mn) / (mx - mn || 1)) * (H - PT - PB)]);
+    const d = smoothPath(pts);
+    const area = pts.length ? `${d} L${pts[pts.length - 1][0]} ${H - PB} L${pts[0][0]} ${H - PB} Z` : "";
+    return { pts, lo: mn, hi: mx, d, area };
+  }, [data, metric]);
+
+  const onMove = (e) => {
+    const r = svgRef.current?.getBoundingClientRect();
+    if (!r || !pts.length) return;
+    const x = ((e.clientX - r.left) / r.width) * W;
+    let best = 0, bd = Infinity;
+    pts.forEach((p, i) => { const dd = Math.abs(p[0] - x); if (dd < bd) { bd = dd; best = i; } });
+    setHover(best);
+  };
+  const h = hover != null ? { p: pts[hover], row: data[hover] } : null;
+  const ticks = [0, 0.5, 1].map((t) => ({ y: PT + t * (H - PT - PB), v: hi - t * (hi - lo) }));
+  const color = metric === "spend" ? "#ff9d8a" : metric === "earn" ? "#8ff0b8" : "#c8d2ff";
+
+  return (
+    <Card dark={`radial-gradient(120% 130% at 0% 0%, ${NAVY2} 0%, ${NAVY} 70%)`} delay={0.15} style={{ padding: 12 }}
+      title="Overview" sub={metric === "bal" ? "Running balance" : metric === "earn" ? "Daily earnings" : "Daily spending"}
+      right={
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <Pills id="ov-m" dark value={metric} onChange={setMetric} items={[{ id: "bal", label: "Net" }, { id: "earn", label: "Earned" }, { id: "spend", label: "Spent" }]} />
+          <Pills id="ov-r" dark value={range} onChange={setRange} items={[{ id: 7, label: "Week" }, { id: 30, label: "Month" }, { id: 90, label: "90D" }]} />
+        </div>
+      }
+    >
+      <div style={{ position: "relative" }} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block", overflow: "visible" }}>
+          <defs>
+            <linearGradient id="mhOvA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity="0.4" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient>
+            <filter id="mhGlow"><feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+          </defs>
+          {ticks.map((t, i) => (
+            <g key={i}>
+              <line x1={PX} x2={W - 4} y1={t.y} y2={t.y} stroke="rgba(255,255,255,0.1)" strokeDasharray="2 5" />
+              <text x={PX - 5} y={t.y + 3} textAnchor="end" fontSize="8.5" fill="rgba(200,210,255,0.7)">{short(t.v)}</text>
+            </g>
+          ))}
+          <motion.path key={`a${range}${metric}`} d={area} fill="url(#mhOvA)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.9, delay: 0.3 }} />
+          <motion.path key={`l${range}${metric}`} d={d} fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" filter="url(#mhGlow)" initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: EASE }} />
+          {data.map((x, i) => (i % Math.ceil(data.length / 7) === 0 ? <text key={x.iso} x={pts[i]?.[0]} y={H - 6} textAnchor="middle" fontSize="8.5" fill="rgba(200,210,255,0.65)">{x.label}</text> : null))}
+          {h && (
+            <g>
+              <line x1={h.p[0]} x2={h.p[0]} y1={PT} y2={H - PB} stroke="#fff" strokeDasharray="3 4" opacity="0.8" />
+              <circle cx={h.p[0]} cy={h.p[1]} r={9} fill={color} opacity="0.25" className="mh-pulse" />
+              <circle cx={h.p[0]} cy={h.p[1]} r={4.5} fill={NAVY} stroke="#fff" strokeWidth={2} />
+            </g>
+          )}
+        </svg>
+        <AnimatePresence>
+          {h && (
+            <motion.div initial={{ opacity: 0, y: 4, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}
+              style={{ position: "absolute", left: `${(h.p[0] / W) * 100}%`, top: `${(h.p[1] / H) * 100}%`, transform: "translate(-50%, -135%)", pointerEvents: "none", padding: "4px 9px", borderRadius: 9, background: "#fff", color: NAVY, fontSize: 10.5, fontWeight: 900, whiteSpace: "nowrap", boxShadow: "0 8px 20px rgba(0,0,0,0.35)" }}>
+              {inr(h.row.v)}
+              <span style={{ marginLeft: 6, fontWeight: 800, color: h.row.net >= 0 ? "#1b8a4e" : "#c0392b" }}>{h.row.net >= 0 ? "+" : "−"}{short(Math.abs(h.row.net))}</span>
+              <div style={{ fontSize: 8.5, fontWeight: 700, opacity: 0.55 }}>{h.row.label}</div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </Card>
+  );
+}
+
+/* --------------------------------------------------------------- quick add */
+
+function QuickAdd({ state, update, onOpenMoneyModal, onImageFile, panelStyle, mode, setMode }) {
+  const [drag, setDrag] = useState(false);
+  const fileRef = useRef(null);
+  const field = mode === "earn" ? "earnToday" : "spendToday";
+  const amount = state[field] ?? "";
+  const mood = state.moodLog?.[isoOf(new Date())];
+  const accent = mode === "earn" ? GREEN : ROSE;
+  const setAmt = (v) => update((s) => { s[field] = v; return s; });
+  const bump = (n) => setAmt(String((parseFloat(amount) || 0) + n));
+  const setNotes = (val) => update((s) => {
+    s.notes = val;
+    const day = isoOf(new Date());
+    const cur = s.dailyLogs?.[day] || {};
+    s.dailyLogs = { ...(s.dailyLogs || {}), [day]: { ...cur, notes: val } };
+    return s;
+  });
+  const setMood = (mo) => update((s) => { s.moodLog = { ...(s.moodLog || {}), [isoOf(new Date())]: mo }; return s; });
+  const ok = parseFloat(amount) > 0;
+
+  return (
+    <Card panelStyle={panelStyle} delay={0.2} accent={accent} title="Quick add" sub="Saves to today's log"
+      right={
+        <LayoutGroup id="qa">
+          <div style={{ display: "inline-flex", padding: 2, borderRadius: 999, background: "rgba(37,36,34,0.08)" }}>
+            {[["earn", "Earn", GREEN], ["spend", "Spend", ROSE]].map(([id, label, c]) => (
+              <button key={id} type="button" onClick={() => setMode(id)} style={{ position: "relative", border: 0, background: "transparent", cursor: "pointer", padding: "4px 11px", fontSize: 10.5, fontWeight: 900, borderRadius: 999, color: mode === id ? "#fff" : INK }}>
+                {mode === id && <motion.span layoutId="qa-p" transition={{ type: "spring", stiffness: 420, damping: 30 }} style={{ position: "absolute", inset: 0, borderRadius: 999, background: c }} />}
+                <span style={{ position: "relative", zIndex: 1 }}>{label}</span>
+              </button>
+            ))}
+          </div>
+        </LayoutGroup>
+      }
+    >
+      <motion.div key={mode} initial={{ opacity: 0, x: mode === "earn" ? -10 : 10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 14, background: "rgba(255,255,255,0.55)", border: `1.5px solid ${accent}55`, boxShadow: `0 0 0 3px ${accent}14` }}>
+          <span style={{ fontSize: 18, fontWeight: 900, color: accent }}>₹</span>
+          <input id="mh-amt" className="mh-input" type="number" inputMode="decimal" placeholder="0" value={amount}
+            onChange={(e) => setAmt(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ok && onOpenMoneyModal(mode)}
+            style={{ flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent", fontSize: 20, fontWeight: 900, color: INK, letterSpacing: -0.6 }} />
+          <motion.button type="button" whileHover={ok ? { scale: 1.06 } : undefined} whileTap={ok ? { scale: 0.92 } : undefined} onClick={() => ok && onOpenMoneyModal(mode)} disabled={!ok}
+            style={{ border: 0, cursor: ok ? "pointer" : "not-allowed", opacity: ok ? 1 : 0.4, padding: "7px 13px", borderRadius: 999, background: accent, color: "#fff", fontSize: 11, fontWeight: 900, display: "inline-flex", alignItems: "center", gap: 4, boxShadow: ok ? `0 6px 16px ${accent}66` : "none" }}>
+            <Plus size={12} />Add
+          </motion.button>
+        </div>
+        <div style={{ display: "flex", gap: 5, marginTop: 6, flexWrap: "wrap" }}>
+          {[50, 100, 500, 1000].map((n) => (
+            <motion.button key={n} type="button" whileHover={{ y: -2 }} whileTap={{ scale: 0.9 }} onClick={() => bump(n)}
+              style={{ border: "1px solid rgba(37,36,34,0.15)", background: "rgba(255,255,255,0.5)", color: INK, borderRadius: 999, padding: "2px 9px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}>+{n}</motion.button>
+          ))}
+          {ok && <motion.button type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={() => setAmt("")} style={{ border: 0, background: "transparent", color: INK, opacity: 0.6, fontSize: 10, fontWeight: 800, cursor: "pointer" }}>clear</motion.button>}
         </div>
       </motion.div>
-    </Tilt>
+
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <textarea value={state.notes || ""} onChange={(e) => setNotes(e.target.value)} placeholder="Notes for today…"
+          className="mh-input"
+          style={{ flex: 1, minWidth: 0, height: 56, resize: "none", borderRadius: 12, border: "1px solid rgba(37,36,34,0.15)", background: "rgba(255,255,255,0.5)", padding: 7, fontSize: 10.5, color: INK, outline: "none" }} />
+        <motion.div
+          whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}
+          onClick={() => fileRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f) onImageFile(f); }}
+          style={{ width: 56, height: 56, borderRadius: 12, cursor: "pointer", overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, border: `1.5px dashed ${drag ? accent : "rgba(37,36,34,0.3)"}`, background: drag ? `${accent}22` : "rgba(255,255,255,0.4)", color: INK, fontSize: 8, fontWeight: 800 }}>
+          {state.uploadedImage ? <img src={state.uploadedImage} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <><ImagePlus size={16} />Photo</>}
+        </motion.div>
+        <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) onImageFile(f); e.target.value = ""; }} />
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8, paddingTop: 7, borderTop: "1px solid rgba(37,36,34,0.1)" }}>
+        <span style={{ fontSize: 10.5, fontWeight: 800 }}>Today's mood</span>
+        <div style={{ display: "flex", gap: 5 }}>
+          {[["happy", Smile, "#2fa36b"], ["neutral", Meh, "#f4a261"], ["sad", Frown, "#e0556b"]].map(([id, Ico, c]) => (
+            <motion.button key={id} type="button" whileHover={{ y: -2, rotate: -6 }} whileTap={{ scale: 0.85 }} onClick={() => setMood(id)} title={id}
+              animate={mood === id ? { scale: [1, 1.2, 1] } : { scale: 1 }}
+              style={{ width: 26, height: 26, borderRadius: "50%", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1.5px solid ${mood === id ? c : "rgba(37,36,34,0.2)"}`, background: mood === id ? c : "rgba(255,255,255,0.5)", color: mood === id ? "#fff" : INK }}>
+              <Ico size={15} />
+            </motion.button>
+          ))}
+        </div>
+      </div>
+    </Card>
   );
 }
 
-function MoneyTile({ label, value, last, pct, goodWhenUp, color, icon: Icon, spark, delay }) {
+/* ------------------------------------------------------------ chart cards */
+
+function ProfitLoss({ m, panelStyle, reduce }) {
+  const [n, setN] = useState(12);
+  const [hot, setHot] = useState(null);
+  const rows = m.months.slice(-n);
+  const mx = niceMax(Math.max(...rows.map((r) => r.earn + r.spend), 1));
+  const H = 130;
   return (
-    <Tilt max={5} style={{ height: "100%" }}>
-      <Surface accent={color} delay={delay} style={{ padding: 11, height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 6 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: 10.5, fontWeight: 800, opacity: 0.7, display: "inline-flex", alignItems: "center", gap: 5 }}><Icon size={12} color={color} />{label}</span>
-          <Delta pct={pct} goodWhenUp={goodWhenUp} />
+    <Card panelStyle={panelStyle} delay={0.25} title="Profit and loss" sub={hot != null ? `${rows[hot].label}: earned ${inr(rows[hot].earn)}, spent ${inr(rows[hot].spend)}` : "Monthly earned vs spent"}
+      right={
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span style={{ display: "inline-flex", gap: 8, fontSize: 9.5, fontWeight: 700 }}>
+            <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 3, background: LIGHT_BAR, marginRight: 3 }} />Earned</span>
+            <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 3, background: DARK_BAR, marginRight: 3 }} />Spent</span>
+          </span>
+          <Pills id="pl" value={n} onChange={setN} items={[{ id: 6, label: "6M" }, { id: 12, label: "12M" }]} />
         </div>
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 6 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: -0.7, lineHeight: 1.1, whiteSpace: "nowrap" }}><Count value={value} money /></div>
-            <div style={{ fontSize: 9.5, opacity: 0.6, marginTop: 2 }}>Last month {inr(last)}</div>
+      }>
+      <div style={{ display: "flex", gap: 6 }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: H, fontSize: 8.5, opacity: 0.55, textAlign: "right", width: 26 }}>
+          {[1, 0.75, 0.5, 0.25, 0].map((t) => <span key={t}>{short(mx * t)}</span>)}
+        </div>
+        <div style={{ flex: 1, position: "relative", height: H + 16 }}>
+          {[0, 0.25, 0.5, 0.75, 1].map((t) => <span key={t} aria-hidden style={{ position: "absolute", left: 0, right: 0, top: t * H + 4, borderTop: "1px dashed rgba(37,36,34,0.12)" }} />)}
+          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "flex-end", justifyContent: "space-around", gap: 4, paddingBottom: 16, paddingTop: 4 }}>
+            {rows.map((r, i) => {
+              const sh = (r.spend / mx) * H, eh = (r.earn / mx) * H;
+              return (
+                <div key={r.key} onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)} style={{ flex: 1, maxWidth: 30, display: "flex", flexDirection: "column", justifyContent: "flex-end", height: "100%", opacity: hot == null || hot === i ? 1 : 0.45, transition: "opacity .2s" }}>
+                  <motion.div initial={{ height: reduce ? eh : 0 }} animate={{ height: eh }} transition={{ duration: 0.9, ease: EASE, delay: 0.3 + i * 0.04 }}
+                    style={{ borderRadius: "8px 8px 3px 3px", background: `repeating-linear-gradient(135deg, #dcdcdc 0 3px, #c4c4c4 3px 6px)`, marginBottom: 2 }} />
+                  <motion.div initial={{ height: reduce ? sh : 0 }} animate={{ height: sh }} transition={{ duration: 0.9, ease: EASE, delay: 0.4 + i * 0.04 }}
+                    style={{ borderRadius: "3px 3px 8px 8px", background: `linear-gradient(180deg, #3a3a3a, ${DARK_BAR})` }} />
+                </div>
+              );
+            })}
           </div>
-          <Spark vals={spark} color={color} w={44} h={22} />
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", justifyContent: "space-around", fontSize: 9, opacity: 0.6, gap: 4 }}>
+            {rows.map((r) => <span key={r.key} style={{ flex: 1, maxWidth: 30, textAlign: "center" }}>{r.label}</span>)}
+          </div>
         </div>
-      </Surface>
-    </Tilt>
-  );
-}
-
-/* --------------------------------------------------------------- overview */
-
-const RANGES = [{ id: "7D", label: "7D" }, { id: "14D", label: "14D" }, { id: "30D", label: "30D" }, { id: "90D", label: "90D" }, { id: "1Y", label: "Year" }];
-const METRICS = [{ id: "net", label: "Balance" }, { id: "earn", label: "Earned" }, { id: "spend", label: "Spent" }];
-
-function OverviewTip({ active, payload, label, metric }) {
-  if (!active || !payload?.length) return null;
-  const p = payload[0].payload;
-  const names = { net: "Balance", earn: "Earned", spend: "Spent" };
-  return (
-    <div style={{ background: "#0d2a21", color: "#fff", padding: "6px 10px", borderRadius: 10, boxShadow: "0 8px 20px rgba(0,0,0,0.3)", fontSize: 10.5 }}>
-      <div style={{ opacity: 0.65, fontWeight: 700 }}>{label}</div>
-      <div style={{ fontSize: 14, fontWeight: 900, letterSpacing: -0.3 }}>{inr(p.v)}</div>
-      {p.change !== null && p.change !== undefined ? (
-        <div style={{ color: p.change >= 0 === (metric !== "spend") ? LIME : "#ff9aa0", fontWeight: 800 }}>{p.change >= 0 ? "+" : "-"}{compact(Math.abs(p.change))} vs before</div>
-      ) : <div style={{ opacity: 0.6 }}>{names[metric]}</div>}
-    </div>
-  );
-}
-
-function Overview({ m }) {
-  const { reduce } = useCtx();
-  const gid = useId().replace(/:/g, "");
-  const [range, setRange] = useState("30D");
-  const [metric, setMetric] = useState("net");
-  const color = metric === "spend" ? ROSE : metric === "earn" ? SKY : GREEN;
-  const data = useMemo(() => {
-    let rows;
-    if (range === "1Y") {
-      rows = m.months.map((x, i) => ({ label: x.label, v: metric === "net" ? m.monthBal[i] : x[metric] }));
-    } else {
-      const n = parseInt(range, 10);
-      rows = m.days.slice(-n).map((d, i) => ({ label: d.label, v: metric === "net" ? m.bal[m.days.length - n + i] : d[metric] }));
-    }
-    return rows.map((r, i) => ({ ...r, change: i ? r.v - rows[i - 1].v : null }));
-  }, [m, range, metric]);
-  const total = metric === "net" ? m.balance : data.reduce((s, r) => s + r.v, 0);
-  return (
-    <Surface accent={color} delay={0.1} style={{ padding: "11px 12px 6px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 2 }}>
-        <div style={{ flex: 1, minWidth: 140 }}>
-          <div style={{ fontSize: 12, fontWeight: 900, display: "flex", alignItems: "center", gap: 6 }}><Activity size={13} color={color} />Overview</div>
-          <div style={{ fontSize: 17, fontWeight: 900, letterSpacing: -0.5, lineHeight: 1.2 }}><Count value={total} money /> <span style={{ fontSize: 9.5, fontWeight: 700, opacity: 0.55 }}>{metric === "net" ? "balance now" : `in ${range === "1Y" ? "12 months" : range}`}</span></div>
-        </div>
-        <Seg options={METRICS} value={metric} onChange={setMetric} accent={color} />
-        <Seg options={RANGES} value={range} onChange={setRange} accent={color} />
       </div>
-      <div style={{ height: 168 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart key={`${range}-${metric}`} data={data} margin={{ top: 10, right: 8, bottom: 0, left: -12 }}>
-            <defs>
-              <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity={0.42} /><stop offset="1" stopColor={color} stopOpacity={0} /></linearGradient>
-            </defs>
-            <CartesianGrid stroke="rgba(128,128,128,0.16)" strokeDasharray="2 5" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={18} />
-            <YAxis tick={{ fontSize: 9 }} axisLine={false} tickLine={false} width={44} tickFormatter={compact} />
-            <Tooltip content={<OverviewTip metric={metric} />} cursor={{ stroke: "currentColor", strokeDasharray: "3 4", strokeOpacity: 0.5 }} />
-            <Area type="monotone" dataKey="v" stroke={color} strokeWidth={2.2} fill={`url(#${gid})`} dot={false}
-              activeDot={{ r: 5, fill: "#fff", stroke: color, strokeWidth: 2.5 }} isAnimationActive={!reduce} animationDuration={900} animationEasing="ease-out" />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-    </Surface>
+    </Card>
   );
 }
 
-/* ----------------------------------------------- profit/loss + butterfly */
-
-function PnlTip({ active, payload, label }) {
-  if (!active || !payload?.length) return null;
-  const p = payload[0].payload;
+function Butterfly({ m, panelStyle, reduce }) {
+  const rows = m.months.slice(-8);
+  const mx = Math.max(...rows.map((r) => Math.max(r.earn, r.spend)), 1);
   return (
-    <div style={{ background: "#0d2a21", color: "#fff", padding: "6px 10px", borderRadius: 10, fontSize: 10.5, boxShadow: "0 8px 20px rgba(0,0,0,0.3)" }}>
-      <div style={{ fontWeight: 900 }}>{label}</div>
-      <div style={{ color: LIME }}>Earned {inr(p.earn)}</div>
-      <div style={{ color: "#ff9aa0" }}>Spent {inr(p.spend)}</div>
-      <div style={{ fontWeight: 800 }}>{p.net >= 0 ? "Saved" : "Overspent"} {inr(Math.abs(p.net))}</div>
-    </div>
-  );
-}
-
-function ProfitLoss({ m }) {
-  const { reduce } = useCtx();
-  const sum = m.months.reduce((s, x) => s + x.net, 0);
-  return (
-    <Surface accent={VIOLET} delay={0.15} style={{ padding: "11px 12px 8px" }}>
-      <Head icon={BarChart3} title="Profit and loss" sub="Spent (dark) and saved (light) per month" accent={VIOLET}
-        right={<span style={{ fontSize: 13, fontWeight: 900, color: sum >= 0 ? GREEN : ROSE }}>{sum >= 0 ? "+" : ""}{compact(sum)}</span>} />
-      <div style={{ height: 150 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={m.months} margin={{ top: 4, right: 2, bottom: 0, left: -14 }} barCategoryGap="22%">
-            <CartesianGrid stroke="rgba(128,128,128,0.16)" strokeDasharray="2 5" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fontSize: 9 }} axisLine={false} tickLine={false} width={42} tickFormatter={compact} />
-            <Tooltip content={<PnlTip />} cursor={{ fill: "rgba(128,128,128,0.12)" }} />
-            <Bar dataKey="spend" stackId="a" isAnimationActive={!reduce} animationDuration={800}>
-              {m.months.map((x, i) => <Cell key={i} fill={x.net < 0 ? ROSE : "currentColor"} fillOpacity={x.net < 0 ? 0.9 : 0.82} />)}
-            </Bar>
-            <Bar dataKey="saved" stackId="a" fill="rgba(128,128,128,0.38)" radius={[6, 6, 0, 0]} isAnimationActive={!reduce} animationDuration={800} animationBegin={150} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </Surface>
-  );
-}
-
-function Butterfly({ m }) {
-  const { reduce } = useCtx();
-  const [span, setSpan] = useState("12");
-  const rows = span === "6" ? m.months.slice(-6) : m.months;
-  const max = Math.max(1, ...rows.map((r) => Math.max(r.earn, r.spend)));
-  const [hover, setHover] = useState(-1);
-  return (
-    <Surface accent={SKY} delay={0.2} style={{ padding: "11px 12px 10px" }}>
-      <Head icon={Activity} title="Income vs expenses" sub="Earned on the left, spent on the right" accent={SKY}
-        right={<Seg options={[{ id: "6", label: "6M" }, { id: "12", label: "12M" }]} value={span} onChange={setSpan} accent={SKY} />} />
-      <div style={{ display: "flex", flexDirection: "column", gap: span === "6" ? 9 : 4.5 }}>
+    <Card panelStyle={panelStyle} delay={0.3} title="Income vs expenses" sub="Last 8 months"
+      right={<span style={{ display: "inline-flex", gap: 8, fontSize: 9.5, fontWeight: 700 }}>
+        <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 3, background: LIGHT_BAR, marginRight: 3 }} />Income</span>
+        <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 3, background: DARK_BAR, marginRight: 3 }} />Expenses</span></span>}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
         {rows.map((r, i) => (
-          <div key={`${span}-${r.label}-${i}`} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(-1)}
-            style={{ display: "grid", gridTemplateColumns: "1fr 26px 1fr", alignItems: "center", gap: 4, opacity: hover === -1 || hover === i ? 1 : 0.55, transition: "opacity 0.15s" }}>
-            <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 4 }}>
-              {hover === i && <span style={{ fontSize: 9, fontWeight: 800, color: GREEN }}>{compact(r.earn)}</span>}
-              <motion.div initial={reduce ? false : { width: 0 }} animate={{ width: `${(r.earn / max) * 100}%` }} transition={{ duration: 0.7, ease: EASE, delay: 0.1 + i * 0.03 }}
-                style={{ height: 8, minWidth: r.earn > 0 ? 3 : 0, borderRadius: 5, background: `linear-gradient(270deg, ${GREEN}, ${GREEN}66)` }} />
+          <div key={r.key} style={{ display: "grid", gridTemplateColumns: "1fr 28px 1fr", alignItems: "center", gap: 4 }} title={`${r.label}: income ${inr(r.earn)}, expenses ${inr(r.spend)}`}>
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <motion.div initial={{ width: reduce ? `${(r.earn / mx) * 100}%` : 0 }} animate={{ width: `${(r.earn / mx) * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.3 + i * 0.05 }}
+                style={{ height: 10, borderRadius: 99, background: "linear-gradient(90deg, #e6e6e6, #bdbdbd)", minWidth: r.earn ? 4 : 0 }} />
             </div>
-            <div style={{ fontSize: 9, fontWeight: 800, textAlign: "center", opacity: 0.65 }}>{r.label}</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <motion.div initial={reduce ? false : { width: 0 }} animate={{ width: `${(r.spend / max) * 100}%` }} transition={{ duration: 0.7, ease: EASE, delay: 0.1 + i * 0.03 }}
-                style={{ height: 8, minWidth: r.spend > 0 ? 3 : 0, borderRadius: 5, background: "currentColor", opacity: 0.82 }} />
-              {hover === i && <span style={{ fontSize: 9, fontWeight: 800, color: ROSE }}>{compact(r.spend)}</span>}
+            <span style={{ fontSize: 9, fontWeight: 800, textAlign: "center", opacity: 0.6 }}>{r.label}</span>
+            <div>
+              <motion.div initial={{ width: reduce ? `${(r.spend / mx) * 100}%` : 0 }} animate={{ width: `${(r.spend / mx) * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.35 + i * 0.05 }}
+                style={{ height: 10, borderRadius: 99, background: "linear-gradient(90deg, #4a4a4a, #1c1c1c)", minWidth: r.spend ? 4 : 0 }} />
             </div>
           </div>
         ))}
       </div>
-    </Surface>
+    </Card>
   );
 }
 
-/* ---------------------------------------------------- heatmap + categories */
-
-function Heatmap({ m }) {
-  const { reduce } = useCtx();
-  const level = (v) => (v <= 0 ? 0 : v <= m.cuts[0] ? 1 : v <= m.cuts[1] ? 2 : v <= m.cuts[2] ? 3 : 4);
-  const fills = ["rgba(128,128,128,0.16)", `${ROSE}40`, `${ROSE}70`, `${ROSE}b0`, ROSE];
-  const [tip, setTip] = useState(null);
+function HeatCalendar({ m, panelStyle, reduce }) {
+  const cols = 12;
+  const cells = m.heatDays;
+  const [hot, setHot] = useState(null);
+  const tone = (v) => (v <= 0 ? "linear-gradient(145deg,#efefef,#d9d9d9)" : v <= m.t1 ? "linear-gradient(145deg,#c8c8c8,#a9a9a9)" : v <= m.t2 ? "linear-gradient(145deg,#6d6d6d,#4a4a4a)" : "linear-gradient(145deg,#2a2a2a,#050505)");
+  const total = cells.reduce((s, c) => s + c.spend, 0);
   return (
-    <Surface accent={ROSE} delay={0.25} style={{ padding: "11px 12px 10px" }}>
-      <Head icon={Grid3x3} title="Spending overview" sub="Last 16 weeks, one square per day" accent={ROSE}
-        right={<span style={{ fontSize: 13, fontWeight: 900 }}><Count value={m.heatTotal} money /></span>} />
-      <div style={{ display: "grid", gridTemplateColumns: "14px 1fr", gap: 5 }}>
-        <div style={{ display: "grid", gridTemplateRows: "repeat(7, 1fr)", gap: 3, fontSize: 8, fontWeight: 800, opacity: 0.55 }}>
-          {DOW.map((d, i) => <span key={d} style={{ display: "flex", alignItems: "center" }}>{i % 2 ? d[0] : ""}</span>)}
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(16, 1fr)", gridTemplateRows: "repeat(7, auto)", gridAutoFlow: "column", gap: 3 }}>
-          {m.heat.map((h, i) => (
-            <motion.div key={h.iso}
-              initial={reduce ? false : { opacity: 0, scale: 0.4 }} animate={{ opacity: h.future ? 0.18 : 1, scale: 1 }} transition={{ delay: 0.15 + (h.w * 7 + h.dw) * 0.004, type: "spring", stiffness: 420, damping: 22 }}
-              whileHover={h.future ? undefined : { scale: 1.35, zIndex: 3 }}
-              onPointerEnter={() => !h.future && setTip(h)} onPointerLeave={() => setTip(null)}
-              style={{ aspectRatio: "1 / 1", borderRadius: 5, background: h.future ? "rgba(128,128,128,0.1)" : fills[level(h.spend)], boxShadow: level(h.spend) === 4 ? `0 0 8px ${ROSE}88` : "none" }} />
-          ))}
-        </div>
+    <Card panelStyle={panelStyle} delay={0.35} title="Spending overview" sub={hot != null ? `${cells[hot].label}: ${inr(cells[hot].spend)}` : "Last 12 weeks, darker is heavier"}
+      right={<span style={{ display: "inline-flex", gap: 7, fontSize: 9, fontWeight: 700, alignItems: "center" }}>
+        {[["#d9d9d9", "none"], ["#a9a9a9", `≤${short(m.t1)}`], ["#4a4a4a", `≤${short(m.t2)}`], ["#050505", `>${short(m.t2)}`]].map(([c, l]) => (
+          <span key={l}><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 3, background: c, marginRight: 3 }} />{l}</span>))}</span>}>
+      <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: -0.6, marginBottom: 6 }}><Money value={total} reduce={reduce} /></div>
+      <div style={{ display: "grid", gridTemplateRows: "repeat(7, 1fr)", gridAutoFlow: "column", gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 3 }}>
+        {cells.map((c, i) => (
+          <motion.div key={c.iso} onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)}
+            initial={{ opacity: 0, scale: 0.3 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduce ? 0 : 0.3 + (i % 12) * 0.025 + Math.floor(i / 12) * 0.01, type: "spring", stiffness: 380, damping: 18 }}
+            whileHover={{ scale: 1.25, zIndex: 2 }}
+            style={{ aspectRatio: "1", borderRadius: 6, background: tone(c.spend), boxShadow: c.iso === m.today ? `0 0 0 2px ${ACC}` : "inset 0 1px 0 rgba(255,255,255,0.4)", minHeight: 12 }} />
+        ))}
       </div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8, fontSize: 9.5, fontWeight: 700, minHeight: 14 }}>
-        <span style={{ opacity: 0.75 }}>{tip ? `${tip.label}: ${inr(tip.spend)} spent` : "Hover a square for the day"}</span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 3, opacity: 0.7 }}>Low{fills.map((f, i) => <i key={i} style={{ width: 8, height: 8, borderRadius: 3, background: f, display: "inline-block" }} />)}High</span>
-      </div>
-    </Surface>
+    </Card>
   );
 }
 
-function Categories({ m }) {
-  const { reduce } = useCtx();
-  const [win, setWin] = useState("30");
-  const list = win === "30" ? m.cat30 : m.catAll;
-  const total = list.reduce((s, c) => s + c.value, 0);
+function Donut({ m, panelStyle, reduce }) {
+  const size = 96, stroke = 14, r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  let acc = 0;
   return (
-    <Surface accent={GOLD} delay={0.3} style={{ padding: "11px 12px 10px" }}>
-      <Head icon={PieIcon} title="Where it went" sub="Spending by category" accent={GOLD}
-        right={<Seg options={[{ id: "30", label: "30D" }, { id: "all", label: "All" }]} value={win} onChange={setWin} accent={GOLD} />} />
-      {total === 0 ? (
-        <div style={{ padding: "26px 8px", textAlign: "center", fontSize: 11, opacity: 0.6 }}>Add a spending with a category and the split shows up here.</div>
+    <Card panelStyle={panelStyle} delay={0.4} title="Spend by category" sub="All time" accent={ROSE}>
+      {m.cats.length === 0 ? (
+        <div style={{ fontSize: 10.5, opacity: 0.6, padding: "18px 0", textAlign: "center" }}>No spending logged yet. Pick a category when you add an expense.</div>
       ) : (
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ position: "relative", width: 118, height: 118, flexShrink: 0 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart key={win}>
-                <Pie data={list} dataKey="value" innerRadius={36} outerRadius={56} paddingAngle={3} cornerRadius={5} stroke="none" isAnimationActive={!reduce} animationDuration={800}>
-                  {list.map((c) => <Cell key={c.id} fill={c.color} />)}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-            <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-              <span style={{ fontSize: 9, opacity: 0.6, fontWeight: 700 }}>Total</span>
-              <span style={{ fontSize: 12, fontWeight: 900 }}>{compact(total)}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
+            <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+              <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={TRACK} strokeWidth={stroke} />
+              {m.cats.map((k, i) => {
+                const len = (k.total / m.catTotal) * c;
+                const off = acc; acc += len;
+                return (
+                  <motion.circle key={k.key} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={k.color} strokeWidth={stroke} strokeLinecap="butt"
+                    strokeDasharray={`${Math.max(0, len - 2)} ${c}`} strokeDashoffset={-off}
+                    initial={{ opacity: 0, strokeWidth: 0 }} animate={{ opacity: 1, strokeWidth: stroke }} transition={{ delay: reduce ? 0 : 0.4 + i * 0.1, duration: 0.6 }} />
+                );
+              })}
+            </svg>
+            <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", lineHeight: 1.1 }}>
+              <span style={{ fontSize: 13, fontWeight: 900 }}>{short(m.catTotal)}</span><span style={{ fontSize: 8.5, opacity: 0.6 }}>spent</span>
             </div>
           </div>
-          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
-            {list.slice(0, 5).map((c, i) => (
-              <div key={c.id}>
-                <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 800 }}>
-                  <c.icon size={11} color={c.color} /><span style={{ flex: 1 }}>{c.label}</span><span style={{ opacity: 0.7 }}>{compact(c.value)}</span><span style={{ width: 28, textAlign: "right", opacity: 0.55 }}>{Math.round((c.value / total) * 100)}%</span>
-                </div>
-                <div style={{ height: 4, borderRadius: 4, background: "rgba(128,128,128,0.2)", marginTop: 2 }}>
-                  <motion.div initial={reduce ? false : { width: 0 }} animate={{ width: `${(c.value / list[0].value) * 100}%` }} transition={{ duration: 0.7, ease: EASE, delay: 0.1 + i * 0.06 }} style={{ height: "100%", borderRadius: 4, background: c.color }} />
-                </div>
-              </div>
+          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+            {m.cats.slice(0, 5).map((k, i) => (
+              <motion.div key={k.key} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + i * 0.06 }} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10 }}>
+                <span style={{ width: 7, height: 7, borderRadius: "50%", background: k.color, flexShrink: 0 }} />
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k.emoji} {k.label}</span>
+                <b>{short(k.total)}</b>
+                <span style={{ width: 26, textAlign: "right", opacity: 0.55, fontSize: 9 }}>{Math.round((k.total / m.catTotal) * 100)}%</span>
+              </motion.div>
             ))}
           </div>
         </div>
       )}
-    </Surface>
+    </Card>
   );
 }
 
-/* ------------------------------------------------------------ pro widgets */
-
-function HealthScore({ m }) {
-  const { reduce } = useCtx();
-  const s = m.score;
-  const label = !m.hasData ? "No data yet" : s >= 80 ? "Excellent" : s >= 60 ? "Healthy" : s >= 40 ? "Fair" : "Needs care";
-  const col = s >= 60 ? GREEN : s >= 40 ? GOLD : ROSE;
+function Weekdays({ m, panelStyle, reduce }) {
+  const mx = Math.max(...m.weekday.map((w) => w.v), 1);
+  const top = m.weekday.reduce((b, w) => (w.v > b.v ? w : b), m.weekday[0]);
   return (
-    <Surface accent={col} delay={0.1} style={{ padding: "11px 12px" }}>
-      <Head icon={ShieldCheck} title="Financial health" sub="Built from your own numbers" accent={col} />
-      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        <div style={{ position: "relative", width: 112, flexShrink: 0 }}>
-          <svg viewBox="0 0 120 70" width="112" style={{ display: "block", overflow: "visible" }}>
-            <path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="rgba(128,128,128,0.22)" strokeWidth="9" strokeLinecap="round" />
-            <motion.path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke={col} strokeWidth="9" strokeLinecap="round"
-              initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: s / 100 }} transition={{ duration: 1.2, ease: EASE, delay: 0.2 }} />
-            <motion.line x1="60" y1="62" x2="60" y2="26" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
-              initial={reduce ? false : { rotate: -90 }} animate={{ rotate: (s / 100) * 180 - 90 }} transition={{ type: "spring", stiffness: 70, damping: 12, delay: 0.3 }} style={{ originX: "60px", originY: "62px" }} />
-            <circle cx="60" cy="62" r="4" fill="currentColor" />
-          </svg>
-          <div style={{ textAlign: "center", marginTop: -2 }}>
-            <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: -0.6, lineHeight: 1 }}><Count value={s} /></div>
-            <div style={{ fontSize: 10, fontWeight: 800, color: col }}>{label}</div>
+    <Card panelStyle={panelStyle} delay={0.45} title="Spend by weekday" sub={top.v ? `${top.day} is your heaviest day` : "Average of the last 90 days"} accent={BLUE}>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 92 }}>
+        {m.weekday.map((w, i) => (
+          <div key={w.day} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: 3 }} title={`${w.day}: ${inr(w.v)} avg`}>
+            <span style={{ fontSize: 8.5, fontWeight: 800, opacity: 0.7 }}>{w.v ? short(w.v) : ""}</span>
+            <motion.div initial={{ height: reduce ? `${(w.v / mx) * 70}%` : 0 }} animate={{ height: `${Math.max(w.v ? 6 : 3, (w.v / mx) * 70)}%` }} transition={{ duration: 0.8, ease: EASE, delay: 0.4 + i * 0.05 }} whileHover={{ scaleY: 1.06 }}
+              style={{ width: "100%", borderRadius: 8, transformOrigin: "bottom", background: w === top && w.v ? `linear-gradient(180deg, ${ACC}, #d98200)` : "linear-gradient(180deg,#4a4a4a,#1c1c1c)" }} />
+            <span style={{ fontSize: 9, fontWeight: 700, opacity: 0.6 }}>{w.day}</span>
           </div>
-        </div>
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-          {m.parts.map((p, i) => (
-            <div key={p.label} title={p.hint}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9.5, fontWeight: 800 }}><span>{p.label}</span><span style={{ opacity: 0.6 }}>{Math.round(p.v)}</span></div>
-              <div style={{ height: 4, borderRadius: 4, background: "rgba(128,128,128,0.2)", marginTop: 2 }}>
-                <motion.div initial={reduce ? false : { width: 0 }} animate={{ width: `${p.v}%` }} transition={{ duration: 0.8, ease: EASE, delay: 0.2 + i * 0.07 }} style={{ height: "100%", borderRadius: 4, background: p.v >= 60 ? GREEN : p.v >= 35 ? GOLD : ROSE }} />
-              </div>
-            </div>
-          ))}
-        </div>
+        ))}
       </div>
-    </Surface>
+    </Card>
   );
 }
 
-function MonthPace({ m }) {
-  const { reduce } = useCtx();
-  const earn = m.cur.earn, spend = m.cur.spend;
-  const scale = Math.max(earn, spend, m.projected, 1);
-  const over = earn > 0 ? m.projected > earn : m.projected > 0;
-  const note = earn === 0 && spend === 0 ? "Nothing logged this month yet."
-    : earn === 0 ? "You have spent but not logged any earning this month."
-    : over ? `At this pace you will overspend by ${inr(m.projected - earn)}.`
-    : `At this pace you keep ${inr(earn - m.projected)} by month end.`;
+function Insights({ m, panelStyle, reduce }) {
+  const items = [
+    { icon: Zap, color: ACC, label: "Today", value: `${inr(m.todayRec.earn)} in · ${inr(m.todayRec.spend)} out`, sub: m.todayRec.net >= 0 ? "You are ahead today" : "Spending beats earning today" },
+    { icon: Activity, color: BLUE, label: "Avg daily spend", value: inr(m.avgDaily), sub: "last 30 days" },
+    { icon: Flame, color: ROSE, label: "No-spend streak", value: `${m.noSpendRun} day${m.noSpendRun === 1 ? "" : "s"}`, sub: `${m.noSpend30} no-spend days in 30` },
+    { icon: Crown, color: "#b083f0", label: "Biggest expense", value: m.biggest ? inr(m.biggest.amount) : "None", sub: m.biggest ? `${catOf(m.biggest.category).label} · ${m.biggest.date}` : "Nothing logged" },
+    { icon: TrendingUp, color: GREEN, label: "Best earning day", value: m.bestEarnDay && m.bestEarnDay.earn ? inr(m.bestEarnDay.earn) : "None", sub: m.bestEarnDay && m.bestEarnDay.earn ? m.bestEarnDay.label : "last 90 days" },
+    { icon: Target, color: "#2bb5a0", label: m.limit ? "Month limit" : "Month-end pace", value: m.limit ? `${Math.min(999, Math.round((m.monthSpend / m.limit) * 100))}% used` : inr(m.projected), sub: m.limit ? `${inr(m.monthSpend)} of ${inr(m.limit)}` : "projected spend this month" },
+  ];
   return (
-    <Surface accent={over ? ROSE : GREEN} delay={0.15} style={{ padding: "11px 12px" }}>
-      <Head icon={CalendarDays} title="Month pace" sub={`Day ${m.elapsed} of ${m.dim}`} accent={over ? ROSE : GREEN}
-        right={<span style={{ fontSize: 11, fontWeight: 900, color: m.rate >= 0 ? GREEN : ROSE }}>{Math.round(m.rate)}% saved</span>} />
-      {[["Earned", earn, GREEN], ["Spent", spend, ROSE]].map(([n, v, c], i) => (
-        <div key={n} style={{ marginBottom: 7 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, fontWeight: 800, marginBottom: 2 }}><span>{n}</span><span>{inr(v)}</span></div>
-          <div style={{ position: "relative", height: 8, borderRadius: 6, background: "rgba(128,128,128,0.2)" }}>
-            <motion.div initial={reduce ? false : { width: 0 }} animate={{ width: `${(v / scale) * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.15 + i * 0.1 }} style={{ height: "100%", borderRadius: 6, background: `linear-gradient(90deg, ${c}88, ${c})` }} />
-            {n === "Spent" && m.projected > 0 && (
-              <motion.span initial={reduce ? false : { opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 }} title={`Projected ${inr(m.projected)}`}
-                style={{ position: "absolute", left: `${Math.min(99, (m.projected / scale) * 100)}%`, top: -3, width: 2, height: 14, borderRadius: 2, background: "currentColor" }} />
-            )}
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+      {items.map((it, i) => (
+        <motion.div key={it.label} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE, delay: 0.3 + i * 0.05 }} whileHover={{ y: -3 }}
+          style={{ ...panelStyle, color: INK, borderRadius: 14, padding: "9px 11px", display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+          <motion.span animate={reduce ? undefined : { rotate: [0, -8, 8, 0] }} transition={{ duration: 3.2, repeat: Infinity, repeatDelay: 2.5 + i * 0.4 }}
+            style={{ width: 30, height: 30, borderRadius: 10, background: `${it.color}22`, color: it.color, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><it.icon size={15} /></motion.span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 9.5, fontWeight: 800, opacity: 0.6 }}>{it.label}</div>
+            <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: -0.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.value}</div>
+            <div style={{ fontSize: 9, opacity: 0.6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.sub}</div>
           </div>
-        </div>
+        </motion.div>
       ))}
-      <div style={{ fontSize: 10, opacity: 0.72, lineHeight: 1.35 }}>{note}</div>
-    </Surface>
+    </div>
   );
 }
 
-function Runway({ m }) {
-  const { reduce } = useCtx();
+function Recent({ m, panelStyle, onOpenTab }) {
+  const rows = m.entries.slice(0, 6);
   return (
-    <Surface accent={GOLD} delay={0.2} style={{ padding: "11px 12px" }}>
-      <Head icon={Hourglass} title="Cash runway" sub="Balance divided by 30-day daily spend" accent={GOLD} />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        <div style={{ padding: 9, borderRadius: 12, background: "rgba(128,128,128,0.13)" }}>
-          <div style={{ fontSize: 9.5, opacity: 0.65, fontWeight: 700 }}>Runway</div>
-          <div style={{ fontSize: 19, fontWeight: 900, letterSpacing: -0.6, lineHeight: 1.15 }}>{m.runway === null ? "—" : <><Count value={Math.round(m.runway)} /><span style={{ fontSize: 10, opacity: 0.6 }}> days</span></>}</div>
-        </div>
-        <div style={{ padding: 9, borderRadius: 12, background: "rgba(128,128,128,0.13)", position: "relative", overflow: "hidden" }}>
-          <div style={{ fontSize: 9.5, opacity: 0.65, fontWeight: 700 }}>Daily burn</div>
-          <div style={{ fontSize: 19, fontWeight: 900, letterSpacing: -0.6, lineHeight: 1.15 }}><Count value={m.avgDaily} money /></div>
-          {!reduce && <Flame className="mh-float" size={16} color="#f08a24" style={{ position: "absolute", right: 8, top: 8 }} />}
-        </div>
-        <div style={{ padding: 9, borderRadius: 12, background: "rgba(128,128,128,0.13)" }}>
-          <div style={{ fontSize: 9.5, opacity: 0.65, fontWeight: 700 }}>No-spend streak</div>
-          <div style={{ fontSize: 19, fontWeight: 900, letterSpacing: -0.6, lineHeight: 1.15 }}>{m.hasData ? <><Count value={m.noSpend} /><span style={{ fontSize: 10, opacity: 0.6 }}> days</span></> : "—"}</div>
-        </div>
-        <div style={{ padding: 9, borderRadius: 12, background: "rgba(128,128,128,0.13)" }}>
-          <div style={{ fontSize: 9.5, opacity: 0.65, fontWeight: 700 }}>Net, 30 days</div>
-          <div style={{ fontSize: 19, fontWeight: 900, letterSpacing: -0.6, lineHeight: 1.15, color: m.earn30 - m.spend30 >= 0 ? GREEN : ROSE }}><Count value={m.earn30 - m.spend30} money /></div>
-        </div>
-      </div>
-    </Surface>
-  );
-}
-
-function WeekdayPattern({ m }) {
-  const { reduce } = useCtx();
-  const top = m.dowAvg.reduce((b, x, i) => (x.v > m.dowAvg[b].v ? i : b), 0);
-  return (
-    <Surface accent={VIOLET} delay={0.25} style={{ padding: "11px 12px" }}>
-      <Head icon={BarChart3} title="Weekday pattern" sub="Average spend per weekday" accent={VIOLET}
-        right={<span style={{ fontSize: 10, fontWeight: 800, opacity: 0.75 }}>{m.dowMax > 0 ? `${m.dowAvg[top].day} costs most` : ""}</span>} />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6, alignItems: "end", height: 86 }}>
-        {m.dowAvg.map((x, i) => {
-          const h = m.dowMax > 0 ? Math.max(4, (x.v / m.dowMax) * 70) : 4;
-          const isTop = m.dowMax > 0 && i === top;
-          return (
-            <div key={x.day} title={`${x.day}: ${inr(x.v)} average`} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
-              <span style={{ fontSize: 8.5, fontWeight: 800, opacity: 0.6 }}>{x.v > 0 ? compact(x.v) : ""}</span>
-              <motion.div initial={reduce ? false : { height: 0 }} animate={{ height: h }} whileHover={{ scaleY: 1.06 }} transition={{ type: "spring", stiffness: 160, damping: 18, delay: 0.1 + i * 0.05 }}
-                style={{ width: "100%", maxWidth: 26, borderRadius: 7, transformOrigin: "bottom", background: isTop ? `linear-gradient(180deg, ${ROSE}, ${ROSE}99)` : `linear-gradient(180deg, ${VIOLET}, ${VIOLET}77)` }} />
-              <span style={{ fontSize: 9, fontWeight: 800, opacity: 0.7 }}>{x.day}</span>
-            </div>
-          );
-        })}
-      </div>
-    </Surface>
-  );
-}
-
-function InsightCard({ icon: Icon, label, value, sub, color, delay }) {
-  return (
-    <Tilt max={5}>
-      <Surface accent={color} delay={delay} style={{ padding: 10, display: "flex", gap: 9, alignItems: "center" }}>
-        <motion.span animate={{ y: [0, -2.5, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
-          style={{ width: 30, height: 30, borderRadius: 10, background: `${color}26`, color, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon size={15} /></motion.span>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 9.5, fontWeight: 800, opacity: 0.6 }}>{label}</div>
-          <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: -0.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
-          <div style={{ fontSize: 9.5, opacity: 0.6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div>
-        </div>
-      </Surface>
-    </Tilt>
-  );
-}
-
-function Activity7({ m, onAdd }) {
-  const { reduce } = useCtx();
-  return (
-    <Surface accent={GREEN} delay={0.3} style={{ padding: "11px 12px", gridColumn: "span 1" }}>
-      <Head icon={ReceiptText} title="Recent activity" sub="Newest entries first" accent={GREEN} />
-      {m.recent.length === 0 ? (
-        <div style={{ padding: "18px 6px", textAlign: "center", fontSize: 11, opacity: 0.65 }}>
-          No entries yet.
-          <div style={{ marginTop: 8 }}><button type="button" onClick={() => onAdd("earn")} style={{ border: 0, cursor: "pointer", padding: "6px 12px", borderRadius: 999, background: GREEN, color: "#fff", fontWeight: 800, fontSize: 11 }}>Add your first earning</button></div>
-        </div>
+    <Card panelStyle={panelStyle} delay={0.5} title="Recent activity" sub={`${m.entries.length} entries logged`}
+      right={<button type="button" onClick={() => onOpenTab("money")} style={{ border: 0, background: "transparent", cursor: "pointer", color: INK, fontSize: 10, fontWeight: 900, display: "inline-flex", alignItems: "center" }}>Money Management<ChevronRight size={12} /></button>}>
+      {rows.length === 0 ? (
+        <div style={{ fontSize: 10.5, opacity: 0.6, padding: "14px 0", textAlign: "center" }}>Nothing logged yet. Use Quick add to record your first entry.</div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          {rows.map((e, i) => {
+            const earn = e.type === "earn", c = catOf(e.category);
+            return (
+              <motion.div key={e.id || i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.05 }} whileHover={{ x: 3 }}
+                style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 7px", borderRadius: 10, background: "rgba(255,255,255,0.4)" }}>
+                {e.image ? <img src={e.image} alt="" style={{ width: 26, height: 26, borderRadius: 8, objectFit: "cover" }} />
+                  : <span style={{ width: 26, height: 26, borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, background: earn ? `${GREEN}22` : `${c.color}33`, color: GREEN }}>{earn ? <ArrowUpRight size={14} /> : c.emoji}</span>}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{earn ? "Earning" : c.label}{e.note ? ` · ${e.note}` : ""}</div>
+                  <div style={{ fontSize: 9, opacity: 0.55 }}>{e.date}</div>
+                </div>
+                <b style={{ fontSize: 11.5, color: earn ? GREEN : ROSE }}>{earn ? "+" : "−"}{inr(e.amount)}</b>
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/* --------------------------------------- Money Management tab (shared body) */
+
+function ActivityFeed({ m, panelStyle, onOpenPhoto }) {
+  const [f, setF] = useState("all");
+  const [cat, setCat] = useState("all");
+  const rows = m.entries.filter((e) => (f === "all" || e.type === f) && (cat === "all" || (e.type === "spend" && (e.category || "other") === cat))).slice(0, 40);
+  return (
+    <Card panelStyle={panelStyle} delay={0.5} title="Activity" sub={`${rows.length} shown of ${m.entries.length}`}
+      right={<Pills id="act" value={f} onChange={(v) => { setF(v); if (v === "earn") setCat("all"); }} items={[{ id: "all", label: "All" }, { id: "earn", label: "Earned" }, { id: "spend", label: "Spent" }]} />}>
+      {f !== "earn" && m.cats.length > 0 && (
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 7 }}>
+          {[{ key: "all", label: "All", emoji: "✨" }, ...m.cats].map((c) => (
+            <motion.button key={c.key} type="button" whileTap={{ scale: 0.9 }} onClick={() => setCat(c.key)}
+              style={{ border: "1px solid rgba(37,36,34,0.15)", cursor: "pointer", padding: "2px 8px", borderRadius: 999, fontSize: 9.5, fontWeight: 800, background: cat === c.key ? INK : "rgba(255,255,255,0.5)", color: cat === c.key ? "#fff" : INK }}>{c.emoji} {c.label}</motion.button>
+          ))}
+        </div>
+      )}
+      {rows.length === 0 ? (
+        <div style={{ fontSize: 10.5, opacity: 0.6, padding: "14px 0", textAlign: "center" }}>No entries match. Use Add on the Money screen to log one.</div>
+      ) : (
+        <div className="btl-scroll" style={{ display: "flex", flexDirection: "column", gap: 5, maxHeight: 320, overflowY: "auto" }}>
           <AnimatePresence initial={false}>
-            {m.recent.map((e, i) => {
-              const earn = e.type === "earn";
+            {rows.map((e, i) => {
+              const earn = e.type === "earn", c = catOf(e.category);
               return (
-                <motion.div key={e.i} layout initial={reduce ? false : { opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE, delay: i * 0.04 }}
-                  style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 7px", borderRadius: 11, background: "rgba(128,128,128,0.11)" }}>
-                  {e.image ? (
-                    <img src={e.image} alt="" style={{ width: 26, height: 26, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} />
-                  ) : (
-                    <span style={{ width: 26, height: 26, borderRadius: 8, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: earn ? `${GREEN}26` : `${e.cat.color}26`, color: earn ? GREEN : e.cat.color }}>
-                      {earn ? <ArrowUpCircle size={14} /> : <e.cat.icon size={14} />}
-                    </span>
-                  )}
+                <motion.div key={e.id || i} layout initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ delay: Math.min(i, 10) * 0.025 }} whileHover={{ x: 3 }}
+                  style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 7px", borderRadius: 10, background: "rgba(255,255,255,0.4)" }}>
+                  {e.image ? <img src={e.image} alt="" onClick={() => onOpenPhoto && onOpenPhoto(e.image)} style={{ width: 28, height: 28, borderRadius: 8, objectFit: "cover", cursor: "zoom-in" }} />
+                    : <span style={{ width: 28, height: 28, borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, background: earn ? `${GREEN}22` : `${c.color}33`, color: GREEN }}>{earn ? <ArrowUpRight size={14} /> : c.emoji}</span>}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 10.5, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.note || (earn ? "Earning" : e.cat.label)}</div>
-                    <div style={{ fontSize: 9, opacity: 0.55 }}>{e.iso ? e.iso.slice(8, 10) + " " + MN[Number(e.iso.slice(5, 7)) - 1] : ""}{earn ? "" : ` · ${e.cat.label}`}</div>
+                    <div style={{ fontSize: 10.5, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{earn ? "Earning" : c.label}{e.note ? ` · ${e.note}` : ""}</div>
+                    <div style={{ fontSize: 9, opacity: 0.55 }}>{e.date}</div>
                   </div>
-                  <span style={{ fontSize: 11, fontWeight: 900, color: earn ? GREEN : ROSE }}>{earn ? "+" : "-"}{inr(e.amount)}</span>
+                  <b style={{ fontSize: 11.5, color: earn ? GREEN : ROSE }}>{earn ? "+" : "−"}{inr(e.amount)}</b>
                 </motion.div>
               );
             })}
           </AnimatePresence>
         </div>
       )}
-    </Surface>
+    </Card>
   );
 }
 
-/* ----------------------------------------------------- left column pieces */
-
-function QuickAdd({ m, onAdd }) {
-  const { reduce } = useCtx();
-  const e = m.today.earn, s = m.today.spend, tot = e + s;
-  const btn = (kind, label, color, Icon) => (
-    <motion.button type="button" onClick={() => onAdd(kind)} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.95 }} transition={{ type: "spring", stiffness: 500, damping: 26 }}
-      style={{ position: "relative", overflow: "hidden", border: 0, cursor: "pointer", borderRadius: 14, padding: "9px 10px", color: "#fff", textAlign: "left", background: `linear-gradient(145deg, ${color}, ${color}bb)`, boxShadow: `0 6px 16px ${color}55` }}>
-      <span aria-hidden className="mh-sheen" style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 26, background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent)" }} />
-      <span style={{ position: "relative", display: "flex", alignItems: "center", gap: 7 }}>
-        <span className={reduce ? undefined : "mh-float"} style={{ width: 26, height: 26, borderRadius: 9, background: "rgba(255,255,255,0.22)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Icon size={15} /></span>
-        <span><span style={{ display: "block", fontSize: 12, fontWeight: 900, lineHeight: 1.1 }}>{label}</span><span style={{ fontSize: 9.5, opacity: 0.85 }}>{kind === "earn" ? "Tap to add income" : "Pick a category"}</span></span>
-      </span>
-    </motion.button>
-  );
+/* Body of the Money Management tab: same widget family as the Money screen, minus Quick add. */
+export function MoneyManagementView({ state, panelStyle, onOpenPhoto }) {
+  const reduce = useReducedMotion();
+  const m = useMoneyModel(state);
+  const grid = (min) => ({ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${min}px, 1fr))`, gap: 10 });
   return (
-    <Surface accent={GREEN} delay={0.05} style={{ padding: 10, flexShrink: 0 }}>
-      <Head icon={Coins} title="Add money" sub="Opens the amount popup, saves instantly" accent={GREEN} />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        {btn("earn", "Add earning", GREEN, ArrowUpCircle)}
-        {btn("spend", "Add spending", ROSE, ArrowDownCircle)}
-      </div>
-      <div style={{ marginTop: 9 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, fontWeight: 800, marginBottom: 3 }}>
-          <span style={{ color: GREEN }}>+{inr(e)}</span><span style={{ opacity: 0.6 }}>today</span><span style={{ color: ROSE }}>-{inr(s)}</span>
-        </div>
-        <div style={{ display: "flex", height: 7, borderRadius: 6, overflow: "hidden", background: "rgba(128,128,128,0.2)", gap: 2 }}>
-          <motion.div initial={reduce ? false : { width: 0 }} animate={{ width: tot ? `${(e / tot) * 100}%` : "0%" }} transition={{ duration: 0.8, ease: EASE }} style={{ background: GREEN, borderRadius: 6 }} />
-          <motion.div initial={reduce ? false : { width: 0 }} animate={{ width: tot ? `${(s / tot) * 100}%` : "0%" }} transition={{ duration: 0.8, ease: EASE, delay: 0.1 }} style={{ background: ROSE, borderRadius: 6 }} />
+    <div className="mh-root" style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
+      <style>{CSS}</style>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(250px, 1.1fr) minmax(300px, 2fr)", gap: 10 }}>
+        <BalanceCard m={m} reduce={reduce} onAdd={null} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridAutoRows: "min-content", alignContent: "start", gap: 10 }}>
+          <Kpi label="Income" icon={TrendingUp} color={GREEN} value={<Money value={m.monthEarn} reduce={reduce} />} chip={<Chip pct={m.dEarn} />} hint={`last month ${short(m.prevEarn)}`} delay={0.1} panelStyle={panelStyle} reduce={reduce} />
+          <Kpi label="Expenses" icon={TrendingDown} color={ROSE} value={<Money value={m.monthSpend} reduce={reduce} />} chip={<Chip pct={m.dSpend} good={false} />} hint={`last month ${short(m.prevSpend)}`} delay={0.16} panelStyle={panelStyle} reduce={reduce} />
+          <Kpi label="Saved" icon={PiggyBank} color={BLUE} value={<Money value={m.saved} reduce={reduce} signed />} chip={<Chip pct={m.dSaved} />} hint={`last month ${short(m.prevSaved)}`} delay={0.22} panelStyle={panelStyle} reduce={reduce}>
+            <Ring size={42} stroke={6} pct={m.saveRate} from={BLUE} to="#7fd3ff"><span style={{ fontSize: 9, fontWeight: 900 }}>{m.saveRate}%</span></Ring>
+          </Kpi>
+          <Kpi label="Entries" icon={Receipt} color="#b083f0" value={<>{m.entries.length}</>} chip={<span style={{ fontWeight: 800 }}>{m.noSpendRun}d</span>} hint="no-spend streak" delay={0.28} panelStyle={panelStyle} reduce={reduce} />
         </div>
       </div>
-    </Surface>
-  );
-}
-
-function Frame({ title, icon: Icon, accent = GREEN, children, style }) {
-  return (
-    <Surface accent={accent} delay={0.12} style={{ display: "flex", flexDirection: "column", padding: 8, ...style }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "2px 4px 7px" }}>
-        <span style={{ width: 22, height: 22, borderRadius: 8, background: `${accent}26`, color: accent, display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Icon size={12} /></span>
-        <span style={{ fontSize: 11.5, fontWeight: 900 }}>{title}</span>
+      <div style={grid(380)}>
+        <Overview m={m} reduce={reduce} />
+        <ProfitLoss m={m} panelStyle={panelStyle} reduce={reduce} />
       </div>
-      <div style={{ flex: 1, minHeight: 0, minWidth: 0, borderRadius: 12, overflow: "hidden" }}>{children}</div>
-    </Surface>
+      <Insights m={m} panelStyle={panelStyle} reduce={reduce} />
+      <div style={grid(260)}>
+        <Butterfly m={m} panelStyle={panelStyle} reduce={reduce} />
+        <Donut m={m} panelStyle={panelStyle} reduce={reduce} />
+        <Weekdays m={m} panelStyle={panelStyle} reduce={reduce} />
+      </div>
+      <div style={grid(300)}>
+        <HeatCalendar m={m} panelStyle={panelStyle} reduce={reduce} />
+        <ActivityFeed m={m} panelStyle={panelStyle} onOpenPhoto={onOpenPhoto} />
+      </div>
+    </div>
   );
 }
 
-/* ------------------------------------------------------------------- hub */
+/* ------------------------------------------------------------------ root */
 
-export default function MoneyHub({ state, widgets, panelStyle, onOpenTab, onOpenMoneyModal }) {
-  const reduce = !!useReducedMotion();
-  const now = useNowMinute();
-  const m = useMoneyModel(state, now);
-  const scrollRef = useRef(null);
-  const { scrollYProgress, scrollY } = useScroll({ container: scrollRef });
-  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 24, mass: 0.4 });
-  const parY1 = useTransform(scrollY, [0, 400], [0, -40]);
-  const parY2 = useTransform(scrollY, [0, 400], [0, -90]);
-  const ctx = useMemo(() => ({ panelStyle, reduce }), [panelStyle, reduce]);
-  const add = (kind) => { if (typeof onOpenMoneyModal === "function") onOpenMoneyModal(kind); };
-
-  const { cur, prev } = m;
-  const trend = (key) => m.months.map((x) => x[key]).slice(-7);
-  const catTop = m.cat30[0];
-  const netDelta = cur.net - prev.net;
-  const summary = `Earned ${inr(m.today.earn)} and spent ${inr(m.today.spend)} today.`;
+export default function MoneyHub({ state, update, panelStyle, onOpenTab, onOpenMoneyModal, onImageFile }) {
+  const reduce = useReducedMotion();
+  const m = useMoneyModel(state);
+  const [mode, setMode] = useState("earn");
+  const focusAdd = (md) => { setMode(md); setTimeout(() => { const el = document.getElementById("mh-amt"); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus(); } }, 60); };
+  const grid = (min) => ({ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${min}px, 1fr))`, gap: 10 });
 
   return (
-    <Ctx.Provider value={ctx}>
-      <motion.div ref={scrollRef} className="btl-scroll" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", paddingRight: 4, paddingBottom: 16, position: "relative" }}>
-        <style>{HUB_CSS}</style>
-        <div style={{ position: "sticky", top: 0, height: 0, zIndex: 20 }}>
-          <motion.div style={{ scaleX: progress, transformOrigin: "0 50%", height: 3, borderRadius: 3, background: `linear-gradient(90deg, ${LIME}, ${GREEN}, ${SKY})`, boxShadow: `0 0 10px ${GREEN}99` }} />
-        </div>
+    <div className="btl-scroll mh-root" style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", paddingRight: 4, paddingBottom: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+      <style>{CSS}</style>
 
-        <div style={{ position: "relative", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 10, flexWrap: "wrap", margin: "4px 0 12px" }}>
-          {!reduce && (
-            <>
-              <motion.span aria-hidden style={{ y: parY1, position: "absolute", left: "44%", top: -4, color: GOLD, opacity: 0.5, pointerEvents: "none" }}><Coins size={20} /></motion.span>
-              <motion.span aria-hidden style={{ y: parY2, position: "absolute", left: "56%", top: 8, color: GREEN, opacity: 0.4, pointerEvents: "none" }}><Coins size={13} /></motion.span>
-              <motion.span aria-hidden style={{ y: parY1, position: "absolute", left: "68%", top: -2, color: SKY, opacity: 0.35, pointerEvents: "none" }}><Coins size={16} /></motion.span>
-            </>
-          )}
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-              <motion.span initial={{ y: -20, opacity: 0, scale: 0.5 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 12 }} style={{ display: "inline-flex", color: GREEN }}><Wallet size={26} strokeWidth={2.1} /></motion.span>
-              <motion.h1 initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.45, ease: EASE }} style={{ margin: 0, fontSize: 28, fontWeight: 900, letterSpacing: -0.8 }}>Money</motion.h1>
-              {m.noSpend >= 2 && m.hasData && (
-                <motion.span initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.25, type: "spring" }} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, fontWeight: 900, padding: "2px 8px", borderRadius: 999, background: `${GREEN}22`, color: GREEN }}>
-                  <Flame size={13} />{m.noSpend} no-spend days
-                </motion.span>
-              )}
-            </div>
-            <p style={{ margin: "5px 0 0", fontSize: 12, opacity: 0.7, maxWidth: 520 }}>{summary}</p>
-          </div>
-          <motion.button type="button" whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={() => onOpenTab && onOpenTab("money")}
-            style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 999, cursor: "pointer", fontSize: 11, fontWeight: 800, border: "1px solid rgba(128,128,128,0.35)", background: "rgba(255,255,255,0.14)", color: "inherit" }}>
-            Money Management<ChevronRight size={13} />
-          </motion.button>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 2 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <motion.span animate={reduce ? undefined : { rotate: [0, -10, 10, 0] }} transition={{ duration: 3, repeat: Infinity, repeatDelay: 3 }} style={{ display: "inline-flex" }}><Wallet size={22} /></motion.span>
+          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900, letterSpacing: -0.8 }}>Money</h1>
+          <span style={{ fontSize: 10.5, opacity: 0.7, maxWidth: 360 }}>Earned {inr(m.todayRec.earn)} and spent {inr(m.todayRec.spend)} today.</span>
         </div>
+        <motion.button type="button" whileHover={{ y: -2 }} whileTap={{ scale: 0.95 }} onClick={() => onOpenTab("money")}
+          style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 13px", borderRadius: 999, cursor: "pointer", fontSize: 11, fontWeight: 900, border: "1px solid rgba(128,128,128,0.4)", background: "rgba(255,255,255,0.55)", color: INK }}>
+          <Sparkles size={12} />Money Management<ChevronRight size={12} />
+        </motion.button>
+      </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(300px, 0.78fr) minmax(420px, 1.9fr)", gap: 12, alignItems: "start", marginBottom: 12 }}>
-          {/* left: new add-money panel + the REAL Earn / Spend / Notes / Mood widget */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0, position: "sticky", top: 0, alignSelf: "start", height: "max(600px, calc(100vh - 150px))" }}>
-            <QuickAdd m={m} onAdd={add} />
-            <Frame title="Earn, spend and notes" icon={PiggyBank} style={{ flex: 1, minHeight: 0 }}>{widgets.earnMoney}</Frame>
-          </div>
-
-          {/* right: balance + tiles, charts, pro widgets */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, alignItems: "stretch" }}>
-              <BalanceCard m={m} />
-              <MoneyTile label="Income" value={cur.earn} last={prev.earn} pct={pctDelta(cur.earn, prev.earn)} goodWhenUp color={GREEN} icon={TrendingUp} spark={trend("earn")} delay={0.08} />
-              <MoneyTile label="Expenses" value={cur.spend} last={prev.spend} pct={pctDelta(cur.spend, prev.spend)} goodWhenUp={false} color={ROSE} icon={TrendingDown} spark={trend("spend")} delay={0.14} />
-              <MoneyTile label="Saving" value={cur.net} last={prev.net} pct={pctDelta(cur.net, prev.net)} goodWhenUp color={SKY} icon={PiggyBank} spark={trend("net")} delay={0.2} />
-            </div>
-            <Overview m={m} />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 12 }}>
-              <ProfitLoss m={m} />
-              <Butterfly m={m} />
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 12 }}>
-              <Heatmap m={m} />
-              <Categories m={m} />
-            </div>
-          </div>
+      {/* row 1 — balance + KPIs */}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(250px, 1.1fr) minmax(300px, 2fr)", gap: 10 }}>
+        <BalanceCard m={m} reduce={reduce} onAdd={focusAdd} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridAutoRows: "min-content", alignContent: "start", gap: 10 }}>
+          <Kpi label="Income" icon={TrendingUp} color={GREEN} value={<Money value={m.monthEarn} reduce={reduce} />} chip={<Chip pct={m.dEarn} />} hint={`last month ${short(m.prevEarn)}`} delay={0.1} panelStyle={panelStyle} reduce={reduce} />
+          <Kpi label="Expenses" icon={TrendingDown} color={ROSE} value={<Money value={m.monthSpend} reduce={reduce} />} chip={<Chip pct={m.dSpend} good={false} />} hint={`last month ${short(m.prevSpend)}`} delay={0.16} panelStyle={panelStyle} reduce={reduce} />
+          <Kpi label="Saved" icon={PiggyBank} color={BLUE} value={<Money value={m.saved} reduce={reduce} signed />} chip={<Chip pct={m.dSaved} />} hint={`last month ${short(m.prevSaved)}`} delay={0.22} panelStyle={panelStyle} reduce={reduce}>
+            <Ring size={42} stroke={6} pct={m.saveRate} from={BLUE} to="#7fd3ff"><span style={{ fontSize: 9, fontWeight: 900 }}>{m.saveRate}%</span></Ring>
+          </Kpi>
+          <Kpi label="Entries" icon={Receipt} color="#b083f0" value={<>{m.entries.length}</>} chip={<span style={{ fontWeight: 800 }}>{m.noSpendRun}d</span>} hint="no-spend streak" delay={0.28} panelStyle={panelStyle} reduce={reduce} />
         </div>
+      </div>
 
-        <div style={{ fontSize: 14, fontWeight: 900, margin: "4px 2px 9px", display: "flex", alignItems: "center", gap: 7 }}><Sparkles size={15} color={GREEN} />Smart insights</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10, marginBottom: 12 }}>
-          <InsightCard icon={netDelta >= 0 ? TrendingUp : TrendingDown} label="Saving vs last month" value={`${netDelta >= 0 ? "+" : "-"}${inr(Math.abs(netDelta))}`} sub={`${inr(cur.net)} now, ${inr(prev.net)} before`} color={netDelta >= 0 ? GREEN : ROSE} delay={0.1} />
-          <InsightCard icon={catTop ? catTop.icon : Target} label="Top spend (30 days)" value={catTop ? catTop.label : "No data yet"} sub={catTop ? `${inr(catTop.value)} spent` : "Add a categorised spend"} color={catTop ? catTop.color : GOLD} delay={0.16} />
-          <InsightCard icon={Trophy} label="Best day (30 days)" value={m.bestDay && m.bestDay.net > 0 ? `${m.bestDay.d.getDate()} ${MN[m.bestDay.d.getMonth()]}` : "No data yet"} sub={m.bestDay && m.bestDay.net > 0 ? `${inr(m.bestDay.net)} saved` : "Log an earning"} color={GOLD} delay={0.22} />
-          <InsightCard icon={Zap} label="Biggest spend" value={m.biggest ? inr(m.biggest.amount) : "No data yet"} sub={m.biggest ? `${m.biggest.cat.label}${m.biggest.note ? ", " + m.biggest.note : ""}` : "Nothing logged"} color={ROSE} delay={0.28} />
-        </div>
+      {/* row 2 — overview + quick add */}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1.8fr) minmax(260px, 1fr)", gap: 10 }}>
+        <Overview m={m} reduce={reduce} />
+        <QuickAdd state={state} update={update} onOpenMoneyModal={onOpenMoneyModal} onImageFile={onImageFile} panelStyle={panelStyle} mode={mode} setMode={setMode} />
+      </div>
 
-        <div style={{ fontSize: 14, fontWeight: 900, margin: "4px 2px 9px", display: "flex", alignItems: "center", gap: 7 }}><Gauge size={15} color={GREEN} />Deeper analysis</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
-          <HealthScore m={m} />
-          <MonthPace m={m} />
-          <Runway m={m} />
-          <WeekdayPattern m={m} />
-          <Activity7 m={m} onAdd={add} />
-        </div>
-      </motion.div>
-    </Ctx.Provider>
+      <Insights m={m} panelStyle={panelStyle} reduce={reduce} />
+
+      {/* row 3 — bars */}
+      <div style={grid(300)}>
+        <ProfitLoss m={m} panelStyle={panelStyle} reduce={reduce} />
+        <Butterfly m={m} panelStyle={panelStyle} reduce={reduce} />
+      </div>
+
+      {/* row 4 — heat + donut + weekdays */}
+      <div style={grid(260)}>
+        <HeatCalendar m={m} panelStyle={panelStyle} reduce={reduce} />
+        <Donut m={m} panelStyle={panelStyle} reduce={reduce} />
+        <Weekdays m={m} panelStyle={panelStyle} reduce={reduce} />
+      </div>
+
+      <Recent m={m} panelStyle={panelStyle} onOpenTab={onOpenTab} />
+
+      {/* Money Pro suite: safe-to-spend, budgets, savings goals, bills, 3D vault */}
+      <MoneyProWidgets state={state} update={update} />
+    </div>
   );
 }

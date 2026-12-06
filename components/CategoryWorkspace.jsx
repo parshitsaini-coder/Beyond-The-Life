@@ -81,7 +81,7 @@ function ChartPanel({ title, sub, data, bars, panelStyle, unit = "", stacked = f
   );
 }
 
-export default function CategoryWorkspace({ cat, state, widgets, panelStyle, onOpenTab, onOpenMoneyModal }) {
+export default function CategoryWorkspace({ cat, state, update, widgets, panelStyle, onOpenTab, onOpenMoneyModal, onImageFile }) {
   const model = useMemo(() => {
     const days = lastDays(14);
     const today = days[days.length - 1].iso;
@@ -201,8 +201,8 @@ export default function CategoryWorkspace({ cat, state, widgets, panelStyle, onO
   // Water also has its own animated screen (WaterHub): pinned Drink Water widget + live analytics.
   if (cat === "water") return <WaterHub state={state} widgets={widgets} panelStyle={panelStyle} onOpenTab={onOpenTab} />;
 
-  // Money also has its own animated screen (MoneyHub): new Add-money panel + real Earn/Spend widget + full analytics.
-  if (cat === "money") return <MoneyHub state={state} widgets={widgets} panelStyle={panelStyle} onOpenTab={onOpenTab} onOpenMoneyModal={onOpenMoneyModal} />;
+  // Money also has its own fully redesigned screen (MoneyHub).
+  if (cat === "money" && update) return <MoneyHub state={state} update={update} panelStyle={panelStyle} onOpenTab={onOpenTab} onOpenMoneyModal={onOpenMoneyModal} onImageFile={onImageFile} />;
 
   const Icon = model.icon;
   const btn = {

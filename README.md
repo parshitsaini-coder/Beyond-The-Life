@@ -1,13 +1,16 @@
 # BTL — Real Google OAuth (Firebase) + Vercel hosting
 
-## 💰 Money tab — full upgrade (this update)
-Sidebar → Money ab naya animated screen hai: `components/MoneyHub.jsx` (new), `CategoryWorkspace.jsx` me 1-line hook (`cat === "money"`).
+## 💰 Money tab + Money Management — full redesign (this update)
+Sidebar → Money ab naya animated screen hai: `components/MoneyHub.jsx` (new). `CategoryWorkspace.jsx` me 1-line hook (`cat === "money"`), `BTLDashboard.jsx` me sirf `update` + `onImageFile` props pass kiye gaye.
 
-- "Analytics Summary" widget is tab se hata diya (baaki jagah pehle jaisa hi hai).
-- Left (sticky): naya "Add money" panel (Add earning / Add spending, aaj ka earn-vs-spend bar) + real Earn / Spend / Notes / Mood widget animated frame me (saving unchanged).
-- Right: Balance card (3D tilt, sheen) + Income / Expenses / Saving tiles (vs last month pills), Overview line chart (Balance/Earned/Spent x 7D/14D/30D/90D/Year, dashed cursor + tooltip), Profit and loss bars, Income vs expenses butterfly, Spending heatmap (16 weeks), Category donut.
-- Pro widgets: Financial health score gauge, Month pace + projection, Cash runway + daily burn, Weekday pattern, 4 smart insight cards, Recent activity feed.
-- Sab kuch `moneyHistory` / `moneyEntries` / `totalEarnLife` / `totalSpendLife` se derive hota hai. No new dependency, state schema unchanged, prefers-reduced-motion respected.
+- **Analytics Summary widget hata diya** (Money screen se).
+- Top: dark-green Total balance card (3D tilt + spinning ₹ coin + sparkline), 4 KPI tiles (Income / Expenses / Saved ring / Entries) with month-over-month % chips.
+- Overview: navy smooth line chart, hover tooltip + dashed cursor, Net / Earned / Spent aur Week / Month / 90D switch.
+- **Quick add** (naya Earn/Spend widget): Earn/Spend sliding switch, amount + +50/+100/+500/+1000 chips, notes, photo drag-drop, mood. Same state fields (`earnToday`, `spendToday`, `notes`, `uploadedImage`, `moodLog`) aur wahi category/photo popup — saving pehle jaisi.
+- Full analytics: 6 insight tiles, Profit & Loss bars (6M/12M), Income vs Expenses butterfly, 12-week spending heat-calendar, category donut, weekday spend, recent activity.
+- Neeche Money Pro suite (safe-to-spend, budgets, savings goals, bills, 3D vault) pehle jaisa.
+- **Money Management tab** ka body bhi isi widget family se (`MoneyManagementView`): + filterable Activity feed (All/Earned/Spent + category chips, photo click → lightbox). Header, Summary, Reset aur Deep widgets same.
+- No new dependency, state schema unchanged, prefers-reduced-motion respected. Sab kuch compact size me.
 
 ## 💧 Water tab — full upgrade (this update)
 Sidebar → Water ab naya animated screen hai: `components/WaterHub.jsx` (new), `CategoryWorkspace.jsx` me 1-line hook (`cat === "water"`).

@@ -29,6 +29,7 @@ import RadialDialMenu from "@/components/RadialDialMenu";
 import TabletModeFx from "@/components/TabletModeFx";
 import SideAmbientFx from "@/components/SideAmbientFx";
 import MoneyProWidgets from "@/components/MoneyPro";
+import { MoneyManagementView } from "@/components/MoneyHub";
 import {
   AN, DARK_ROOT_STYLE, DARK_BG_HEX, AnalyticsThemeProvider, useAnalyticsTheme, useAnalyticsDark,
   AnalyticsDecor, AnalyticsThemeToggle, TiltBox, AnCount, BorderBeam, darkSafeColors,
@@ -8132,148 +8133,7 @@ function MoneyManagementTab({ state, update, onClose, onResetData }) {
            Filter now lives only inside the Summary popup, so `filterActive`
            here is always false and this tab always shows lifetime totals. */}
 
-        {/* summary strip */}
-        <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 110, borderRadius: 10, padding: "10px 12px", background: `linear-gradient(135deg, ${mc.totalEarned || "#4a7c59"}18, transparent)`, border: `1px solid ${mc.totalEarned || "#4a7c59"}40` }}>
-            <div style={{ fontSize: 9, color: mc.totalEarned || "#6b8f77", fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}><ArrowUpCircle size={11} /> {filterActive ? "Earned (filtered)" : "Total Earned"}</div>
-            <div style={{ fontSize: 17, fontWeight: 900, color: mc.totalEarned || "#4a7c59" }}>₹{displaySummary.earn.toFixed(0)}</div>
-          </div>
-          <div style={{ flex: 1, minWidth: 110, borderRadius: 10, padding: "10px 12px", background: `linear-gradient(135deg, ${mc.totalSpent || "#c0392b"}18, transparent)`, border: `1px solid ${mc.totalSpent || "#c0392b"}40` }}>
-            <div style={{ fontSize: 9, color: mc.totalSpent || "#c0776b", fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}><ArrowDownCircle size={11} /> {filterActive ? "Spent (filtered)" : "Total Spent"}</div>
-            <div style={{ fontSize: 17, fontWeight: 900, color: mc.totalSpent || "#c0392b" }}>₹{displaySummary.spend.toFixed(0)}</div>
-          </div>
-          <div style={{ flex: 1, minWidth: 110, borderRadius: 10, padding: "10px 12px", background: `linear-gradient(135deg, ${displaySummary.net >= 0 ? (mc.net || C.accent) : "#c0392b"}18, transparent)`, border: `1px solid ${displaySummary.net >= 0 ? (mc.net || C.accent) : "#c0392b"}40` }}>
-            <div style={{ fontSize: 9, color: "#a39c86", fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}><PiggyBank size={11} /> {filterActive ? "Net (filtered)" : "Net (life)"}</div>
-            <div style={{ fontSize: 17, fontWeight: 900, color: displaySummary.net >= 0 ? (mc.net || C.accent) : "#c0392b" }}>
-              {displaySummary.net >= 0 ? "+" : "−"}₹{Math.abs(displaySummary.net).toFixed(0)}
-            </div>
-          </div>
-          <div style={{ flex: 1, minWidth: 110, borderRadius: 10, padding: "10px 12px", background: `linear-gradient(135deg, ${mc.entries || "#98c1d9"}18, transparent)`, border: `1px solid ${mc.entries || "#98c1d9"}40` }}>
-            <div style={{ fontSize: 9, color: "#7a9db0", fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}><Receipt size={11} /> Entries logged</div>
-            <div style={{ fontSize: 17, fontWeight: 900, color: mc.entries || C.blue }}>{displayCount}</div>
-          </div>
-        </div>
-
-        {/* category breakdown + trend, side by side */}
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-          {/* category donut */}
-          <div style={{ flex: 1, minWidth: 240, border: "1px solid #ece7d8", borderRadius: 12, padding: 12 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: mc.sectionHeader || C.dark, marginBottom: 6 }}>🏷️ Spend by category</div>
-            {categoryTotals.length === 0 ? (
-              <div style={{ fontSize: 10, color: "#a39c86", padding: "20px 0", textAlign: "center" }}>No spending logged yet — pick a category next time you add an expense.</div>
-            ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ width: 110, height: 110, flexShrink: 0 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={categoryTotals} dataKey="total" nameKey="label" innerRadius={32} outerRadius={52} paddingAngle={2} strokeWidth={2} stroke="#fff">
-                        {categoryTotals.map((c) => <Cell key={c.key} fill={c.color} />)}
-                      </Pie>
-                      <Tooltip formatter={(v, n, p) => [`₹${Number(v).toFixed(0)}`, p?.payload?.label]} contentStyle={{ fontSize: 10, borderRadius: 8, border: "1px solid #ece7d8" }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
-                  {categoryTotals.slice(0, 6).map((c) => (
-                    <div key={c.key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: c.color, flexShrink: 0 }} />
-                      <span style={{ fontSize: 9.5, flex: 1, color: C.text }}>{c.emoji} {c.label}</span>
-                      <span style={{ fontSize: 9.5, fontWeight: 800, color: C.dark }}>₹{c.total.toFixed(0)}</span>
-                      <span style={{ fontSize: 8, color: "#a39c86", width: 30, textAlign: "right" }}>{spendCatSum ? Math.round((c.total / spendCatSum) * 100) : 0}%</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* trend chart */}
-          <div style={{ flex: 1.4, minWidth: 260, border: "1px solid #ece7d8", borderRadius: 12, padding: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: mc.sectionHeader || C.dark }}>📈 Earn vs spend</div>
-              <div style={{ display: "flex", gap: 4 }}>
-                {[7, 14, 30].map((r) => (
-                  <div key={r} onClick={() => setRange(r)} style={{
-                    fontSize: 8.5, fontWeight: 800, padding: "3px 8px", borderRadius: 999, cursor: "pointer",
-                    background: range === r ? C.dark : "#f0ece0", color: range === r ? "#fff" : "#8a8579",
-                  }}>{r}D</div>
-                ))}
-              </div>
-            </div>
-            <div style={{ height: 178 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={moneyData} margin={{ top: 4, right: 10, bottom: 0, left: -18 }}>
-                  <defs>
-                    <linearGradient id="earnGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={mc.earnChart || "#4a7c59"} stopOpacity={0.95} />
-                      <stop offset="100%" stopColor={mc.earnChart || "#4a7c59"} stopOpacity={0.55} />
-                    </linearGradient>
-                    <linearGradient id="spendGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={mc.spendChart || "#e07a5f"} stopOpacity={0.95} />
-                      <stop offset="100%" stopColor={mc.spendChart || "#e07a5f"} stopOpacity={0.55} />
-                    </linearGradient>
-                    <linearGradient id="netGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={mc.netLine || C.accent} stopOpacity={0.35} />
-                      <stop offset="100%" stopColor={mc.netLine || C.accent} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid stroke={mc.chartAxis || "#f0ece0"} vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 8, fill: mc.chartAxis || "#b3ac99" }} interval={Math.ceil(range / 7)} />
-                  <YAxis tick={{ fontSize: 9, fill: mc.chartAxis || "#b3ac99" }} width={34} tickFormatter={(v) => `₹${v}`} />
-                  <Tooltip
-                    formatter={(v, key) => [`₹${Number(v).toFixed(0)}`, key === "earn" ? "Earned" : key === "spend" ? "Spent" : "Net"]}
-                    labelStyle={{ fontSize: 10, fontWeight: 700 }} contentStyle={{ fontSize: 10, borderRadius: 8, border: "1px solid #ece7d8" }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 9 }} formatter={(v) => v === "earn" ? "Earned" : v === "spend" ? "Spent" : "Net trend"} />
-                  <Area type="monotone" dataKey="net" stroke={mc.netLine || C.accent} strokeWidth={2} fill="url(#netGrad)" dot={false} />
-                  <Bar dataKey="earn" fill="url(#earnGrad)" radius={[4, 4, 0, 0]} barSize={range > 14 ? 4 : 9} />
-                  <Bar dataKey="spend" fill="url(#spendGrad)" radius={[4, 4, 0, 0]} barSize={range > 14 ? 4 : 9} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
-
-        {/* recent activity widget */}
-        <div style={{ border: "1px solid #ece7d8", borderRadius: 12, padding: 12, maxHeight: filterActive ? 420 : undefined, display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: mc.sectionHeader || C.dark, marginBottom: 8, flexShrink: 0 }}>{filterActive ? `🔎 Filtered results (${displayEntries.length})` : "🕒 Recent activity"}</div>
-          {displayEntries.length === 0 ? (
-            <div style={{ fontSize: 10, color: "#a39c86", padding: "10px 0", textAlign: "center" }}>
-              {filterActive ? "No entries match these filters — try widening the date range or categories." : "Nothing logged yet — use Add on the dashboard to record your first entry."}
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: filterActive ? "auto" : "visible" }} className={filterActive ? "btl-scroll" : undefined}>
-              {displayEntries.map((e, i) => {
-                const isEarn = e.type === "earn";
-                const cat = !isEarn ? spendCatInfo(e.category) : null;
-                return (
-                  <motion.div
-                    key={e.id || i}
-                    initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 8) * 0.02 }}
-                    style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 8px", borderRadius: 8, background: i % 2 ? "transparent" : "#faf8f0" }}
-                  >
-                    {e.image ? (
-                      <img src={e.image} alt="" style={{ width: 28, height: 28, borderRadius: 7, objectFit: "cover", flexShrink: 0 }} />
-                    ) : isEarn ? (
-                      <div style={{ width: 28, height: 28, borderRadius: 7, background: `${mc.activityEarn || "#4a7c59"}18`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><ArrowUpCircle size={14} color={mc.activityEarn || "#4a7c59"} /></div>
-                    ) : (
-                      <div style={{ width: 28, height: 28, borderRadius: 7, background: `${cat.color}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 13 }}>{cat.emoji}</div>
-                    )}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: C.dark, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {isEarn ? "Earning" : cat.label}{e.note ? ` · ${e.note}` : ""}
-                      </div>
-                      <div style={{ fontSize: 8.5, color: "#a39c86" }}>{e.date}</div>
-                    </div>
-                    <div style={{ fontSize: 11, fontWeight: 900, color: isEarn ? (mc.activityEarn || "#4a7c59") : (mc.activitySpend || "#c0392b"), flexShrink: 0 }}>
-                      {isEarn ? "+" : "−"}₹{(e.amount || 0).toFixed(0)}
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <MoneyManagementView state={state} panelStyle={glassCardStyle()} onOpenPhoto={setDeepLightbox} />
 
         {update && <MoneyProWidgets state={state} update={update} />}
 
@@ -17613,7 +17473,8 @@ function BTLDashboardInner() {
 
               {showSidebar && deskCat && (
                 <CategoryWorkspace
-                  cat={deskCat} state={state} widgets={widgetsMap}
+                  cat={deskCat} state={state} update={update} widgets={widgetsMap}
+                  onImageFile={processImageFile}
                   panelStyle={glassCardStyle()}
                   onOpenTab={(id) => { if (id === "money") moneyReturnTabRef.current = "dashboard"; setTab(id); }}
                   onOpenMoneyModal={openMoneyModal}
