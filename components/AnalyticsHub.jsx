@@ -169,6 +169,17 @@ const HUB_CSS = `
 @keyframes anHubFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
 @keyframes anHubBob { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2.5px) rotate(-6deg); } }
 @keyframes anHubPulse { 0%,100% { opacity: .5; transform: scale(1); } 50% { opacity: 1; transform: scale(1.35); } }
+/* Mount reveals are pure CSS (fill-mode backwards): the resting state is ALWAYS visible, so a
+   re-render, remount, throttled IntersectionObserver or GPU hiccup can never strand a card at opacity 0. */
+@keyframes anIn { from { opacity: 0; transform: translateY(var(--an-y, 22px)) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes anPop { from { opacity: 0; transform: scale(.4) rotate(-25deg); } to { opacity: 1; transform: none; } }
+@keyframes anSlide { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes anDraw { from { transform: scaleX(0); } to { transform: none; } }
+[data-an-in] { animation: anIn .55s cubic-bezier(.2,.8,.2,1) var(--an-d, 0s) backwards; }
+.an-pop { animation: anPop .45s cubic-bezier(.3,1.4,.5,1) backwards; }
+.an-slide { animation: anSlide .5s ease .05s backwards; }
+.an-draw { animation: anDraw .9s ease .1s backwards; }
+.an-heat-in { animation: anPop .45s cubic-bezier(.3,1.4,.5,1) var(--an-d, 0s) backwards; }
 @keyframes anOrbit { to { transform: rotate(360deg); } }
 @keyframes anHubShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes anHubSheen { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(480%) skewX(-18deg); } }
@@ -198,7 +209,7 @@ const HUB_CSS = `
 .an-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--an-a); }
 
 @media (prefers-reduced-motion: reduce) {
-  .an-bob, .an-pulse, .an-nudge, .an-orbit, .an-shimmer-text, .an-dust, .an-bar-fill::after { animation: none !important; }
+  .an-pop, .an-slide, .an-draw, .an-heat-in, [data-an-in], .an-bob, .an-pulse, .an-nudge, .an-orbit, .an-shimmer-text, .an-dust, .an-bar-fill::after { animation: none !important; }
   .an-shimmer-text { color: var(--an-text, #252422); background: none; -webkit-background-clip: initial; background-clip: initial; }
   .an-dust { display: none; }
 }
@@ -254,7 +265,6 @@ export function AnGlass({
   const ref = useRef(null);
   const { style: st } = useAnStyle();
   const calm = useCalm();
-  const inView = useReveal(ref, 6);
   const near = useInView(ref, { margin: "600px 0px 600px 0px" });
   const [tilting, setTilting] = useState(false);
   const tiltOff = useRef(null);
@@ -289,10 +299,8 @@ export function AnGlass({
       data-variant={variant}
       data-spot={st.spotlight ? "1" : "0"}
       data-far={near ? "0" : "1"}
+      data-an-in={calm ? undefined : ""}
       className={className}
-      initial={calm ? false : { opacity: 0, y: 22, scale: 0.985 }}
-      animate={calm || inView ? { opacity: 1, y: 0, scale: 1 } : undefined}
-      transition={{ type: "spring", stiffness: 210, damping: 27, mass: 0.9, delay: calm ? 0 : Math.min(index, 8) * 0.045 }}
       whileHover={hover && !calm ? { y: -3, transition: { type: "spring", stiffness: 320, damping: 28, delay: 0 } } : undefined}
       whileTap={onClick ? { scale: 0.99, transition: { duration: 0.1 } } : undefined}
       onPointerMove={onMove}
@@ -300,6 +308,7 @@ export function AnGlass({
       onClick={onClick}
       style={{
         "--card-c": color || "var(--an-a)",
+        "--an-d": `${Math.min(index, 8) * 0.045}s`,
         ...(tilting && !calm ? { rotateX: srx, rotateY: sry, transformPerspective: 900 } : null),
         cursor: onClick ? "pointer" : undefined,
         ...style,
@@ -314,17 +323,9 @@ export function AnGlass({
 
 /* Fade/slide in when scrolled into view */
 export function AnReveal({ children, delay = 0, y = 14, style }) {
-  const ref = useRef(null);
   const calm = useCalm();
-  const inView = useReveal(ref, 5);
   return (
-    <motion.div
-      ref={ref}
-      initial={calm ? false : { opacity: 0, y }}
-      animate={calm || inView ? { opacity: 1, y: 0 } : undefined}
-      transition={{ type: "spring", stiffness: 200, damping: 26, delay }}
-      style={style}
-    >{children}</motion.div>
+    <div data-an-in={calm ? undefined : ""} style={{ "--an-y": `${y}px`, "--an-d": `${delay}s`, ...style }}>{children}</div>
   );
 }
 
@@ -344,38 +345,31 @@ export function AnNum({ value, prefix = "", suffix = "", duration = 1.1, locale 
     prev.current = to;
     return () => c.stop();
   }, [value, prefix, suffix, duration, locale, decimals, inView, reduce]);
-  return <span ref={ref}>{`${prefix}0${suffix}`}</span>;
+  const shown0 = `${prefix}${locale ? Math.round(Number(value) || 0).toLocaleString("en-IN") : (Number(value) || 0).toFixed(decimals)}${suffix}`;
+  return <span ref={ref}>{shown0}</span>;
 }
 
 /* Section heading: icon chip + title + a line that draws itself in. */
 export function AnSection({ icon: Icon, emoji, title, hint, color, titleColor, right, first, children, style }) {
-  const ref = useRef(null);
   const calm = useCalm();
-  const inView = useReveal(ref, 8);
   const c = color || "var(--an-a)";
   return (
     <section style={{ marginTop: first ? 0 : 24, ...style }}>
-      <div ref={ref} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <motion.span
-          initial={calm ? false : { scale: 0.4, opacity: 0, rotate: -25 }}
-          animate={calm || inView ? { scale: 1, opacity: 1, rotate: 0 } : undefined}
-          transition={{ type: "spring", stiffness: 320, damping: 20 }}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+        <span
+          className={calm ? undefined : "an-pop"}
           style={{
             width: 24, height: 24, borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13,
             background: `color-mix(in srgb, ${c} 20%, transparent)`, boxShadow: `0 0 16px color-mix(in srgb, ${c} 38%, transparent)`,
           }}
-        >{Icon ? <Icon size={13} color={c} /> : emoji}</motion.span>
-        <motion.span
-          initial={calm ? false : { opacity: 0, x: -10 }}
-          animate={calm || inView ? { opacity: 1, x: 0 } : undefined}
-          transition={{ duration: 0.5, ease: EASE, delay: 0.05 }}
+        >{Icon ? <Icon size={13} color={c} /> : emoji}</span>
+        <span
+          className={calm ? undefined : "an-slide"}
           style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.1, color: titleColor || AN.text }}
-        >{title}</motion.span>
+        >{title}</span>
         {hint && <span style={{ fontSize: 9, color: AN.faint }}>{hint}</span>}
-        <motion.span
-          initial={calm ? false : { scaleX: 0 }}
-          animate={calm || inView ? { scaleX: 1 } : undefined}
-          transition={{ duration: 0.9, ease: EASE, delay: 0.1 }}
+        <span
+          className={calm ? undefined : "an-draw"}
           style={{ flex: 1, height: 1, transformOrigin: "left", background: `linear-gradient(90deg, color-mix(in srgb, ${c} 55%, transparent), transparent)` }}
         />
         {right}
@@ -412,7 +406,6 @@ export function AnCard({ title, icon: Icon, color, index = 0, wide, right, child
 /* Animated progress ring. */
 export function AnRing({ pct = 0, size = 88, stroke = 7, color = "#fca311", gid = "anRingGrad", children }) {
   const ref = useRef(null);
-  const inView = useReveal(ref, 0);
   const calm = useCalm();
   const r = (size - stroke) / 2 - 3, c = size / 2;
   const p = Math.max(0, Math.min(100, pct)) / 100;
@@ -428,10 +421,10 @@ export function AnRing({ pct = 0, size = 88, stroke = 7, color = "#fca311", gid 
         <g transform={`rotate(-90 ${c} ${c})`}>
           <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(127,127,127,0.18)" strokeWidth={stroke} />
           <motion.circle cx={c} cy={c} r={r} fill="none" stroke={color} strokeOpacity={0.28} strokeWidth={stroke + 7} strokeLinecap="round"
-            initial={calm ? false : { pathLength: 0 }} animate={{ pathLength: calm || inView ? p : 0 }}
+            initial={calm ? false : { pathLength: 0 }} animate={{ pathLength: p }}
             transition={{ duration: 1.5, ease: EASE }} style={{ opacity: p > 0 ? 1 : 0 }} />
           <motion.circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${gid})`} strokeWidth={stroke} strokeLinecap="round"
-            initial={calm ? false : { pathLength: 0 }} animate={{ pathLength: calm || inView ? p : 0 }}
+            initial={calm ? false : { pathLength: 0 }} animate={{ pathLength: p }}
             transition={{ duration: 1.5, ease: EASE }} style={{ opacity: p > 0 ? 1 : 0 }} />
         </g>
       </svg>
@@ -738,29 +731,15 @@ export function useAnScroll(scrollRef, rootRef) {
           scrollTrigger: { scroller: sc, start: 0, end: () => Math.max(1, sc.scrollHeight - sc.clientHeight), scrub: 0.8 },
         });
       });
-      const cells = sc.querySelectorAll(".an-heat-cell");
-      if (cells.length) {
-        gsap.set(cells, { opacity: 0, scale: 0.4 });
-        ScrollTrigger.batch(cells, {
-          scroller: sc, start: "top 96%", once: true,
-          onEnter: (els) => gsap.to(els, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(2)", stagger: { each: 0.006, from: "start" }, overwrite: true, clearProps: "opacity,transform" }),
-        });
-      }
     }, root);
     const t = setTimeout(() => ScrollTrigger.refresh(), 700);
-    /* safety net: if ScrollTrigger never revealed the heat cells (wrong scroller / hidden tab), show them */
-    const safe = setTimeout(() => {
-      sc.querySelectorAll(".an-heat-cell").forEach((c) => {
-        if (parseFloat(getComputedStyle(c).opacity) < 0.05) gsap.to(c, { opacity: 1, scale: 1, duration: 0.4, clearProps: "opacity,transform", overwrite: true });
-      });
-    }, 4000);
     let ro;
     if (typeof ResizeObserver !== "undefined" && sc.firstElementChild) {
       let tm;
       ro = new ResizeObserver(() => { clearTimeout(tm); tm = setTimeout(() => ScrollTrigger.refresh(), 200); });
       ro.observe(sc.firstElementChild);
     }
-    return () => { clearTimeout(t); clearTimeout(safe); ro?.disconnect(); ctx.revert(); };
+    return () => { clearTimeout(t); ro?.disconnect(); ctx.revert(); };
   }, [calm, scrollRef, rootRef]);
 }
 

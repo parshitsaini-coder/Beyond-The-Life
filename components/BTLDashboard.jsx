@@ -1,6 +1,6 @@
 "use client";
 import { lgFill, lgFillHex, lgGlow, LG } from "@/components/liquidGlass";
-import { useState, useEffect, useRef, useCallback, useMemo, useContext, createContext, Component } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, useContext, createContext, Component, memo } from "react";
 import {
   Settings, X, Plus, Smile, Meh, Frown, Image as ImageIcon,
   LogOut, Trash2, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Flame, Target, BookOpen,
@@ -6095,7 +6095,8 @@ function Heatmap({ completionHistory, accentColor, weeks = 12, cellSize = 10 }) 
               const isFuture = d > today;
               const pct = completionHistory[iso];
               return (
-                <div key={di} className="an-heat-cell" title={`${iso}${pct !== undefined ? `: ${Math.round(pct)}%` : ""}`} style={{
+                <div key={di} className="an-heat-cell an-heat-in" title={`${iso}${pct !== undefined ? `: ${Math.round(pct)}%` : ""}`} style={{
+                  "--an-d": `${(ci * 7 + di) * 0.006}s`,
                   width: cellSize, height: cellSize, borderRadius: Math.max(2, Math.round(cellSize / 4)),
                   background: isFuture ? "transparent" : colorFor(pct),
                   border: isFuture ? `1px dashed ${AN.line}` : "none",
@@ -7056,7 +7057,9 @@ function PastDataModal({ state, user, onClose }) {
   );
 }
 
-function AnalyticsTab(props) {
+/* Memoised on data only: the parent re-renders constantly (live focus timer etc.) and passes fresh
+   inline callbacks every time, which used to re-run every card's entrance. Callbacks only call setTab/refs, so ignoring them is safe. */
+const AnalyticsTab = memo(function AnalyticsTab(props) {
   return (
     <AnalyticsThemeProvider>
       <AnalyticsStyleProvider>
@@ -7064,7 +7067,7 @@ function AnalyticsTab(props) {
       </AnalyticsStyleProvider>
     </AnalyticsThemeProvider>
   );
-}
+}, (a, b) => a.state === b.state && a.user === b.user);
 
 function AnalyticsTabInner({ state, user, onClose, onOpenMoneyManagement }) {
   const { dark } = useAnalyticsTheme();
