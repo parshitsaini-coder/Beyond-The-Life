@@ -8307,90 +8307,58 @@ function MoneyManagementTab({ state, update, onClose, onResetData }) {
    Clicking "Add" no longer commits directly — it opens the glass MoneyEntryModal
    popup (see below), which for Earn just offers an optional photo attach, and
    for Spend requires picking a category before it can be confirmed with "Done". */
-/* Tiny eased number tween used by the Add Money card. */
-function AddMoneyCount({ value }) {
-  const [shown, setShown] = useState(value);
-  const prev = useRef(value);
-  useEffect(() => {
-    const c = animate(prev.current, value, { duration: 0.7, ease: [0.22, 1, 0.36, 1], onUpdate: (v) => setShown(Math.round(v)) });
-    prev.current = value;
-    return () => c.stop();
-  }, [value]);
-  return <>₹{shown.toLocaleString("en-IN")}</>;
-}
-
 function EarnMoneyNotesCard({ state, update, onOpenEarn, onOpenSpend, onImageFile, onImageDrop, fileRef, todayMood, onSetMood, textStyle, cardBg }) {
   const ts = normalizeTextStyle(textStyle);
-  const reduce = !!useReducedMotion();
-  const [mode, setMode] = useState("earn");
   const [dashDragOver, setDashDragOver] = useState(false);
-  const [pulse, setPulse] = useState(0);
+  const labelFontSize = Math.round(10 * ts.scale);
+  const notesFontSize = Math.round(9 * ts.scale);
   const tsFontFamily = ts.font ? fontStackFor(ts.font) : undefined;
-  const isEarn = mode === "earn";
-  const accent = isEarn ? "#2f9e6b" : "#e0553f";
-  const accent2 = isEarn ? "#6fd3a2" : "#ff9b7a";
-  const field = isEarn ? "earnToday" : "spendToday";
-  const raw = state[field];
-  const amount = parseFloat(raw);
-  const valid = !isNaN(amount) && amount > 0;
-  const today = (state.moneyHistory && state.moneyHistory[todayISO()]) || { earn: 0, spend: 0 };
-  const setAmt = (v) => update((s) => { s[field] = v; return s; });
-  const bump = (n) => { setAmt(String((valid ? amount : 0) + n)); setPulse((p) => p + 1); };
-  const submit = () => { if (isEarn) onOpenEarn(); else onOpenSpend(); };
-  const moods = [["happy", "😄", "Happy"], ["neutral", "😐", "Neutral"], ["sad", "😔", "Low"]];
+  const tsWeight = ts.bold ? 900 : 800;
 
-  // "Done" only resets the draft (notes + photo preview); today's saved note for Memories stays intact.
-  const clearNotesAndImage = () => update((s) => { s.notes = ""; s.uploadedImage = null; return s; });
+  // "Done" — clears the widget's draft textarea + photo preview so it's
+  // ready for a fresh note, WITHOUT wiping what's already saved for
+  // today in dailyLogs[day].notes — that's the exact field Memories →
+  // Notes reads, so erasing it here was the bug (notes disappeared from
+  // Memories the instant you hit Done). Now Done only resets the visual
+  // draft; the saved note for today stays intact until you actually
+  // type something new (which live-syncs the same way it always has).
+  const clearNotesAndImage = () => {
+    update((s) => {
+      s.notes = "";
+      s.uploadedImage = null;
+      return s;
+    });
+  };
 
   return (
-    <div className="btl-scroll" style={{ borderRadius: 14, padding: 10, width: "100%", height: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, position: "relative", fontFamily: tsFontFamily, ...glassCardStyle(cardBg) }}>
-      <style>{`@keyframes amSheen{from{transform:translateX(-120%)}to{transform:translateX(320%)}}@keyframes amFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}.am-sheen{animation:amSheen 2.6s linear infinite}.am-float{animation:amFloat 3.2s ease-in-out infinite}@media (prefers-reduced-motion: reduce){.am-sheen,.am-float{animation:none!important}}`}</style>
-      {/* soft mode-tinted aura */}
-      <motion.span aria-hidden animate={{ background: `radial-gradient(circle, ${accent}40, transparent 70%)` }} transition={{ duration: 0.5 }}
-        style={{ position: "absolute", right: -40, top: -50, width: 150, height: 150, borderRadius: "50%", pointerEvents: "none" }} />
-
-      {/* header: segmented Earn / Spend + today's totals */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, position: "relative" }}>
-        <div role="tablist" style={{ position: "relative", display: "inline-flex", padding: 2, borderRadius: 999, background: "rgba(37,36,34,0.1)" }}>
-          {[["earn", "Earn", ArrowUpCircle], ["spend", "Spend", ArrowDownCircle]].map(([k, label, Ico]) => (
-            <button key={k} role="tab" aria-selected={mode === k} type="button" onClick={() => setMode(k)}
-              style={{ position: "relative", border: 0, background: "transparent", cursor: "pointer", padding: "4px 11px", borderRadius: 999, fontSize: 10.5, fontWeight: 800, color: mode === k ? "#fff" : "#4a463f", display: "inline-flex", alignItems: "center", gap: 4 }}>
-              {mode === k && <motion.span layoutId="am-pill" transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 999, background: `linear-gradient(135deg, ${accent2}, ${accent})`, boxShadow: `0 4px 12px ${accent}66` }} />}
-              <span style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 4 }}><Ico size={12} />{label}</span>
-            </button>
-          ))}
+    <div style={{ borderRadius: 8, padding: 7, width: "100%", height: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", ...glassCardStyle(cardBg) }} className="btl-scroll">
+      <div style={{ display: "flex", gap: 6 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: tsWeight, fontSize: labelFontSize, marginBottom: 4, color: ts.color || "#4a7c59", fontFamily: tsFontFamily }}>Earn Money Today :-</div>
+          <div style={{ display: "flex", gap: 4 }}>
+            <input
+              value={state.earnToday} onChange={(e) => update((s) => { s.earnToday = e.target.value; return s; })}
+              onKeyDown={(e) => e.key === "Enter" && onOpenEarn()}
+              type="number" placeholder="₹ amount"
+              style={{ flex: 1, minWidth: 0, fontSize: 10, padding: "4px 6px", borderRadius: 6, border: "1px solid #ddd6c4", outline: "none" }}
+            />
+            <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.92 }} onClick={onOpenEarn} style={{ border: "none", background: "#4a7c59", color: "#fff", borderRadius: 6, padding: "0 8px", cursor: "pointer", fontSize: 9, flexShrink: 0 }}>Add</motion.button>
+          </div>
         </div>
-        <div style={{ display: "flex", gap: 5 }}>
-          <span style={{ fontSize: 9, fontWeight: 800, padding: "3px 7px", borderRadius: 999, background: "rgba(47,158,107,0.15)", color: "#2f9e6b" }}>+<AddMoneyCount value={today.earn || 0} /></span>
-          <span style={{ fontSize: 9, fontWeight: 800, padding: "3px 7px", borderRadius: 999, background: "rgba(224,85,63,0.15)", color: "#e0553f" }}>-<AddMoneyCount value={today.spend || 0} /></span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: tsWeight, fontSize: labelFontSize, marginBottom: 4, color: ts.color || "#c0392b", fontFamily: tsFontFamily }}>Spend Money Today :-</div>
+          <div style={{ display: "flex", gap: 4 }}>
+            <input
+              value={state.spendToday} onChange={(e) => update((s) => { s.spendToday = e.target.value; return s; })}
+              onKeyDown={(e) => e.key === "Enter" && onOpenSpend()}
+              type="number" placeholder="₹ amount"
+              style={{ flex: 1, minWidth: 0, fontSize: 10, padding: "4px 6px", borderRadius: 6, border: "1px solid #ddd6c4", outline: "none" }}
+            />
+            <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.92 }} onClick={onOpenSpend} style={{ border: "none", background: "#c0392b", color: "#fff", borderRadius: 6, padding: "0 8px", cursor: "pointer", fontSize: 9, flexShrink: 0 }}>Add</motion.button>
+          </div>
         </div>
       </div>
-
-      {/* amount */}
-      <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 6, padding: "6px 8px 6px 10px", borderRadius: 12, background: "rgba(255,255,255,0.55)", border: `1.5px solid ${valid ? accent : "rgba(37,36,34,0.12)"}`, transition: "border-color .2s", boxShadow: valid ? `0 0 0 3px ${accent}22` : "none" }}>
-        <motion.span key={mode} initial={{ scale: 0.6, rotate: -20, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 420, damping: 16 }} style={{ fontSize: 18, fontWeight: 900, color: accent }}>₹</motion.span>
-        <input value={raw} onChange={(e) => setAmt(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} type="number" placeholder="0"
-          style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: 22, fontWeight: 900, letterSpacing: -0.6, color: "#252422", fontFamily: tsFontFamily }} />
-        <motion.button type="button" whileHover={reduce ? undefined : { scale: 1.05 }} whileTap={{ scale: 0.92 }} onClick={submit}
-          animate={valid && !reduce ? { boxShadow: [`0 4px 12px ${accent}55`, `0 4px 20px ${accent}99`, `0 4px 12px ${accent}55`] } : { boxShadow: "0 0 0 transparent" }} transition={{ duration: 1.6, repeat: Infinity }}
-          style={{ position: "relative", overflow: "hidden", border: "none", cursor: "pointer", color: "#fff", fontSize: 11, fontWeight: 900, borderRadius: 10, padding: "7px 14px", background: `linear-gradient(135deg, ${accent2}, ${accent})`, opacity: valid ? 1 : 0.75, display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <span className="am-sheen" style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: "linear-gradient(100deg, transparent, rgba(255,255,255,0.55), transparent)" }} />
-          <span style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 4 }}><Plus size={12} strokeWidth={3} />Add</span>
-        </motion.button>
-      </div>
-      <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-        {[50, 100, 500, 1000].map((n) => (
-          <motion.button key={n} type="button" whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.88 }} onClick={() => bump(n)}
-            style={{ border: `1px solid ${accent}55`, background: `${accent}14`, color: accent, borderRadius: 999, padding: "2px 9px", fontSize: 9.5, fontWeight: 800, cursor: "pointer" }}>+{n}</motion.button>
-        ))}
-        <AnimatePresence>
-          {valid && <motion.button type="button" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} whileTap={{ scale: 0.88 }} onClick={() => setAmt("")}
-            style={{ border: "none", background: "rgba(37,36,34,0.08)", color: "#4a463f", borderRadius: 999, padding: "2px 8px", fontSize: 9.5, fontWeight: 800, cursor: "pointer" }}>Clear</motion.button>}
-        </AnimatePresence>
-      </div>
-
-      {/* notes + photo */}
-      <div style={{ display: "flex", gap: 7, alignItems: "stretch" }}>
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
         <textarea
           value={state.notes} onChange={(e) => {
             const val = e.target.value;
@@ -8402,50 +8370,68 @@ function EarnMoneyNotesCard({ state, update, onOpenEarn, onOpenSpend, onImageFil
               return s;
             });
           }}
-          placeholder="Write a note for today..."
-          style={{ flex: 1, minHeight: 46, maxHeight: 46, fontSize: Math.round(10 * ts.scale), padding: "6px 8px", borderRadius: 10, border: "1px solid rgba(37,36,34,0.12)", background: "rgba(255,255,255,0.5)", outline: "none", resize: "none", fontFamily: tsFontFamily, fontWeight: ts.bold ? 700 : undefined, color: ts.color || undefined }}
+          placeholder="notes"
+          style={{
+            flex: 1, minHeight: 44, maxHeight: 44, fontSize: notesFontSize, padding: 5, borderRadius: 6,
+            border: "1px solid #ddd6c4", outline: "none", resize: "none",
+            fontFamily: tsFontFamily, fontWeight: ts.bold ? 700 : undefined, color: ts.color || undefined,
+          }}
         />
-        <motion.div
-          whileHover={reduce ? undefined : { scale: 1.05, rotate: -2 }} whileTap={{ scale: 0.94 }}
-          onClick={() => fileRef.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setDashDragOver(true); }}
-          onDragLeave={() => setDashDragOver(false)}
-          onDrop={(e) => { e.preventDefault(); setDashDragOver(false); const file = e.dataTransfer.files?.[0]; if (file) onImageDrop(file); }}
-          title="Add a photo (click or drop)"
-          style={{ width: 46, height: 46, flexShrink: 0, borderRadius: 10, cursor: "pointer", border: `1.5px dashed ${dashDragOver ? accent : "rgba(37,36,34,0.25)"}`, background: dashDragOver ? `${accent}1f` : "rgba(255,255,255,0.4)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", overflow: "hidden", gap: 1 }}
-        >
-          {state.uploadedImage
-            ? <img src={state.uploadedImage} alt="upload" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <><span className="am-float" style={{ display: "flex" }}><ImageIcon size={15} color="#8a8579" /></span><span style={{ fontSize: 7.5, fontWeight: 800, color: "#8a8579" }}>Photo</span></>}
-        </motion.div>
-        <input ref={fileRef} type="file" accept="image/*" onChange={onImageFile} style={{ display: "none" }} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+          <div
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => { e.preventDefault(); setDashDragOver(true); }}
+            onDragLeave={() => setDashDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault(); setDashDragOver(false);
+              const file = e.dataTransfer.files?.[0];
+              if (file) onImageDrop(file);
+            }}
+            style={{
+              width: 44, height: 44, borderRadius: 6, cursor: "pointer",
+              border: `1px dashed ${dashDragOver ? "#4a7c59" : "#ddd6c4"}`,
+              background: dashDragOver ? "rgba(74,124,89,0.12)" : undefined,
+              display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
+            }}
+          >
+            {state.uploadedImage
+              ? <img src={state.uploadedImage} alt="upload" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              : <ImageIcon size={16} color="#c9c2ac" />}
+          </div>
+          <Oval className="btl-oval-btn" onClick={() => fileRef.current?.click()} style={{ cursor: "pointer", fontSize: 8, padding: "2px 6px" }}>image Uplode</Oval>
+          <input ref={fileRef} type="file" accept="image/*" onChange={onImageFile} style={{ display: "none" }} />
+        </div>
       </div>
 
       <AnimatePresence>
         {(state.notes || state.uploadedImage) && (
           <motion.button
-            initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}
-            whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }} onClick={clearNotesAndImage} title="Clears today's draft note and photo preview"
-            style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, width: "100%", border: "none", borderRadius: 9, padding: "5px 0", background: "linear-gradient(135deg, #6fd3a2, #2f9e6b)", color: "#fff", fontSize: 9.5, fontWeight: 800, cursor: "pointer", overflow: "hidden" }}
-          ><CheckCircle2 size={12} /> Done, clear notes & photo</motion.button>
+            initial={{ opacity: 0, height: 0, marginTop: 0 }} animate={{ opacity: 1, height: "auto", marginTop: 6 }} exit={{ opacity: 0, height: 0, marginTop: 0 }}
+            whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }}
+            onClick={clearNotesAndImage}
+            title="Clears today's notes and uploaded photo"
+            style={{
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 5, width: "100%",
+              border: "none", borderRadius: 6, padding: "6px 0", background: "#4a7c59", color: "#fff",
+              fontSize: 9.5, fontWeight: 800, cursor: "pointer", overflow: "hidden",
+            }}
+          >
+            <CheckCircle2 size={12} /> Done — clear notes & photo
+          </motion.button>
         )}
       </AnimatePresence>
 
-      {/* mood */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 7, borderTop: "1px solid rgba(37,36,34,0.1)", marginTop: "auto" }}>
-        <span style={{ fontSize: 10, fontWeight: 800, color: ts.color || autoTextColor(cardBg) }}>Today's mood</span>
-        <div style={{ display: "flex", gap: 4 }}>
-          {moods.map(([k, emoji, label]) => {
-            const on = todayMood === k;
-            return (
-              <motion.button key={k} type="button" title={label} onClick={() => onSetMood(k)}
-                whileHover={reduce ? undefined : { y: -3, scale: 1.12 }} whileTap={{ scale: 0.85 }}
-                animate={on ? { scale: 1.12, y: -1 } : { scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 420, damping: 18 }}
-                style={{ position: "relative", width: 26, height: 26, borderRadius: "50%", border: "none", cursor: "pointer", fontSize: 14, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center", background: on ? "linear-gradient(135deg, #ffd166, #fca311)" : "rgba(37,36,34,0.07)", boxShadow: on ? "0 4px 12px rgba(252,163,17,0.5)" : "none", filter: on ? "none" : "grayscale(0.6)" }}>
-                {emoji}
-              </motion.button>
-            );
-          })}
+      {/* Today's Mood — replaces the old standalone multi-day "DATE" widget.
+          Only today's mood lives here now, right in the card's own free space. */}
+      <div style={{
+        marginTop: 10, paddingTop: 8, borderTop: "1px solid #f0ece0",
+        display: "flex", alignItems: "center", justifyContent: "space-between",
+      }}>
+        <span style={{ fontSize: labelFontSize, fontWeight: tsWeight, color: ts.color || autoTextColor(cardBg), fontFamily: tsFontFamily }}>Today's Mood :-</span>
+        <div style={{ display: "flex", gap: 5 }}>
+          <MoodBtn active={todayMood === "happy"} onClick={() => onSetMood("happy")} title="Happy"><Smile size={15} /></MoodBtn>
+          <MoodBtn active={todayMood === "neutral"} onClick={() => onSetMood("neutral")} title="Neutral"><Meh size={15} /></MoodBtn>
+          <MoodBtn active={todayMood === "sad"} onClick={() => onSetMood("sad")} title="Sad"><Frown size={15} /></MoodBtn>
         </div>
       </div>
     </div>

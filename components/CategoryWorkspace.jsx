@@ -7,7 +7,6 @@ import { normalizeWater } from "@/components/WaterReminder";
 import GoalsHub from "@/components/GoalsHub";
 import DailyHub from "@/components/DailyHub";
 import WaterHub from "@/components/WaterHub";
-import MoneyHub from "@/components/MoneyHub";
 
 /* Desktop category screen — opened from the left sidebar (Goals / Daily Works / Water / Money).
    Top: a plain-language summary line, four stat tiles and a 14-day chart (the "analysis").
@@ -200,9 +199,6 @@ export default function CategoryWorkspace({ cat, state, widgets, panelStyle, onO
 
   // Water also has its own animated screen (WaterHub): pinned Drink Water widget + live analytics.
   if (cat === "water") return <WaterHub state={state} widgets={widgets} panelStyle={panelStyle} onOpenTab={onOpenTab} />;
-
-  // Money has its own redesigned screen (MoneyHub): balance card, overview chart, add-money widget, analysis.
-  if (cat === "money") return <MoneyHub state={state} widgets={widgets} panelStyle={panelStyle} onOpenTab={onOpenTab} />;
 
   const Icon = model.icon;
   const btn = {
