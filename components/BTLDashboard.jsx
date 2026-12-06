@@ -30,6 +30,7 @@ import TabletModeFx from "@/components/TabletModeFx";
 import SideAmbientFx from "@/components/SideAmbientFx";
 import MoneyProWidgets from "@/components/MoneyPro";
 import { MoneyManagementView } from "@/components/MoneyHub";
+import MoneyQuickCard from "@/components/MoneyQuickCard";
 import {
   AN, DARK_ROOT_STYLE, DARK_BG_HEX, AnalyticsThemeProvider, useAnalyticsTheme, useAnalyticsDark,
   AnalyticsDecor, AnalyticsThemeToggle, TiltBox, AnCount, BorderBeam, darkSafeColors,
@@ -8191,109 +8192,12 @@ function EarnMoneyNotesCard({ state, update, onOpenEarn, onOpenSpend, onImageFil
   };
 
   return (
-    <div style={{ borderRadius: 8, padding: 7, width: "100%", height: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", ...glassCardStyle(cardBg) }} className="btl-scroll">
-      <div style={{ display: "flex", gap: 6 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: tsWeight, fontSize: labelFontSize, marginBottom: 4, color: ts.color || "#4a7c59", fontFamily: tsFontFamily }}>Earn Money Today :-</div>
-          <div style={{ display: "flex", gap: 4 }}>
-            <input
-              value={state.earnToday} onChange={(e) => update((s) => { s.earnToday = e.target.value; return s; })}
-              onKeyDown={(e) => e.key === "Enter" && onOpenEarn()}
-              type="number" placeholder="₹ amount"
-              style={{ flex: 1, minWidth: 0, fontSize: 10, padding: "4px 6px", borderRadius: 6, border: "1px solid #ddd6c4", outline: "none" }}
-            />
-            <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.92 }} onClick={onOpenEarn} style={{ border: "none", background: "#4a7c59", color: "#fff", borderRadius: 6, padding: "0 8px", cursor: "pointer", fontSize: 9, flexShrink: 0 }}>Add</motion.button>
-          </div>
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: tsWeight, fontSize: labelFontSize, marginBottom: 4, color: ts.color || "#c0392b", fontFamily: tsFontFamily }}>Spend Money Today :-</div>
-          <div style={{ display: "flex", gap: 4 }}>
-            <input
-              value={state.spendToday} onChange={(e) => update((s) => { s.spendToday = e.target.value; return s; })}
-              onKeyDown={(e) => e.key === "Enter" && onOpenSpend()}
-              type="number" placeholder="₹ amount"
-              style={{ flex: 1, minWidth: 0, fontSize: 10, padding: "4px 6px", borderRadius: 6, border: "1px solid #ddd6c4", outline: "none" }}
-            />
-            <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.92 }} onClick={onOpenSpend} style={{ border: "none", background: "#c0392b", color: "#fff", borderRadius: 6, padding: "0 8px", cursor: "pointer", fontSize: 9, flexShrink: 0 }}>Add</motion.button>
-          </div>
-        </div>
-      </div>
-      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-        <textarea
-          value={state.notes} onChange={(e) => {
-            const val = e.target.value;
-            update((s) => {
-              s.notes = val;
-              const day = todayISO();
-              const cur = s.dailyLogs?.[day] || {};
-              s.dailyLogs = { ...(s.dailyLogs || {}), [day]: { ...cur, notes: val } };
-              return s;
-            });
-          }}
-          placeholder="notes"
-          style={{
-            flex: 1, minHeight: 44, maxHeight: 44, fontSize: notesFontSize, padding: 5, borderRadius: 6,
-            border: "1px solid #ddd6c4", outline: "none", resize: "none",
-            fontFamily: tsFontFamily, fontWeight: ts.bold ? 700 : undefined, color: ts.color || undefined,
-          }}
-        />
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
-          <div
-            onClick={() => fileRef.current?.click()}
-            onDragOver={(e) => { e.preventDefault(); setDashDragOver(true); }}
-            onDragLeave={() => setDashDragOver(false)}
-            onDrop={(e) => {
-              e.preventDefault(); setDashDragOver(false);
-              const file = e.dataTransfer.files?.[0];
-              if (file) onImageDrop(file);
-            }}
-            style={{
-              width: 44, height: 44, borderRadius: 6, cursor: "pointer",
-              border: `1px dashed ${dashDragOver ? "#4a7c59" : "#ddd6c4"}`,
-              background: dashDragOver ? "rgba(74,124,89,0.12)" : undefined,
-              display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
-            }}
-          >
-            {state.uploadedImage
-              ? <img src={state.uploadedImage} alt="upload" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              : <ImageIcon size={16} color="#c9c2ac" />}
-          </div>
-          <Oval className="btl-oval-btn" onClick={() => fileRef.current?.click()} style={{ cursor: "pointer", fontSize: 8, padding: "2px 6px" }}>image Uplode</Oval>
-          <input ref={fileRef} type="file" accept="image/*" onChange={onImageFile} style={{ display: "none" }} />
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {(state.notes || state.uploadedImage) && (
-          <motion.button
-            initial={{ opacity: 0, height: 0, marginTop: 0 }} animate={{ opacity: 1, height: "auto", marginTop: 6 }} exit={{ opacity: 0, height: 0, marginTop: 0 }}
-            whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }}
-            onClick={clearNotesAndImage}
-            title="Clears today's notes and uploaded photo"
-            style={{
-              display: "flex", alignItems: "center", justifyContent: "center", gap: 5, width: "100%",
-              border: "none", borderRadius: 6, padding: "6px 0", background: "#4a7c59", color: "#fff",
-              fontSize: 9.5, fontWeight: 800, cursor: "pointer", overflow: "hidden",
-            }}
-          >
-            <CheckCircle2 size={12} /> Done — clear notes & photo
-          </motion.button>
-        )}
-      </AnimatePresence>
-
-      {/* Today's Mood — replaces the old standalone multi-day "DATE" widget.
-          Only today's mood lives here now, right in the card's own free space. */}
-      <div style={{
-        marginTop: 10, paddingTop: 8, borderTop: "1px solid #f0ece0",
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-      }}>
-        <span style={{ fontSize: labelFontSize, fontWeight: tsWeight, color: ts.color || autoTextColor(cardBg), fontFamily: tsFontFamily }}>Today's Mood :-</span>
-        <div style={{ display: "flex", gap: 5 }}>
-          <MoodBtn active={todayMood === "happy"} onClick={() => onSetMood("happy")} title="Happy"><Smile size={15} /></MoodBtn>
-          <MoodBtn active={todayMood === "neutral"} onClick={() => onSetMood("neutral")} title="Neutral"><Meh size={15} /></MoodBtn>
-          <MoodBtn active={todayMood === "sad"} onClick={() => onSetMood("sad")} title="Sad"><Frown size={15} /></MoodBtn>
-        </div>
-      </div>
+    <div style={{ borderRadius: 10, padding: 8, width: "100%", height: "100%", overflow: "hidden", boxSizing: "border-box", display: "flex", flexDirection: "column", fontFamily: tsFontFamily, fontWeight: ts.bold ? 800 : undefined, ...glassCardStyle(cardBg) }}>
+      <MoneyQuickCard
+        state={state} update={update} onOpenEarn={onOpenEarn} onOpenSpend={onOpenSpend}
+        onImageFile={onImageFile} onImageDrop={onImageDrop} fileRef={fileRef}
+        todayMood={todayMood} onSetMood={onSetMood} textColor={ts.color || autoTextColor(cardBg)}
+      />
     </div>
   );
 }

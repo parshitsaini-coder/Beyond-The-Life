@@ -1,5 +1,16 @@
 # BTL — Real Google OAuth (Firebase) + Vercel hosting
 
+## 💸 Dashboard "Earn / Spend Money" widget — full upgrade (this update)
+Dashboard ka marked Earn/Spend widget ab naye smart UI me hai: `components/MoneyQuickCard.jsx` (new). `EarnMoneyNotesCard` (BTLDashboard.jsx) ab sirf outer glass card + ye component render karta hai.
+
+- Sliding Earn | Spend switch (accent colour poore card me badalta hai), "today net" chip.
+- Glowing amount field + ✕ clear, Enter se Add, +100 / +500 / +1000 quick chips, Add button par sheen + ripple.
+- Live today strip: Earned / Spent count-up + last 7 days mini bars (`moneyHistory` se).
+- Entry save hone par floating "+₹ / −₹" burst (totals badhne par).
+- Notes, photo tile (drag-drop, ✕ se hatao), "Done" button, animated mood picker.
+- Popup flow, state fields (`earnToday`, `spendToday`, `notes`, `uploadedImage`, `moodLog`) aur saving pehle jaisi. Expand karne par content auto-scale hota hai.
+- No new dependency, reduced-motion respected.
+
 ## 💰 Money tab + Money Management — full redesign (this update)
 Sidebar → Money ab naya animated screen hai: `components/MoneyHub.jsx` (new). `CategoryWorkspace.jsx` me 1-line hook (`cat === "money"`), `BTLDashboard.jsx` me sirf `update` + `onImageFile` props pass kiye gaye.
 
