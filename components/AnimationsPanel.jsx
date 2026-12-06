@@ -1,6 +1,8 @@
 "use client";
+import { Component } from "react";
 import { motion } from "framer-motion";
-import { Zap, PanelLeft, BarChart3, Waves, LayoutGrid, RotateCcw } from "lucide-react";
+import { Sparkles, CalendarClock, BarChart3, Waves, LayoutGrid, Settings } from "lucide-react";
+const Zap = Sparkles, PanelLeft = CalendarClock, RotateCcw = Settings;
 import { useAnimOffList, useAnimPrefsActions } from "@/lib/animPrefs";
 
 /* Setting → Animations: master switch + one switch per area + one per widget.
@@ -62,7 +64,22 @@ function Group({ title, children, right }) {
   );
 }
 
-export default function AnimationsPanel({ widgets = [] }) {
+/* Local safety net: if this panel ever throws it must not blank the whole dashboard. */
+class PanelBoundary extends Component {
+  constructor(p) { super(p); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  componentDidCatch(err) { console.error("Animations panel crashed:", err); }
+  render() {
+    if (this.state.err) return <div style={{ fontSize: 11, color: "#8a8579", padding: 12 }}>Animations panel could not load: {String(this.state.err?.message || this.state.err)}</div>;
+    return this.props.children;
+  }
+}
+
+export default function AnimationsPanel(props) {
+  return <PanelBoundary><AnimationsPanelInner {...props} /></PanelBoundary>;
+}
+
+function AnimationsPanelInner({ widgets = [] }) {
   const list = useAnimOffList();
   const { setOff, setMany, reset } = useAnimPrefsActions();
   const masterOn = !list.includes("all");

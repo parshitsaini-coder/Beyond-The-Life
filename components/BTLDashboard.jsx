@@ -17584,8 +17584,8 @@ class BTLErrorBoundary extends Component {
     super(props);
     this.state = { hasError: false };
   }
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: String(error?.message || error || "") };
   }
   componentDidCatch(error, info) {
     console.error("BTL dashboard crashed:", error, info);
@@ -17602,6 +17602,7 @@ class BTLErrorBoundary extends Component {
           <div style={{ fontSize: 11, color: "#8a8579", maxWidth: 320 }}>
             A part of the dashboard hit an unexpected error. Your data is safe — tap below to reload this view.
           </div>
+          {this.state.message && <div style={{ fontSize: 10, color: "#b0a994", maxWidth: 420, wordBreak: "break-word" }}>Error: {this.state.message}</div>}
           <button
             onClick={() => this.setState({ hasError: false })}
             style={{ border: "none", background: C.dark, color: "#fff", borderRadius: 999, padding: "8px 18px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
