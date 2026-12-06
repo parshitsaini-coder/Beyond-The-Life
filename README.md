@@ -1,5 +1,16 @@
 # BTL — Real Google OAuth (Firebase) + Vercel hosting
 
+## 🎯 Goals tab — full upgrade (this update)
+Sidebar → Goals ab ek naya animated screen hai: `components/GoalsHub.jsx` (new). `CategoryWorkspace.jsx` me sirf 1 line ka hook hai (`cat === "goals"`), baaki tabs (Daily Works / Water / Money) pehle jaise hain.
+
+- Hero card: animated progress ring, count-up numbers, Daily/Extry bars, flame streak badge, 100% par burst effect.
+- 4 stat tiles: 3D tilt (vanilla-tilt) + sparklines + count-up.
+- Analytics: 6 views (14 days, Trends, Heatmap, Weekdays, Streaks, Balance) with sliding-pill switcher and animated charts.
+- 4 insight cards: Perfect days, This week vs last, Best day, Top streak.
+- Daily / Extry checklists: same real widgets (saving unchanged), ab animated frames me, "Both / Daily / Extry" switcher ke saath.
+- Life Big Goals + Life Rules: naye board cards (tilt, glow, shield rows).
+- No new npm dependency, state schema unchanged.
+
 ## 🎉 Ribbon celebration when Daily Goals + Time Table both hit 100% (this update)
 Per your screenshot markup (circles around Daily Goals and the Time Table
 widget, with arrows sweeping up from the left and right): finishing every

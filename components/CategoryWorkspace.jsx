@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { Target, CalendarClock, Droplets, Wallet, ArrowUpCircle, ArrowDownCircle, ChevronRight, Flame } from "lucide-react";
 import { normalizeWater } from "@/components/WaterReminder";
+import GoalsHub from "@/components/GoalsHub";
 
 /* Desktop category screen — opened from the left sidebar (Goals / Daily Works / Water / Money).
    Top: a plain-language summary line, four stat tiles and a 14-day chart (the "analysis").
@@ -188,6 +189,9 @@ export default function CategoryWorkspace({ cat, state, widgets, panelStyle, onO
       widgets: [["earnMoney", 560], ["analyticsSummary", 330]],
     };
   }, [cat, state]);
+
+  // Goals tab has its own fully animated screen (GoalsHub); other categories keep the layout below.
+  if (cat === "goals") return <GoalsHub state={state} widgets={widgets} panelStyle={panelStyle} onOpenTab={onOpenTab} />;
 
   const Icon = model.icon;
   const btn = {
