@@ -16,7 +16,7 @@ import {
   ArrowLeftRight, Droplets, Tablet,
 } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ComposedChart, Bar, Area, Legend, PieChart, Pie, Cell } from "recharts";
-import { motion, AnimatePresence, Reorder, animate, useDragControls, useMotionValue, useSpring } from "framer-motion";
+import { motion, AnimatePresence, Reorder, animate, useDragControls, useMotionValue, useSpring, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
 import { useAuth, signOutUser, signInWithGoogle } from "@/lib/AuthContext";
 import { loadStateFromFirestore, saveStateToFirestore } from "@/lib/btlStorage";
@@ -1327,6 +1327,119 @@ function Oval({ children, style, onClick, ...rest }) {
       }}
     >
       {children}
+    </motion.div>
+  );
+}
+
+/* ================= Header money chips + nav pills (this update) =================
+   Replaces the long "Total Earn Money life :- ₹0" text pills and the flat memor / life story /
+   fitness ovals with glass-gradient chips: an icon badge, a small caps label, and a big
+   count-up value for the money; gradient pills with an icon chip, hover shine sweep, icon
+   wiggle and a soft staggered glow for the three navigation buttons. Colours adapt to a dark
+   or light dashboard; idle loops stop for prefers-reduced-motion. */
+function shadeHex(hex, amt) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const f = (v) => Math.max(0, Math.min(255, Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt))));
+  return "#" + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+
+function MoneyChip({ kind, value, delay = 0 }) {
+  const dt = useContext(DashboardThemeCtx);
+  const reduce = useReducedMotion();
+  const dark = hexLuminance(dt.bg) < 0.5;
+  const earn = kind === "earn";
+  const accent = earn ? "#2fb36d" : "#e5484d";
+  const ink = earn ? (dark ? "#7be4a9" : "#2a6a45") : (dark ? "#ff9b94" : "#8b1a1a");
+  const Icon = earn ? TrendingUp : TrendingDown;
+  return (
+    <motion.div
+      className="btl-hdpill btl-moneychip"
+      title="Coming soon"
+      initial={{ opacity: 0, x: -14, scale: 0.94 }}
+      animate={{ opacity: 1, x: 0, scale: 1 }}
+      whileHover={{ y: -2, scale: 1.025 }}
+      transition={{ type: "spring", stiffness: 300, damping: 24, delay }}
+      style={{
+        position: "relative", overflow: "hidden", display: "flex", alignItems: "center", gap: 8,
+        padding: "5px 14px 6px 6px", borderRadius: 14, cursor: "default", minWidth: 0,
+        background: `linear-gradient(135deg, ${hexToRgba(accent, dark ? 0.24 : 0.16)}, ${hexToRgba(accent, dark ? 0.07 : 0.05)})`,
+        border: `1px solid ${hexToRgba(accent, 0.55)}`,
+        boxShadow: `0 4px 14px ${hexToRgba(accent, dark ? 0.16 : 0.12)}, inset 0 1px 0 rgba(255,255,255,${dark ? 0.12 : 0.5})`,
+      }}
+    >
+      <motion.span
+        aria-hidden
+        animate={reduce ? undefined : { boxShadow: [`0 0 0 0 ${hexToRgba(accent, 0.55)}`, `0 0 0 7px ${hexToRgba(accent, 0)}`] }}
+        transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut", delay: delay + 0.6 }}
+        style={{
+          flexShrink: 0, width: 26, height: 26, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
+          background: `linear-gradient(135deg, ${shadeHex(accent, 0.18)}, ${shadeHex(accent, -0.28)})`, color: "#fff",
+        }}
+      >
+        <motion.span
+          style={{ display: "flex" }}
+          animate={reduce ? undefined : { y: earn ? [0, -1.8, 0] : [0, 1.8, 0] }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut", delay }}
+        >
+          <Icon size={14} strokeWidth={2.6} />
+        </motion.span>
+      </motion.span>
+      <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.05, minWidth: 0 }}>
+        <span style={{ fontSize: 8, fontWeight: 800, letterSpacing: 0.7, textTransform: "uppercase", color: ink, opacity: 0.85, whiteSpace: "nowrap" }}>
+          {earn ? "Total Earn" : "Total Spend"} · Life
+        </span>
+        <span style={{ fontSize: 16, fontWeight: 900, color: ink, fontVariantNumeric: "tabular-nums", letterSpacing: -0.2, marginTop: 2 }}>
+          ₹<CountUp value={Number(value) || 0} grouped duration={1.1} />
+        </span>
+      </span>
+      {/* thin travelling light along the bottom edge */}
+      <span aria-hidden className="btl-chip-meter" style={{ background: `linear-gradient(90deg, transparent, ${accent}, transparent)`, animationDelay: `${delay}s` }} />
+    </motion.div>
+  );
+}
+
+function NavPill({ icon: Icon, label, color, textColor = "#fff", onClick, disabled = false, delay = 0 }) {
+  const reduce = useReducedMotion();
+  const onKey = (e) => { if (!disabled && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick && onClick(); } };
+  return (
+    <motion.div
+      className={"btl-hdpill" + (disabled ? "" : " btl-oval-btn")}
+      role={disabled ? undefined : "button"} tabIndex={disabled ? -1 : 0} aria-label={label} aria-disabled={disabled || undefined}
+      title={disabled ? "Coming soon" : label}
+      onClick={disabled ? undefined : onClick} onKeyDown={onKey}
+      initial={{ opacity: 0, y: -10, scale: 0.9 }}
+      animate={reduce || disabled
+        ? { opacity: disabled ? 0.6 : 1, y: 0, scale: 1 }
+        : { opacity: 1, y: 0, scale: 1, boxShadow: [`0 2px 8px ${hexToRgba(color, 0.25)}`, `0 4px 18px ${hexToRgba(color, 0.55)}`, `0 2px 8px ${hexToRgba(color, 0.25)}`] }}
+      whileHover={disabled ? undefined : "hover"}
+      whileTap={disabled ? undefined : { scale: 0.95 }}
+      variants={{ hover: { y: -2.5, scale: 1.05 } }}
+      transition={{
+        type: "spring", stiffness: 380, damping: 22, delay,
+        boxShadow: { duration: 3.6, repeat: Infinity, ease: "easeInOut", delay: delay + 1 },
+      }}
+      style={{
+        position: "relative", overflow: "hidden", display: "inline-flex", alignItems: "center", gap: 6,
+        padding: "3px 13px 3px 4px", borderRadius: 999, fontSize: 12.5, fontWeight: 800, letterSpacing: 0.1, whiteSpace: "nowrap",
+        color: textColor, cursor: disabled ? "not-allowed" : "pointer", userSelect: "none",
+        background: disabled ? "rgba(128,128,128,0.18)" : `linear-gradient(135deg, ${shadeHex(color, 0.22)} 0%, ${color} 55%, ${shadeHex(color, -0.16)} 100%)`,
+        border: `1px solid ${disabled ? "rgba(128,128,128,0.4)" : shadeHex(color, -0.12)}`,
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 8px ${hexToRgba(color, 0.25)}`,
+      }}
+    >
+      <motion.span
+        aria-hidden
+        variants={{ hover: { rotate: [0, -16, 12, -6, 0], scale: [1, 1.15, 1], transition: { duration: 0.55 } } }}
+        style={{
+          width: 20, height: 20, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+          background: "rgba(255,255,255,0.26)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.25)",
+        }}
+      >
+        <Icon size={11.5} strokeWidth={2.5} />
+      </motion.span>
+      {label}
     </motion.div>
   );
 }
@@ -7506,7 +7619,7 @@ function daysAgoISO(n) {
 
 /* Animated count-up used across the widgets below for a "ticking" dashboard feel
    instead of numbers just snapping into place on mount / filter change. */
-function CountUp({ value, decimals = 0, duration = 0.9 }) {
+function CountUp({ value, decimals = 0, duration = 0.9, grouped = false }) {
   const [display, setDisplay] = useState(value);
   const prevRef = useRef(value);
   useEffect(() => {
@@ -7521,6 +7634,7 @@ function CountUp({ value, decimals = 0, duration = 0.9 }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value, duration]);
+  if (grouped) return <>{Number(display.toFixed(decimals)).toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}</>;
   return <>{display.toFixed(decimals)}</>;
 }
 
@@ -16736,6 +16850,25 @@ function BTLDashboardInner() {
         .btl-mood-btn:hover { transform: scale(1.18); }
         .btl-oval-btn { transition: transform 100ms ease, box-shadow 150ms ease; }
         .btl-oval-btn:active { transform: scale(0.94); }
+        /* ---- Focus Mode layout (this update) ---- */
+        .btl-focus-scroll { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border-radius: 10px; }
+        .btl-focus-grid {
+          display: grid; gap: 12px; min-height: 100%; box-sizing: border-box;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+          grid-auto-rows: minmax(380px, 1fr);
+        }
+        .btl-focus-cell { display: flex; min-width: 0; min-height: 0; }
+        /* ---- Header chips / nav pills (this update): shine sweep on hover + travelling meter ---- */
+        .btl-hdpill::after {
+          content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; pointer-events: none;
+          background: linear-gradient(100deg, transparent, rgba(255,255,255,0.5), transparent);
+          transform: translateX(-220%) skewX(-20deg);
+        }
+        .btl-hdpill:hover::after { animation: btlPillShine 720ms ease forwards; }
+        @keyframes btlPillShine { to { transform: translateX(480%) skewX(-20deg); } }
+        .btl-chip-meter { position: absolute; left: 0; bottom: 0; height: 2px; width: 45%; opacity: 0.9; animation: btlChipMeter 3.6s ease-in-out infinite; }
+        @keyframes btlChipMeter { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+        html[data-btl-scrolling="1"] .btl-chip-meter { animation-play-state: paused; }
         .life-story-editable:empty:before { content: attr(data-placeholder); color: #c9c4b3; font-style: italic; }
         .life-story-editable [data-story-chip] { transition: transform 120ms ease; }
         .life-story-editable [data-story-chip]:hover { transform: scale(1.25); }
@@ -17307,24 +17440,14 @@ function BTLDashboardInner() {
               />
               <Oval style={{ background: C.dark, color: C.bg, borderColor: C.dark, fontSize: 16, fontWeight: 900, position: "relative" }}>Byound The Life</Oval>
             </motion.div>
-            <Oval title="Coming soon" style={{ opacity: 0.55, cursor: "not-allowed" }}>Goals</Oval>
-            <div className="btl-hd-money" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <Oval title="Coming soon" style={{ cursor: "not-allowed", justifyContent: "flex-start", background: hexToRgba("#4a7c59", 0.16), borderColor: "#4a7c59", color: "#4a7c59" }}>
-                Total Earn Money life :-&nbsp;
-                <span style={{ fontWeight: 900, color: "#4a7c59", background: "#4a7c5930", padding: "2px 9px", borderRadius: 999, marginLeft: 4 }}>
-                  ₹{state.totalEarnLife.toFixed(0)}
-                </span>
-              </Oval>
-              <Oval title="Coming soon" style={{ cursor: "not-allowed", justifyContent: "flex-start", background: hexToRgba("#8b0000", 0.16), borderColor: "#8b0000", color: "#8b0000" }}>
-                Total Spend Money life :-&nbsp;
-                <span style={{ fontWeight: 900, color: "#8b0000", background: "#8b000030", padding: "2px 9px", borderRadius: 999, marginLeft: 4 }}>
-                  ₹{(state.totalSpendLife || 0).toFixed(0)}
-                </span>
-              </Oval>
+            <NavPill icon={Lock} label="Goals" color="#8b8b8b" textColor={dashTheme.text} disabled delay={0.05} />
+            <div className="btl-hd-money" style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <MoneyChip kind="earn" value={state.totalEarnLife} delay={0.1} />
+              <MoneyChip kind="spend" value={state.totalSpendLife || 0} delay={0.18} />
             </div>
-            <Oval className="btl-oval-btn" onClick={() => setMemOpen(true)} style={{ cursor: "pointer", background: C.blue, borderColor: C.blue, color: C.dark }}><BookOpen size={11} style={{ marginRight: 4 }} />memor</Oval>
-            <Oval className="btl-oval-btn" onClick={() => setTab("lifeStory")} style={{ cursor: "pointer", background: "#b083f0", borderColor: "#b083f0", color: "#fff" }}><Pencil size={11} style={{ marginRight: 4 }} />life story</Oval>
-            <Oval className="btl-oval-btn" onClick={() => setTab("fitness")} style={{ cursor: "pointer", background: "#e85d4c", borderColor: "#e85d4c", color: "#fff" }}><Dumbbell size={11} style={{ marginRight: 4 }} />fitness</Oval>
+            <NavPill icon={BookOpen} label="memor" color={C.blue} textColor={C.dark} onClick={() => setMemOpen(true)} delay={0.25} />
+            <NavPill icon={Pencil} label="life story" color="#b083f0" onClick={() => setTab("lifeStory")} delay={0.32} />
+            <NavPill icon={Dumbbell} label="fitness" color="#e85d4c" onClick={() => setTab("fitness")} delay={0.39} />
             <div className="btl-hd-icons" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <GlowIconButton icon={Target} label="Focus Mode" active={focusMode} color={C.accent} onClick={() => setFocusMode((v) => !v)} />
               <GlowIconButton icon={Sparkles} label="Share Journey" color="#b083f0" onClick={() => setShowShare(true)} />
@@ -17386,19 +17509,26 @@ function BTLDashboardInner() {
               ...(fm.bg ? glassCardStyle(fm.bg, fm.border) : null),
             }}>
               {/* ---------- FOCUS MODE ---------- */}
-              <Oval style={{ display: "block", width: "fit-content", margin: "0 auto 8px", background: C.accent, color: "#fff", borderColor: C.accent, fontSize: 12, flexShrink: 0 }}>
+              <Oval style={{ display: "block", width: "fit-content", maxWidth: "100%", margin: "0 auto 8px", background: C.accent, color: "#fff", borderColor: C.accent, fontSize: 12, flexShrink: 0, whiteSpace: "normal", textAlign: "center", lineHeight: 1.25, boxSizing: "border-box" }}>
                 FOCUS MODE — TODAY'S REMAINING GOALS
               </Oval>
               <FocusModeNowBanner items={state.timeTable} accent={C.accent} fm={fm} />
-              <div style={{ display: "flex", gap: 12, flex: 1, minHeight: 0, flexWrap: "wrap" }}>
-                <div style={{ flex: "1 1 240px", minWidth: 220, display: "flex" }}>
-                  <GoalChecklist title="Daily Goals" items={state.dailyGoals.filter((g) => !g.done)} onToggle={toggleGoal("dailyGoals")} onAdd={addGoal("dailyGoals")} onRemove={removeGoal("dailyGoals")} onToggleSubtask={toggleSubtask("dailyGoals")} onAddSubtask={addSubtask("dailyGoals")} onSetIcon={setGoalIcon("dailyGoals")} onSetStreakEnabled={setGoalStreakEnabled("dailyGoals")} listKey="daily" dailyLogs={state.dailyLogs} accent={C.accent} cardBg={theme.widgets.dailyGoals?.bg} />
-                </div>
-                <div style={{ flex: "1 1 240px", minWidth: 220, display: "flex" }}>
-                  <GoalChecklist title="Extry Goals" items={state.extryGoals.filter((g) => !g.done)} onToggle={toggleGoal("extryGoals")} onAdd={addGoal("extryGoals")} onRemove={removeGoal("extryGoals")} onToggleSubtask={toggleSubtask("extryGoals")} onAddSubtask={addSubtask("extryGoals")} onSetIcon={setGoalIcon("extryGoals")} onSetStreakEnabled={setGoalStreakEnabled("extryGoals")} listKey="extry" dailyLogs={state.dailyLogs} accent={C.blue} cardBg={theme.widgets.extryGoals?.bg} />
-                </div>
-                <div style={{ flex: "1 1 240px", minWidth: 220, display: "flex" }}>
-                  <TimeTable items={(state.timeTable || []).filter((t) => !t.done)} onToggle={toggleTimeItem} onAdd={addTimeItem} onRemove={removeTimeItem} onReschedule={rescheduleTimeItem} onToggleRecurring={toggleTimeRecurring} accent={C.accent} cardBg={theme.widgets.timeTable?.bg} streak={state.widgetStreaks?.timeTable || 0} history={state.widgetHistory?.timeTable || {}} />
+              {/* Focus layout (this update): a CSS grid gives every column a DEFINITE height, so
+                  Daily / Extry / Time Table fill the screen in one row when there is room and
+                  simply stack (each at least ~380px tall) — with the whole area scrolling — on
+                  narrow tablets / phones. The old flex-wrap had no definite height once it wrapped,
+                  so the widgets got clipped. */}
+              <div className="btl-focus-scroll btl-scroll">
+                <div className="btl-focus-grid">
+                  <motion.div className="btl-focus-cell" initial={{ opacity: 0, y: 22, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 24, delay: 0.08 + 0 * 0.07 }}>
+                    <GoalChecklist title="Daily Goals" items={state.dailyGoals.filter((g) => !g.done)} onToggle={toggleGoal("dailyGoals")} onAdd={addGoal("dailyGoals")} onRemove={removeGoal("dailyGoals")} onToggleSubtask={toggleSubtask("dailyGoals")} onAddSubtask={addSubtask("dailyGoals")} onSetIcon={setGoalIcon("dailyGoals")} onSetStreakEnabled={setGoalStreakEnabled("dailyGoals")} listKey="daily" dailyLogs={state.dailyLogs} accent={C.accent} cardBg={theme.widgets.dailyGoals?.bg} />
+                  </motion.div>
+                  <motion.div className="btl-focus-cell" initial={{ opacity: 0, y: 22, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 24, delay: 0.08 + 1 * 0.07 }}>
+                    <GoalChecklist title="Extry Goals" items={state.extryGoals.filter((g) => !g.done)} onToggle={toggleGoal("extryGoals")} onAdd={addGoal("extryGoals")} onRemove={removeGoal("extryGoals")} onToggleSubtask={toggleSubtask("extryGoals")} onAddSubtask={addSubtask("extryGoals")} onSetIcon={setGoalIcon("extryGoals")} onSetStreakEnabled={setGoalStreakEnabled("extryGoals")} listKey="extry" dailyLogs={state.dailyLogs} accent={C.blue} cardBg={theme.widgets.extryGoals?.bg} />
+                  </motion.div>
+                  <motion.div className="btl-focus-cell" initial={{ opacity: 0, y: 22, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 24, delay: 0.08 + 2 * 0.07 }}>
+                    <TimeTable items={(state.timeTable || []).filter((t) => !t.done)} onToggle={toggleTimeItem} onAdd={addTimeItem} onRemove={removeTimeItem} onReschedule={rescheduleTimeItem} onToggleRecurring={toggleTimeRecurring} accent={C.accent} cardBg={theme.widgets.timeTable?.bg} streak={state.widgetStreaks?.timeTable || 0} history={state.widgetHistory?.timeTable || {}} />
+                  </motion.div>
                 </div>
               </div>
               {state.dailyGoals.filter((g) => !g.done).length === 0 && state.extryGoals.filter((g) => !g.done).length === 0 && (state.timeTable || []).filter((t) => !t.done).length === 0 && (
