@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
-  motion, AnimatePresence, animate,
+  motion, AnimatePresence, LayoutGroup,
   useMotionValue, useSpring, useTransform, useReducedMotion,
 } from "framer-motion";
 import {
@@ -10,476 +10,529 @@ import {
   Dumbbell, BookOpen, BarChart3, Users, Settings, LogOut,
 } from "lucide-react";
 
-/* Desktop-only left rail — "liquid glass pro" edition.
+/* Desktop left rail — "liquid glass" edition.
 
-   Same contract as before: it owns no data. BTLDashboard passes `active`, `onSelect`
-   and the friend-request badge and decides what every id does.
+   - Dark frosted glass body, rotating conic edge-glow, drifting aurora + light sweep.
+   - Every item has its own accent colour; the active one gets a shared-layout glass tile
+     + glowing lamp that glides between items.
+   - Dock-style magnetism: icons swell as the cursor approaches.
+   - Per-icon hover micro-animation, spotlight that follows the cursor.
+   - HOLD an item for 3 s: a ring charges around it, then a label bursts out
+     (blur-in, per-letter reveal, shimmer, sparkles). Release = label lingers briefly, then leaves.
+     A normal tap/click still just navigates (the click after a completed hold is swallowed).
+   - Keyboard focus also reveals the label. prefers-reduced-motion = no loops, no blur, no magnetism.
 
-   What's new
-   - Dark liquid glass (NO blur anywhere — app rule): tinted fill + sheen + rim, a slowly
-     orbiting glow border, a breathing outer glow, drifting light motes, a light sweep and
-     a pointer-following spotlight.
-   - Dock magnification: icons grow smoothly as the pointer comes near (spring).
-   - Every item has its own accent colour + its own hover icon animation.
-   - Active item = tinted glass pill that slides between items (shared layoutId spring).
-   - PRESS & HOLD 3 SECONDS on any item: a ring fills around it, then its NAME flies out
-     in an animated glass capsule (letters stagger in, shine sweep, burst ring).
-     A normal click still just navigates; a completed hold does NOT navigate.
-   - Keyboard focus shows the name at once (nobody can "hold" a key) — accessibility.
-   - prefers-reduced-motion: loops + magnify off, label just fades. */
+   Props / exports are unchanged: BTLDashboard passes `active`, `onSelect`, `friendBadge`. */
 
 export const SIDEBAR_ITEMS = [
-  { id: "overview", label: "Overview", icon: LayoutGrid, group: "main", accent: "#8ab4ff" },
-  { id: "goals", label: "Goals", icon: Target, group: "main", accent: "#ffb347" },
-  { id: "daily", label: "Daily Works", icon: CalendarClock, group: "main", accent: "#6ff0c4" },
-  { id: "water", label: "Water", icon: Droplets, group: "main", accent: "#5cc8ff" },
-  { id: "money", label: "Money", icon: Wallet, group: "main", accent: "#7dff9a" },
-  { id: "fitness", label: "Fitness", icon: Dumbbell, group: "more", accent: "#ff7a6b" },
-  { id: "lifeStory", label: "Life Story", icon: BookOpen, group: "more", accent: "#c79bff" },
-  { id: "analytics", label: "Analytics", icon: BarChart3, group: "more", accent: "#ffe066" },
-  { id: "friends", label: "Friends", icon: Users, group: "more", accent: "#ff8fd1" },
+  { id: "overview", label: "Overview", icon: LayoutGrid, group: "main", accent: "#9ecbff" },
+  { id: "goals", label: "Goals", icon: Target, group: "main", accent: "#ffb340" },
+  { id: "daily", label: "Daily Works", icon: CalendarClock, group: "main", accent: "#ff7a7a" },
+  { id: "water", label: "Water", icon: Droplets, group: "main", accent: "#4dd0ff" },
+  { id: "money", label: "Money", icon: Wallet, group: "main", accent: "#3ddc97" },
+  { id: "fitness", label: "Fitness", icon: Dumbbell, group: "more", accent: "#ff8a3d" },
+  { id: "lifeStory", label: "Life Story", icon: BookOpen, group: "more", accent: "#c58bff" },
+  { id: "analytics", label: "Analytics", icon: BarChart3, group: "more", accent: "#5eead4" },
+  { id: "friends", label: "Friends", icon: Users, group: "more", accent: "#ff7ad9" },
 ];
-const SETTINGS_ITEM = { id: "settings", label: "Settings", icon: Settings, accent: "#cfd6e4" };
+const SETTINGS_ITEM = { id: "settings", label: "Settings", icon: Settings, accent: "#cbd5e1" };
 const LOGOUT_ITEM = { id: "logout", label: "Sign out", icon: LogOut, accent: "#ff6b6b" };
 
-const HOLD_MS = 3000;          // press-and-hold time before the name appears
-const LABEL_LINGER_MS = 1300;  // how long the name stays after you let go
-
-/* One distinctive hover motion per icon (keyframes, played once per hover). */
-const ICON_HOVER = {
-  overview: { rotate: [0, 90], scale: [1, 1.12, 1] },
-  goals: { scale: [1, 1.3, 0.92, 1.12, 1] },
-  daily: { rotate: [0, -14, 12, -8, 0] },
-  water: { y: [0, -5, 1.5, -2, 0], scale: [1, 1.08, 0.96, 1] },
-  money: { rotateY: [0, 360] },
-  fitness: { rotate: [0, -22, 18, -10, 0] },
-  lifeStory: { rotateY: [0, -50, 0], scale: [1, 1.12, 1] },
-  analytics: { scaleY: [1, 1.28, 0.9, 1.08, 1] },
-  friends: { scaleX: [1, 1.2, 0.95, 1], y: [0, -2, 0] },
-  settings: { rotate: [0, 180] },
-  logout: { x: [0, 4, -1, 2, 0] },
-};
-
+const HOLD_MS = 3000;
+const LINGER_MS = 1500;
 const EASE_OUT = [0.23, 1, 0.32, 1];
 
-const SB_CSS = `
-@property --sb-ang { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+/* Per-icon hover choreography (children of the button inherit the "hover" variant). */
+const T = { duration: 0.6, ease: EASE_OUT };
+const ICON_HOVER = {
+  overview: { rotate: 90, scale: 1.12, transition: T },
+  goals: { scale: [1, 1.25, 0.95, 1.1], rotate: [0, -14, 10, 0], transition: T },
+  daily: { rotate: [0, -16, 13, -8, 0], transition: T },
+  water: { y: [0, -5, 1, 0], scale: [1, 1.1, 0.95, 1], transition: T },
+  money: { rotateY: 360, scale: 1.1, transition: { duration: 0.7, ease: EASE_OUT } },
+  fitness: { rotate: [0, -28, 16, -8, 0], y: [0, -1, 0], transition: T },
+  lifeStory: { rotateY: [0, -40, 0], scale: 1.12, transition: T },
+  analytics: { scaleY: [1, 1.22, 0.92, 1.08], transition: T },
+  friends: { x: [0, -2, 2, 0], scale: 1.14, transition: T },
+  settings: { rotate: 120, transition: { type: "spring", stiffness: 140, damping: 12 } },
+  logout: { x: [0, 5, 0], transition: { duration: 0.5, ease: EASE_OUT } },
+};
 
-.btl-sb-rail { position: relative; isolation: isolate; }
-.btl-sb-rail::-webkit-scrollbar { display: none; }
-@media (max-height: 700px) { .btl-sb-rail { overflow-y: auto; scrollbar-width: none; } }
-
-/* orbiting glow border */
-.btl-sb-rail::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3;
-  background: conic-gradient(from var(--sb-ang), transparent 0 52%, rgba(255,190,90,.0) 52%, rgba(255,190,90,.95) 70%, rgba(125,225,255,.95) 84%, rgba(199,155,255,.7) 92%, transparent 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: sbSpin 7s linear infinite;
-}
-@keyframes sbSpin { to { --sb-ang: 360deg; } }
-
-/* breathing outer glow */
-.btl-sb-rail { animation: sbBreath 5s ease-in-out infinite; }
-@keyframes sbBreath {
-  0%, 100% { box-shadow: 0 18px 40px rgba(0,0,0,.45), 0 0 22px rgba(255,170,70,.10), 0 0 40px rgba(110,200,255,.06), inset 0 1px 0 rgba(255,255,255,.30), inset 0 0 0 1px rgba(255,255,255,.12); }
-  50%      { box-shadow: 0 18px 40px rgba(0,0,0,.45), 0 0 34px rgba(255,170,70,.22), 0 0 64px rgba(110,200,255,.14), inset 0 1px 0 rgba(255,255,255,.38), inset 0 0 0 1px rgba(255,255,255,.18); }
-}
-
-/* pointer spotlight */
-.btl-sb-spot {
-  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0; opacity: 0;
-  background: radial-gradient(130px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.16), rgba(255,255,255,.05) 45%, transparent 72%);
-  transition: opacity .25s ease;
-}
-.btl-sb-rail:hover .btl-sb-spot { opacity: 1; }
-
-/* slow light sweep down the glass */
-.btl-sb-sweep {
-  position: absolute; left: 0; right: 0; top: 0; height: 38%; pointer-events: none; z-index: 0; opacity: .0;
-  background: linear-gradient(180deg, transparent, rgba(255,255,255,.10), transparent);
-  animation: sbSweep 8s ease-in-out infinite;
-}
-@keyframes sbSweep { 0% { transform: translateY(-120%); opacity: 0; } 12% { opacity: 1; } 60% { opacity: 1; } 100% { transform: translateY(300%); opacity: 0; } }
-
-/* drifting light motes */
-.btl-sb-mote { position: absolute; bottom: 8px; width: 3px; height: 3px; border-radius: 50%; pointer-events: none; z-index: 0;
-  background: rgba(255,255,255,.8); box-shadow: 0 0 6px 1px rgba(255,220,150,.7); opacity: 0; animation: sbMote 9s linear infinite; }
-@keyframes sbMote { 0% { transform: translateY(0) scale(.6); opacity: 0; } 15% { opacity: .85; } 85% { opacity: .5; } 100% { transform: translateY(-560px) translateX(8px) scale(1); opacity: 0; } }
-
-/* logo */
-.btl-sb-logo-spin { animation: sbLogoSpin 24s linear infinite; }
-@keyframes sbLogoSpin { to { transform: rotate(360deg); } }
-.btl-sb-logo-halo { position: absolute; inset: 2px; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, rgba(255,214,130,.38), rgba(255,214,130,0) 70%); animation: sbHalo 3.4s ease-in-out infinite; }
-@keyframes sbHalo { 0%, 100% { transform: scale(.85); opacity: .55; } 50% { transform: scale(1.2); opacity: 1; } }
-
-/* divider shimmer */
-.btl-sb-div { width: 28px; height: 2px; border-radius: 2px; margin: 8px 0; position: relative; overflow: hidden; background: rgba(255,255,255,.14); flex-shrink: 0; }
-.btl-sb-div::after { content: ""; position: absolute; inset: 0; width: 50%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent); animation: sbDiv 3.2s ease-in-out infinite; }
-@keyframes sbDiv { 0% { transform: translateX(-120%); } 100% { transform: translateX(260%); } }
-
-/* buttons */
-.btl-sb-btn { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; touch-action: manipulation; outline: none; }
-.btl-sb-hover {
-  position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity .18s ease; pointer-events: none;
-  background: radial-gradient(circle at 30% 18%, color-mix(in srgb, var(--ac) 38%, transparent), transparent 70%);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--ac) 38%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--ac) 45%, transparent);
-}
-.btl-sb-btn:hover .btl-sb-hover, .btl-sb-btn:focus-visible .btl-sb-hover { opacity: 1; }
-.btl-sb-btn:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ac); }
-.btl-sb-btn:hover .btl-sb-ico { color: color-mix(in srgb, var(--ac) 60%, #fff); }
-
-/* active: slow state-indicating pulse ring */
-.btl-sb-pulse { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; border: 1.5px solid var(--ac); animation: sbPulse 3s ease-out infinite; }
-@keyframes sbPulse { 0% { transform: scale(1); opacity: .65; } 70%, 100% { transform: scale(1.5); opacity: 0; } }
-
-/* badge */
-.btl-sb-badge-ring { position: absolute; inset: -2px; border-radius: 999px; border: 1.5px solid #e63946; animation: sbBadge 1.8s ease-out infinite; pointer-events: none; }
-@keyframes sbBadge { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2); opacity: 0; } }
-
-/* label capsule shine */
-.btl-sb-shine { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-160%) skewX(-18deg); animation: sbShine 1.1s .25s ease-out forwards; }
-@keyframes sbShine { to { transform: translateX(380%) skewX(-18deg); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .btl-sb-rail, .btl-sb-rail::before, .btl-sb-sweep, .btl-sb-mote, .btl-sb-logo-spin, .btl-sb-logo-halo,
-  .btl-sb-div::after, .btl-sb-pulse, .btl-sb-badge-ring, .btl-sb-shine { animation: none !important; }
-  .btl-sb-mote, .btl-sb-sweep { display: none; }
-}
-`;
-
-function Logo() {
-  const reduce = useReducedMotion();
+function Logo({ reduce }) {
+  const [spin, setSpin] = useState(0);
   return (
-    <motion.div
-      whileHover={reduce ? undefined : { scale: 1.14, rotate: 180 }}
-      whileTap={reduce ? undefined : { scale: 0.9 }}
-      transition={{ type: "spring", duration: 0.6, bounce: 0.25 }}
-      style={{ position: "relative", width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}
-    >
-      <span className="btl-sb-logo-halo" aria-hidden />
-      <span className="btl-sb-logo-spin" style={{ display: "flex" }}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden
-          style={{ position: "relative", opacity: 0.96 }}>
-          <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
-        </svg>
-      </span>
-    </motion.div>
-  );
-}
-
-/* The name capsule. Portalled to <body> so the rail's overflow can never clip it. */
-function NameLabel({ item, rect, reduce }) {
-  const letters = Array.from(item.label);
-  return createPortal(
-    <motion.div
-      role="tooltip"
-      initial={reduce ? { opacity: 0 } : { opacity: 0, x: -14, scale: 0.86 }}
-      animate={reduce ? { opacity: 1 } : { opacity: 1, x: 0, scale: 1 }}
-      exit={reduce ? { opacity: 0 } : { opacity: 0, x: -10, scale: 0.92, transition: { duration: 0.16, ease: EASE_OUT } }}
-      transition={{ type: "spring", duration: 0.5, bounce: 0.3 }}
+    <motion.button
+      type="button"
+      aria-label="BTL"
+      onClick={() => setSpin((s) => s + 360)}
+      whileHover={{ scale: 1.1 }}
+      whileTap={{ scale: 0.9 }}
       style={{
-        position: "fixed", left: rect.right + 14, top: rect.top + rect.height / 2, marginTop: -19, zIndex: 100000,
-        transformOrigin: "left center", pointerEvents: "none", "--ac": item.accent,
+        width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center",
+        background: "transparent", border: "none", cursor: "pointer", position: "relative",
       }}
     >
-      {/* notch pointing back at the button */}
-      <span aria-hidden style={{
-        position: "absolute", left: -5, top: "50%", width: 10, height: 10, marginTop: -5, transform: "rotate(45deg)",
-        background: "rgba(24,24,30,0.96)", borderLeft: "1px solid color-mix(in srgb, var(--ac) 70%, transparent)",
-        borderBottom: "1px solid color-mix(in srgb, var(--ac) 70%, transparent)", borderRadius: 2,
-      }} />
-      <span style={{
-        position: "relative", overflow: "hidden", display: "flex", alignItems: "center", gap: 8, height: 38, padding: "0 16px 0 12px",
-        borderRadius: 13, whiteSpace: "nowrap",
-        background: "linear-gradient(135deg, color-mix(in srgb, var(--ac) 30%, rgba(26,26,32,.96)), rgba(14,14,18,.96))",
-        border: "1px solid color-mix(in srgb, var(--ac) 65%, transparent)",
-        boxShadow: "0 12px 30px rgba(0,0,0,.5), 0 0 22px color-mix(in srgb, var(--ac) 50%, transparent), inset 0 1px 0 rgba(255,255,255,.35)",
-      }}>
-        <motion.span aria-hidden
-          animate={reduce ? undefined : { scale: [1, 1.5, 1], opacity: [1, 0.6, 1] }}
-          transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-          style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--ac)", boxShadow: "0 0 10px 2px var(--ac)" }} />
-        <span style={{ display: "flex", color: "#fff", fontSize: 13.5, fontWeight: 800, letterSpacing: 0.3, textShadow: "0 0 10px color-mix(in srgb, var(--ac) 80%, transparent)" }}>
-          {letters.map((ch, i) => (
-            <motion.span key={i}
-              initial={reduce ? false : { opacity: 0, y: 9, scale: 0.7 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ delay: reduce ? 0 : 0.12 + i * 0.035, type: "spring", duration: 0.45, bounce: 0.35 }}
-              style={{ display: "inline-block", whiteSpace: "pre" }}>{ch}</motion.span>
-          ))}
-        </span>
-        {!reduce && <span className="btl-sb-shine" aria-hidden />}
-      </span>
-    </motion.div>,
-    document.body,
+      <span className="btl-sb-logo-halo" aria-hidden />
+      <motion.span
+        animate={{ rotate: spin }}
+        transition={{ type: "spring", stiffness: 70, damping: 14 }}
+        style={{ display: "flex" }}
+      >
+        <svg
+          className={reduce ? "" : "btl-sb-logo-svg"}
+          width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden
+        >
+          <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
+        </svg>
+      </motion.span>
+    </motion.button>
   );
 }
 
-function RailButton({ item, active, badge = 0, onSelect, mouseY, reduce, intro, index }) {
+/* The label that bursts out of a held item. Rendered in a portal so the rail's
+   scroll container can never clip it. */
+function HoldLabel({ info, reduce }) {
+  const { label, accent, x, y, cx } = info;
+  const sparks = Array.from({ length: 10 });
+  return createPortal(
+    <>
+      {/* shockwave + sparkles at the button's centre */}
+      <div aria-hidden style={{ position: "fixed", left: cx, top: y, width: 0, height: 0, zIndex: 2147483000, pointerEvents: "none" }}>
+        <motion.span
+          initial={{ opacity: 0.9, scale: 0.4 }} animate={{ opacity: 0, scale: 2.6 }}
+          transition={{ duration: 0.7, ease: EASE_OUT }}
+          style={{
+            position: "absolute", left: -26, top: -26, width: 52, height: 52, borderRadius: 18,
+            border: `2px solid ${accent}`, boxShadow: `0 0 24px ${accent}`,
+          }}
+        />
+        {!reduce && sparks.map((_, i) => {
+          const a = (i / sparks.length) * Math.PI * 2;
+          const d = 34 + (i % 3) * 10;
+          return (
+            <motion.span
+              key={i}
+              initial={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+              animate={{ opacity: 0, x: Math.cos(a) * d, y: Math.sin(a) * d, scale: 0.2 }}
+              transition={{ duration: 0.7 + (i % 3) * 0.1, ease: EASE_OUT }}
+              style={{
+                position: "absolute", left: -2.5, top: -2.5, width: 5, height: 5, borderRadius: 5,
+                background: accent, boxShadow: `0 0 8px 1px ${accent}`,
+              }}
+            />
+          );
+        })}
+      </div>
+
+      <motion.div
+        role="tooltip"
+        initial={reduce ? { opacity: 0 } : { opacity: 0, x: -18, scale: 0.7, filter: "blur(10px)" }}
+        animate={reduce ? { opacity: 1 } : { opacity: 1, x: 0, scale: 1, filter: "blur(0px)" }}
+        exit={reduce ? { opacity: 0 } : { opacity: 0, x: -10, scale: 0.9, filter: "blur(6px)", transition: { duration: 0.2, ease: EASE_OUT } }}
+        transition={{ type: "spring", stiffness: 380, damping: 22, mass: 0.8 }}
+        style={{
+          position: "fixed", left: x, top: y, y: "-50%", transformOrigin: "left center",
+          zIndex: 2147483000, pointerEvents: "none",
+        }}
+      >
+        <div className="btl-sb-label" style={{ "--ac": accent }}>
+          <span className="btl-sb-label-tail" aria-hidden />
+          <span className="btl-sb-label-dot" aria-hidden />
+          <span style={{ display: "inline-flex" }} aria-label={label}>
+            {Array.from(label).map((ch, i) => (
+              <motion.span
+                key={i}
+                initial={reduce ? false : { opacity: 0, y: 9, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                transition={{ delay: reduce ? 0 : 0.12 + i * 0.035, type: "spring", stiffness: 420, damping: 22 }}
+                style={{ display: "inline-block", whiteSpace: "pre" }}
+              >{ch}</motion.span>
+            ))}
+          </span>
+          {!reduce && <span className="btl-sb-label-shine" aria-hidden />}
+        </div>
+      </motion.div>
+    </>,
+    document.body
+  );
+}
+
+function RailButton({ item, active, badge, onSelect, danger, mouseY, reduce, index }) {
   const Icon = item.icon;
+  const accent = item.accent;
+  const wrapRef = useRef(null);
   const btnRef = useRef(null);
-  const holdCtl = useRef(null);
-  const heldRef = useRef(false);       // a completed hold must not also navigate
-  const hideTimer = useRef(null);
-  const [label, setLabel] = useState(null);   // { rect } while the name is showing
-  const [burst, setBurst] = useState(0);
+  const [holding, setHolding] = useState(false);
+  const [labelInfo, setLabelInfo] = useState(null);
+  const timer = useRef(null);
+  const linger = useRef(null);
+  const fired = useRef(false);
+  const swallowClick = useRef(false);
 
-  /* dock magnification (spring) */
-  const dist = useTransform(mouseY, (v) => {
-    const r = btnRef.current?.getBoundingClientRect();
-    return r ? v - (r.top + r.height / 2) : 9999;
+  /* dock magnetism — distance of the cursor from this item's centre */
+  const dist = useTransform(mouseY, (y) => {
+    const el = wrapRef.current;
+    if (!el || !Number.isFinite(y)) return 999;
+    const r = el.getBoundingClientRect();
+    return y - (r.top + r.height / 2);
   });
-  const magRaw = useTransform(dist, [-120, -50, 0, 50, 120], [1, 1.07, 1.22, 1.07, 1]);
-  const mag = useSpring(magRaw, { stiffness: 340, damping: 26, mass: 0.5 });
+  const magScale = useSpring(useTransform(dist, [-120, 0, 120], [1, 1.16, 1]), { stiffness: 320, damping: 26 });
+  const magX = useSpring(useTransform(dist, [-120, 0, 120], [0, 3, 0]), { stiffness: 320, damping: 26 });
 
-  /* press / hold */
-  const hold = useMotionValue(0);                       // 0 → 1 over HOLD_MS
-  const press = useSpring(1, { stiffness: 420, damping: 28 });
-  const scale = useTransform([mag, press], ([a, b]) => (reduce ? b : a * b));
-  const ringOpacity = useTransform(hold, [0, 0.02, 1], [0, 1, 1]);
-  const glowOpacity = useTransform(hold, [0, 1], [0, 1]);
+  const measure = useCallback(() => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return null;
+    return { label: item.label, accent, x: r.right + 16, cx: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, [item.label, accent]);
 
-  const clearHide = () => { if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null; } };
-  const showLabel = () => {
-    clearHide();
-    const rect = btnRef.current?.getBoundingClientRect();
-    if (rect) setLabel({ rect });
-  };
-  const hideLabel = (delay = 0) => {
-    clearHide();
-    hideTimer.current = setTimeout(() => setLabel(null), delay);
-  };
+  const clearTimers = () => { clearTimeout(timer.current); clearTimeout(linger.current); };
+  useEffect(() => clearTimers, []);
 
-  const cancelHold = () => {
-    if (holdCtl.current) { holdCtl.current.stop(); holdCtl.current = null; }
-    animate(hold, 0, { duration: 0.2, ease: EASE_OUT });
-    press.set(1);
+  const startHold = (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    clearTimers();
+    fired.current = false;
+    setHolding(true);
+    timer.current = setTimeout(() => {
+      fired.current = true;
+      swallowClick.current = true;
+      setHolding(false);
+      setLabelInfo(measure());
+      try { navigator.vibrate?.(18); } catch {}
+    }, HOLD_MS);
   };
-
-  const onPointerDown = (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    heldRef.current = false;
-    clearHide();
-    press.set(0.93);                                       // feedback on press, not release
-    holdCtl.current?.stop();
-    hold.set(0);
-    holdCtl.current = animate(hold, 1, {
-      duration: HOLD_MS / 1000, ease: "linear",
-      onComplete: () => {
-        holdCtl.current = null;
-        heldRef.current = true;
-        showLabel();
-        setBurst((n) => n + 1);
-        try { navigator.vibrate && navigator.vibrate(14); } catch (_) {}
-        press.set(1);
-        animate(hold, 0, { duration: 0.45, ease: EASE_OUT });
-      },
-    });
-  };
-  const onPointerUp = () => {
-    cancelHold();
-    if (label) hideLabel(LABEL_LINGER_MS);
-  };
-  const onPointerLeave = () => {
-    cancelHold();
-    if (label) hideLabel(500);
+  const endHold = () => {
+    clearTimeout(timer.current);
+    setHolding(false);
+    if (fired.current) {
+      fired.current = false;
+      linger.current = setTimeout(() => setLabelInfo(null), LINGER_MS);
+    }
   };
 
-  useEffect(() => () => { clearHide(); holdCtl.current?.stop(); }, []);
+  const moveSpot = (e) => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    btnRef.current.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    btnRef.current.style.setProperty("--my", `${e.clientY - r.top}px`);
+  };
+
+  const handleClick = () => {
+    if (swallowClick.current) { swallowClick.current = false; return; }
+    onSelect(item.id);
+  };
+
+  const hoverAnim = reduce ? {} : (ICON_HOVER[item.id] || { scale: 1.12 });
 
   return (
     <motion.div
-      initial={intro && !reduce ? { opacity: 0, x: -16, scale: 0.7 } : false}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      transition={{ type: "spring", duration: 0.6, bounce: 0.3, delay: intro ? 0.12 + index * 0.05 : 0 }}
-      style={{ position: "relative", "--ac": item.accent }}
+      ref={wrapRef}
+      variants={{
+        hidden: { opacity: 0, x: -16, scale: 0.7 },
+        show: { opacity: 1, x: 0, scale: 1, transition: { type: "spring", stiffness: 340, damping: 24 } },
+      }}
+      style={{ position: "relative", scale: reduce ? 1 : magScale, x: reduce ? 0 : magX }}
     >
+      {active && (
+        <motion.span
+          layoutId="btl-sb-lamp"
+          aria-hidden
+          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+          style={{
+            position: "absolute", left: -10, top: 9, bottom: 9, width: 3, borderRadius: 3,
+            background: accent, boxShadow: `0 0 10px 1px ${accent}, 0 0 22px ${accent}`,
+          }}
+        />
+      )}
+
       <motion.button
         ref={btnRef}
         type="button"
         className="btl-sb-btn"
         aria-label={item.label}
         aria-current={active ? "page" : undefined}
-        onClick={(e) => {
-          if (heldRef.current) { heldRef.current = false; e.preventDefault(); return; }   // it was a label-hold
-          onSelect(item.id);
+        onClick={handleClick}
+        onPointerDown={startHold}
+        onPointerUp={endHold}
+        onPointerLeave={endHold}
+        onPointerCancel={endHold}
+        onPointerMove={moveSpot}
+        onContextMenu={(e) => { if (holding || fired.current || swallowClick.current) e.preventDefault(); }}
+        onFocus={(e) => {
+          if (e.currentTarget.matches(":focus-visible")) { clearTimeout(linger.current); setLabelInfo(measure()); }
         }}
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        onPointerLeave={onPointerLeave}
-        onPointerCancel={onPointerLeave}
-        onContextMenu={(e) => { if (holdCtl.current) e.preventDefault(); }}
-        onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) showLabel(); }}
-        onBlur={() => hideLabel(0)}
+        onBlur={() => setLabelInfo(null)}
+        initial="rest"
+        whileHover="hover"
+        whileTap={{ scale: 0.9 }}
+        transition={{ type: "spring", stiffness: 500, damping: 26 }}
         style={{
-          position: "relative", width: 46, height: 46, borderRadius: 15, border: "none", padding: 0,
+          "--ac": accent,
+          position: "relative", width: 44, height: 44, borderRadius: 14, border: "none", padding: 0,
           display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
-          background: "transparent", scale,
-          color: active ? "color-mix(in srgb, var(--ac) 55%, #fff)" : "rgba(255,255,255,0.84)",
+          background: "transparent", outline: "none",
+          color: danger ? "#ff9d94" : "rgba(255,255,255,0.74)",
         }}
       >
-        {/* hover tint */}
-        <span className="btl-sb-hover" aria-hidden />
-
-        {/* ACTIVE: tinted glass pill that slides between items */}
+        {/* active glass tile — shared layout, glides between items */}
         {active && (
           <motion.span
-            layoutId="btl-sb-active"
-            transition={{ type: "spring", duration: 0.5, bounce: 0.22 }}
+            layoutId="btl-sb-tile"
             aria-hidden
+            transition={{ type: "spring", stiffness: 420, damping: 32 }}
             style={{
-              position: "absolute", inset: 0, borderRadius: 15,
-              background: "linear-gradient(145deg, color-mix(in srgb, var(--ac) 42%, rgba(24,24,30,.92)), color-mix(in srgb, var(--ac) 14%, rgba(10,10,14,.94)))",
-              border: "1px solid color-mix(in srgb, var(--ac) 70%, transparent)",
-              boxShadow: "0 0 20px color-mix(in srgb, var(--ac) 55%, transparent), 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 12px color-mix(in srgb, var(--ac) 25%, transparent)",
+              position: "absolute", inset: 0, borderRadius: 14,
+              background: `linear-gradient(145deg, ${accent}40, ${accent}0f 70%)`,
+              border: `1px solid ${accent}77`,
+              boxShadow: `0 0 20px ${accent}55, inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -8px 14px ${accent}1f`,
+              backdropFilter: "blur(6px)",
             }}
-          >
-            {!reduce && <span className="btl-sb-pulse" />}
-          </motion.span>
+          />
         )}
 
-        {/* hold progress: glow + ring that fills over 3 s */}
-        <motion.span aria-hidden style={{
-          position: "absolute", inset: -4, borderRadius: 19, pointerEvents: "none", opacity: glowOpacity,
-          boxShadow: "0 0 22px 2px color-mix(in srgb, var(--ac) 65%, transparent)",
-        }} />
-        <motion.svg aria-hidden width="58" height="58" viewBox="0 0 58 58"
-          style={{ position: "absolute", left: -6, top: -6, pointerEvents: "none", opacity: ringOpacity, overflow: "visible" }}>
-          <rect x="4" y="4" width="50" height="50" rx="18" fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="2" />
-          <motion.rect x="4" y="4" width="50" height="50" rx="18" fill="none" stroke="var(--ac)" strokeWidth="2.6" strokeLinecap="round"
-            style={{ pathLength: hold }} />
-        </motion.svg>
+        {/* cursor spotlight */}
+        <span className="btl-sb-spot" aria-hidden />
 
-        {/* burst when the name appears */}
-        <AnimatePresence>
-          {burst > 0 && !reduce && (
-            <motion.span key={burst} aria-hidden
-              initial={{ scale: 1, opacity: 0.75 }} animate={{ scale: 2.1, opacity: 0 }} exit={{ opacity: 0 }}
-              transition={{ duration: 0.7, ease: EASE_OUT }}
-              style={{ position: "absolute", inset: 0, borderRadius: 15, border: "2px solid var(--ac)", pointerEvents: "none" }} />
-          )}
-        </AnimatePresence>
-
-        {/* icon with its own hover animation + soft glow behind it */}
+        {/* hold-charge glow (3 s linear build-up, 0.2 s release) */}
         <motion.span
-          className="btl-sb-ico"
-          whileHover={reduce ? undefined : ICON_HOVER[item.id]}
-          transition={{ duration: 0.65, ease: EASE_OUT }}
-          style={{ position: "relative", display: "flex", transition: "color .18s", color: "inherit" }}
+          aria-hidden
+          animate={{ opacity: holding ? 1 : 0, scale: holding ? 1.5 : 1 }}
+          transition={holding ? { duration: HOLD_MS / 1000, ease: "linear" } : { duration: 0.2, ease: EASE_OUT }}
+          style={{
+            position: "absolute", inset: -2, borderRadius: 18, pointerEvents: "none",
+            background: `radial-gradient(circle, ${accent}88 0%, ${accent}00 70%)`,
+          }}
+        />
+
+        {/* hold progress ring */}
+        <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden style={{ position: "absolute", left: -4, top: -4, pointerEvents: "none", overflow: "visible" }}>
+          <motion.rect
+            x="1.5" y="1.5" width="49" height="49" rx="17" fill="none" stroke={accent} strokeWidth="2.5" strokeLinecap="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: holding ? 1 : 0, opacity: holding ? 1 : 0 }}
+            transition={holding ? { duration: HOLD_MS / 1000, ease: "linear" } : { duration: 0.2, ease: EASE_OUT }}
+            style={{ filter: `drop-shadow(0 0 5px ${accent})` }}
+          />
+        </svg>
+
+        <motion.span
+          className={"btl-sb-ic" + (active ? " is-active" : "")}
+          variants={{ rest: {}, hover: hoverAnim }}
+          style={{
+            position: "relative", display: "flex", color: active ? accent : undefined,
+            filter: active ? `drop-shadow(0 0 6px ${accent}) drop-shadow(0 0 14px ${accent}99)` : undefined,
+          }}
         >
-          {active && <span aria-hidden style={{
-            position: "absolute", inset: -8, borderRadius: "50%", pointerEvents: "none",
-            background: "radial-gradient(circle, color-mix(in srgb, var(--ac) 55%, transparent), transparent 70%)",
-          }} />}
-          <Icon size={20} strokeWidth={active ? 2.3 : 1.9} style={{ position: "relative" }} />
+          <Icon size={19} strokeWidth={active ? 2.3 : 1.9} />
         </motion.span>
 
-        {badge > 0 && (
-          <motion.span key={badge}
-            initial={{ scale: 0.3 }} animate={{ scale: 1 }} transition={{ type: "spring", duration: 0.45, bounce: 0.5 }}
-            style={{
-              position: "absolute", top: 1, right: 1, minWidth: 16, height: 16, borderRadius: 999, padding: "0 4px",
-              background: "#e63946", color: "#fff", fontSize: 9, fontWeight: 900, lineHeight: "16px", textAlign: "center",
-              border: "1.5px solid #1b1b20", boxSizing: "border-box", boxShadow: "0 0 10px rgba(230,57,70,.8)",
-            }}>
-            {!reduce && <span className="btl-sb-badge-ring" />}
-            {badge}
-          </motion.span>
-        )}
+        <AnimatePresence>
+          {badge > 0 && (
+            <motion.span
+              key="badge"
+              initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
+              transition={{ type: "spring", stiffness: 500, damping: 18 }}
+              style={{
+                position: "absolute", top: 1, right: 1, minWidth: 15, height: 15, borderRadius: 999, padding: "0 3px",
+                background: "linear-gradient(180deg,#ff5d6c,#e63946)", color: "#fff", fontSize: 9, fontWeight: 900, lineHeight: "15px",
+                textAlign: "center", border: "1.5px solid #15151a", boxSizing: "border-box",
+                boxShadow: "0 0 10px rgba(255,80,96,0.8)",
+              }}
+            >
+              {!reduce && <span className="btl-sb-badge-ping" aria-hidden />}
+              {badge}
+            </motion.span>
+          )}
+        </AnimatePresence>
       </motion.button>
 
       <AnimatePresence>
-        {label && <NameLabel key="label" item={item} rect={label.rect} reduce={reduce} />}
+        {labelInfo && typeof document !== "undefined" && <HoldLabel key="lbl" info={labelInfo} reduce={reduce} />}
       </AnimatePresence>
     </motion.div>
   );
 }
 
-const MOTES = [
-  { left: 12, delay: 0, dur: 9 }, { left: 30, delay: 2.4, dur: 11 }, { left: 46, delay: 5, dur: 8.5 },
-  { left: 20, delay: 6.8, dur: 10 }, { left: 38, delay: 3.6, dur: 12 },
-];
-
 export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
   const reduce = !!useReducedMotion();
-  const mouseY = useMotionValue(9999);
-  const navRef = useRef(null);
-  const [intro] = useState(() => {            // entrance plays once per session, not on every tab switch
-    try { return sessionStorage.getItem("btl-sb-intro") !== "1"; } catch (_) { return true; }
-  });
-  useEffect(() => { try { sessionStorage.setItem("btl-sb-intro", "1"); } catch (_) {} }, []);
-
+  const mouseY = useMotionValue(Infinity);
   const main = SIDEBAR_ITEMS.filter((i) => i.group === "main");
   const more = SIDEBAR_ITEMS.filter((i) => i.group === "more");
-
-  const onMove = (e) => {
-    mouseY.set(e.clientY);
-    const el = navRef.current;
-    if (el) {
-      const r = el.getBoundingClientRect();
-      el.style.setProperty("--mx", e.clientX - r.left + "px");
-      el.style.setProperty("--my", e.clientY - r.top + "px");
-    }
-  };
-
-  let n = 0;
-  const idx = () => n++;
+  const all = [...SIDEBAR_ITEMS, SETTINGS_ITEM, LOGOUT_ITEM];
+  const activeItem = all.find((i) => i.id === active);
+  const glow = activeItem?.accent || "#ffb340";
 
   return (
-    <motion.nav
-      ref={navRef}
-      aria-label="Main navigation"
-      className="btl-desktop-sidebar btl-sb-rail"
-      initial={intro && !reduce ? { opacity: 0, x: -26 } : false}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ type: "spring", duration: 0.7, bounce: 0.2 }}
-      onPointerMove={onMove}
-      onPointerLeave={() => mouseY.set(9999)}
-      style={{
-        flexShrink: 0, width: 66, marginRight: 12, borderRadius: 26, boxSizing: "border-box",
-        padding: "14px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
-        /* dark liquid glass — see-through tint + sheen, no blur */
-        background:
-          "radial-gradient(120% 60% at 0% 0%, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.05) 40%, rgba(255,255,255,0) 66%), " +
-          "linear-gradient(135deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.01) 45%, rgba(255,255,255,0.07) 100%), " +
-          "linear-gradient(180deg, rgba(40,40,46,0.80), rgba(14,14,18,0.88))",
-      }}
-    >
-      <style>{SB_CSS}</style>
-      <span className="btl-sb-spot" aria-hidden />
-      <span className="btl-sb-sweep" aria-hidden />
-      {MOTES.map((m, i) => (
-        <span key={i} className="btl-sb-mote" aria-hidden style={{ left: m.left, animationDelay: m.delay + "s", animationDuration: m.dur + "s" }} />
-      ))}
+    <LayoutGroup id="btl-sidebar">
+      <div className="btl-desktop-sidebar" style={{ position: "relative", flexShrink: 0, width: 64, marginRight: 12, display: "flex" }}>
+        {/* ambient halo that takes the active item's colour */}
+        <motion.div
+          aria-hidden
+          animate={{ backgroundColor: glow }}
+          transition={{ duration: 0.6 }}
+          style={{ position: "absolute", inset: 6, borderRadius: 28, filter: "blur(26px)", opacity: 0.28, pointerEvents: "none" }}
+        />
 
-      <div style={{ position: "relative", zIndex: 1, height: 44, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 6 }}>
-        <Logo />
+        {/* glass body */}
+        <div className="btl-sb-glass" aria-hidden>
+          <span className="btl-sb-aurora a1" />
+          <span className="btl-sb-aurora a2" />
+          <span className="btl-sb-sweep" />
+          {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className={"btl-sb-mote m" + i} />)}
+          <span className="btl-sb-sheen" />
+        </div>
+        <span className="btl-sb-edge" aria-hidden />
+
+        <motion.nav
+          aria-label="Main navigation"
+          className="btl-sb-nav"
+          variants={{ show: { transition: { staggerChildren: 0.045, delayChildren: 0.1 } } }}
+          initial={reduce ? "show" : "hidden"}
+          animate="show"
+          onPointerMove={(e) => { if (e.pointerType === "mouse") mouseY.set(e.clientY); }}
+          onPointerLeave={() => mouseY.set(Infinity)}
+        >
+          <motion.div
+            variants={{ hidden: { opacity: 0, scale: 0.5, rotate: -90 }, show: { opacity: 1, scale: 1, rotate: 0, transition: { type: "spring", stiffness: 200, damping: 16 } } }}
+            style={{ marginBottom: 6 }}
+          >
+            <Logo reduce={reduce} />
+          </motion.div>
+
+          {main.map((it, i) => (
+            <RailButton key={it.id} item={it} index={i} active={active === it.id} onSelect={onSelect} mouseY={mouseY} reduce={reduce} />
+          ))}
+
+          <motion.span
+            aria-hidden
+            variants={{ hidden: { scaleX: 0, opacity: 0 }, show: { scaleX: 1, opacity: 1 } }}
+            style={{ width: 26, height: 1, margin: "8px 0", background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)" }}
+          />
+
+          {more.map((it, i) => (
+            <RailButton
+              key={it.id} item={it} index={i + main.length} active={active === it.id}
+              badge={it.id === "friends" ? friendBadge : 0} onSelect={onSelect} mouseY={mouseY} reduce={reduce}
+            />
+          ))}
+
+          <div style={{ flex: 1, minHeight: 12 }} />
+
+          <RailButton item={SETTINGS_ITEM} active={active === "settings"} onSelect={onSelect} mouseY={mouseY} reduce={reduce} />
+          <RailButton item={LOGOUT_ITEM} onSelect={onSelect} mouseY={mouseY} reduce={reduce} danger />
+        </motion.nav>
+
+        <style>{`
+          @property --btl-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+          .btl-desktop-sidebar { isolation: isolate; }
+          .btl-sb-nav {
+            position: relative; z-index: 2; flex: 1; box-sizing: border-box; padding: 14px 0;
+            display: flex; flex-direction: column; align-items: center; gap: 6px;
+            overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+          }
+          .btl-sb-nav::-webkit-scrollbar { display: none; }
+
+          /* ---- glass body ---- */
+          .btl-sb-glass {
+            position: absolute; inset: 0; z-index: 0; border-radius: 24px; overflow: hidden;
+            background:
+              linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.04) 40%, rgba(255,255,255,0.07) 100%),
+              rgba(16,16,22,0.62);
+            -webkit-backdrop-filter: blur(22px) saturate(180%);
+            backdrop-filter: blur(22px) saturate(180%);
+            box-shadow:
+              0 22px 50px rgba(0,0,0,0.55),
+              0 0 30px rgba(255,180,80,0.10),
+              inset 0 1px 0 rgba(255,255,255,0.45),
+              inset 0 -1px 0 rgba(255,255,255,0.08),
+              inset 0 0 24px rgba(255,255,255,0.04);
+          }
+          .btl-sb-sheen {
+            position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+            background: linear-gradient(115deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 70%, rgba(255,255,255,0.07) 100%);
+          }
+          .btl-sb-aurora { position: absolute; width: 120px; height: 120px; border-radius: 50%; filter: blur(28px); opacity: .5; }
+          .btl-sb-aurora.a1 { left: -50px; top: -20px; background: radial-gradient(circle, #ffb340, transparent 70%); animation: btl-sb-drift1 11s ease-in-out infinite; }
+          .btl-sb-aurora.a2 { right: -60px; bottom: 10%; background: radial-gradient(circle, #4dd0ff, transparent 70%); animation: btl-sb-drift2 13s ease-in-out infinite; }
+          @keyframes btl-sb-drift1 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(30px, 380px); } }
+          @keyframes btl-sb-drift2 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-20px, -360px); } }
+
+          .btl-sb-sweep {
+            position: absolute; left: -20%; right: -20%; height: 90px; top: -100px; pointer-events: none;
+            background: linear-gradient(180deg, transparent, rgba(255,255,255,0.14), transparent);
+            transform: skewY(-12deg); animation: btl-sb-sweep 7s ease-in-out infinite;
+          }
+          @keyframes btl-sb-sweep { 0% { top: -100px; opacity: 0; } 10% { opacity: 1; } 55% { top: 110%; opacity: 1; } 100% { top: 110%; opacity: 0; } }
+
+          .btl-sb-mote { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: 0; bottom: -6px; box-shadow: 0 0 6px 1px rgba(255,255,255,.8); animation: btl-sb-rise 9s linear infinite; }
+          .btl-sb-mote.m0 { left: 18%; animation-delay: 0s; }
+          .btl-sb-mote.m1 { left: 72%; animation-delay: 1.8s; animation-duration: 11s; }
+          .btl-sb-mote.m2 { left: 45%; animation-delay: 3.5s; animation-duration: 8s; }
+          .btl-sb-mote.m3 { left: 85%; animation-delay: 5.2s; animation-duration: 12s; }
+          .btl-sb-mote.m4 { left: 30%; animation-delay: 6.6s; animation-duration: 10s; }
+          .btl-sb-mote.m5 { left: 58%; animation-delay: 8s; animation-duration: 9.5s; }
+          @keyframes btl-sb-rise { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: .8; } 90% { opacity: .5; } 100% { transform: translateY(-640px); opacity: 0; } }
+
+          /* ---- rotating conic edge glow ---- */
+          .btl-sb-edge {
+            position: absolute; inset: 0; z-index: 1; border-radius: 24px; padding: 1.5px; pointer-events: none;
+            background: conic-gradient(from var(--btl-a),
+              rgba(255,255,255,0.22) 0deg, rgba(255,255,255,0.10) 120deg,
+              rgba(255,179,64,0.95) 190deg, rgba(255,122,217,0.85) 235deg, rgba(77,208,255,0.95) 285deg,
+              rgba(255,255,255,0.22) 360deg);
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor; mask-composite: exclude;
+            animation: btl-sb-spin 7s linear infinite;
+            filter: drop-shadow(0 0 5px rgba(255,190,90,0.45));
+          }
+          @keyframes btl-sb-spin { to { --btl-a: 360deg; } }
+
+          /* ---- logo ---- */
+          .btl-sb-logo-halo { position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.35), transparent 70%); filter: blur(6px); animation: btl-sb-pulse 3.2s ease-in-out infinite; }
+          .btl-sb-logo-svg { filter: drop-shadow(0 0 6px rgba(255,255,255,.9)); animation: btl-sb-logo-rot 22s linear infinite; }
+          @keyframes btl-sb-logo-rot { to { transform: rotate(360deg); } }
+          @keyframes btl-sb-pulse { 0%,100% { opacity: .45; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.15); } }
+
+          /* ---- buttons ---- */
+          .btl-sb-btn { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+          .btl-sb-btn .btl-sb-ic { transition: color .2s ease, filter .2s ease; }
+          .btl-sb-btn:hover .btl-sb-ic:not(.is-active) { color: var(--ac); filter: drop-shadow(0 0 6px var(--ac)); }
+          .btl-sb-spot {
+            position: absolute; inset: 0; border-radius: 14px; opacity: 0; transition: opacity .2s ease; pointer-events: none;
+            background: radial-gradient(46px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--ac) 38%, transparent), transparent 72%);
+            box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 28%, transparent);
+          }
+          .btl-sb-btn:hover .btl-sb-spot { opacity: 1; }
+          .btl-sb-btn:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 14px var(--ac); }
+
+          .btl-sb-badge-ping { position: absolute; inset: -2px; border-radius: 999px; border: 2px solid #ff5d6c; animation: btl-sb-ping 1.8s ease-out infinite; }
+          @keyframes btl-sb-ping { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.2); opacity: 0; } }
+
+          /* ---- long-press label ---- */
+          .btl-sb-label {
+            position: relative; display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; overflow: hidden;
+            padding: 9px 16px 9px 12px; border-radius: 14px; font-size: 13px; font-weight: 800; letter-spacing: .02em; color: #fff;
+            background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 30%, rgba(20,20,26,.88)), rgba(18,18,24,.88));
+            -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+            border: 1px solid color-mix(in srgb, var(--ac) 70%, transparent);
+            box-shadow: 0 0 24px color-mix(in srgb, var(--ac) 55%, transparent), 0 12px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.4);
+            text-shadow: 0 0 10px color-mix(in srgb, var(--ac) 80%, transparent);
+          }
+          .btl-sb-label-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ac); box-shadow: 0 0 10px 2px var(--ac); animation: btl-sb-pulse 1.4s ease-in-out infinite; }
+          .btl-sb-label-tail { position: absolute; left: -5px; top: 50%; width: 10px; height: 10px; margin-top: -5px; transform: rotate(45deg); background: color-mix(in srgb, var(--ac) 30%, rgb(20,20,26)); border-left: 1px solid color-mix(in srgb, var(--ac) 70%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--ac) 70%, transparent); }
+          .btl-sb-label-shine { position: absolute; top: 0; bottom: 0; width: 40%; left: -50%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-18deg); animation: btl-sb-shine 1.1s .25s ease-out 1 both; }
+          @keyframes btl-sb-shine { to { left: 130%; } }
+
+          @media (prefers-reduced-motion: reduce) {
+            .btl-sb-aurora, .btl-sb-sweep, .btl-sb-mote, .btl-sb-edge, .btl-sb-logo-halo, .btl-sb-logo-svg, .btl-sb-label-dot, .btl-sb-badge-ping { animation: none !important; }
+            .btl-sb-mote, .btl-sb-sweep { display: none; }
+          }
+          @media (prefers-reduced-transparency: reduce) {
+            .btl-sb-glass, .btl-sb-label { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(22,22,28); }
+          }
+        `}</style>
       </div>
-
-      <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-        {main.map((it) => (
-          <RailButton key={it.id} item={it} active={active === it.id} onSelect={onSelect} mouseY={mouseY} reduce={reduce} intro={intro} index={idx()} />
-        ))}
-      </div>
-
-      <span className="btl-sb-div" aria-hidden />
-
-      <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-        {more.map((it) => (
-          <RailButton key={it.id} item={it} active={active === it.id} badge={it.id === "friends" ? friendBadge : 0}
-            onSelect={onSelect} mouseY={mouseY} reduce={reduce} intro={intro} index={idx()} />
-        ))}
-      </div>
-
-      <div style={{ flex: 1, minHeight: 12 }} />
-
-      <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-        <RailButton item={SETTINGS_ITEM} active={active === "settings"} onSelect={onSelect} mouseY={mouseY} reduce={reduce} intro={intro} index={idx()} />
-        <RailButton item={LOGOUT_ITEM} onSelect={onSelect} mouseY={mouseY} reduce={reduce} intro={intro} index={idx()} />
-      </div>
-    </motion.nav>
+    </LayoutGroup>
   );
 }
