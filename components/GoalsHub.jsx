@@ -21,27 +21,27 @@ import {
    Motion: framer-motion (springs, layoutId pill, stagger), vanilla-tilt (3D card tilt),
    recharts (animated charts), SVG path-draw (lottie-style flame / rings). No new deps. */
 
-const ACC = "#fca311";
-const ACC2 = "#ffd166";
-const INK = "#252422";
-const GREEN = "#2fa36b";
-const BLUE = "#3b8fd1";
-const ROSE = "#e0556b";
-const TRACK = "rgba(37,36,34,0.12)";
-const EASE = [0.22, 1, 0.36, 1];
+export const ACC = "#fca311";
+export const ACC2 = "#ffd166";
+export const INK = "#252422";
+export const GREEN = "#2fa36b";
+export const BLUE = "#3b8fd1";
+export const ROSE = "#e0556b";
+export const TRACK = "rgba(37,36,34,0.12)";
+export const EASE = [0.22, 1, 0.36, 1];
 
-const pad2 = (n) => String(n).padStart(2, "0");
-const isoOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const len = (l) => (Array.isArray(l) ? l.length : 0);
+export const pad2 = (n) => String(n).padStart(2, "0");
+export const isoOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+export const len = (l) => (Array.isArray(l) ? l.length : 0);
 const countDone = (l) => (Array.isArray(l) ? l.filter((g) => g && g.done).length : 0);
-const clampPct = (v) => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 0));
-const niceDate = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const dowIdx = (d) => (d.getDay() + 6) % 7; // Monday = 0
+export const clampPct = (v) => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 0));
+export const niceDate = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+export const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const dowIdx = (d) => (d.getDay() + 6) % 7; // Monday = 0
 
 /* ------------------------------------------------------------------ hooks */
 
-function useCountUp(value, { duration = 0.9, decimals = 0, reduce = false } = {}) {
+export function useCountUp(value, { duration = 0.9, decimals = 0, reduce = false } = {}) {
   const [shown, setShown] = useState(reduce ? value : 0);
   const prev = useRef(reduce ? value : 0);
   useEffect(() => {
@@ -56,13 +56,13 @@ function useCountUp(value, { duration = 0.9, decimals = 0, reduce = false } = {}
   return decimals ? shown.toFixed(decimals) : Math.round(shown);
 }
 
-function Count({ value, suffix = "", decimals = 0, reduce }) {
+export function Count({ value, suffix = "", decimals = 0, reduce }) {
   const v = useCountUp(value, { decimals, reduce });
   return <>{v}{suffix}</>;
 }
 
 /* vanilla-tilt on an inner wrapper (never on the framer element — they'd fight over transform). */
-function Tilt({ children, style, max = 6, glare = true, disabled = false }) {
+export function Tilt({ children, style, max = 6, glare = true, disabled = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -78,7 +78,7 @@ function Tilt({ children, style, max = 6, glare = true, disabled = false }) {
 
 /* ------------------------------------------------------------ small visuals */
 
-function FlameIcon({ size = 18, live = true, reduce }) {
+export function FlameIcon({ size = 18, live = true, reduce }) {
   const gid = "fl" + useId().replace(/:/g, "");
   return (
     <motion.svg
@@ -97,7 +97,7 @@ function FlameIcon({ size = 18, live = true, reduce }) {
   );
 }
 
-function Ring({ size = 150, stroke = 13, pct = 0, from = ACC, to = ACC2, delay = 0, children }) {
+export function Ring({ size = 150, stroke = 13, pct = 0, from = ACC, to = ACC2, delay = 0, children }) {
   const gid = "rg" + useId().replace(/:/g, "");
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -144,7 +144,7 @@ function Burst({ fireKey }) {
   );
 }
 
-function Spark({ values = [], color = ACC, w = 96, h = 30 }) {
+export function Spark({ values = [], color = ACC, w = 96, h = 30 }) {
   if (values.length < 2) return null;
   const max = Math.max(100, ...values);
   const pts = values.map((v, i) => [(i / (values.length - 1)) * w, h - 3 - (clampPct(v) / max) * (h - 6)]);
@@ -235,7 +235,7 @@ function useGoalsModel(state) {
 
 /* ---------------------------------------------------------- shared surfaces */
 
-function Surface({ panelStyle, children, style, delay = 0, accent = ACC, shine = true }) {
+export function Surface({ panelStyle, children, style, delay = 0, accent = ACC, shine = true }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 18, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -255,7 +255,7 @@ function Surface({ panelStyle, children, style, delay = 0, accent = ACC, shine =
   );
 }
 
-function Switcher({ items, value, onChange, idPrefix }) {
+export function Switcher({ items, value, onChange, idPrefix }) {
   return (
     <LayoutGroup id={idPrefix}>
       <div role="tablist" style={{ display: "inline-flex", gap: 2, padding: 3, borderRadius: 999, background: "rgba(37,36,34,0.08)", flexWrap: "wrap" }}>
@@ -333,7 +333,7 @@ function Hero({ m, state, panelStyle, reduce }) {
 
 /* ------------------------------------------------------------- stat tiles */
 
-function StatTile({ label, value, hint, icon: Icon, color, spark, delay, panelStyle, reduce, suffix }) {
+export function StatTile({ label, value, hint, icon: Icon, color, spark, delay, panelStyle, reduce, suffix }) {
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE, delay }} style={{ minWidth: 0 }}>
       <Tilt style={{ borderRadius: 20 }}>
@@ -360,7 +360,7 @@ function StatTile({ label, value, hint, icon: Icon, color, spark, delay, panelSt
 
 /* --------------------------------------------------------------- insights */
 
-function Insight({ icon: Icon, label, value, sub, color, delay, panelStyle, reduce }) {
+export function Insight({ icon: Icon, label, value, sub, color, delay, panelStyle, reduce }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE, delay }}
@@ -399,9 +399,9 @@ const VIEW_META = {
   balance: ["Balance", "Today and the weekly average, side by side"],
 };
 
-const tipStyle = { fontSize: 11, borderRadius: 10, border: "none", boxShadow: "0 6px 18px rgba(0,0,0,0.2)" };
+export const tipStyle = { fontSize: 11, borderRadius: 10, border: "none", boxShadow: "0 6px 18px rgba(0,0,0,0.2)" };
 
-function BarsView({ m }) {
+export function BarsView({ m }) {
   const data = m.d14.map((d) => ({ label: d.label, done: Math.round(d.total), left: 100 - Math.round(d.total), today: d.isToday }));
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -442,7 +442,7 @@ function TrendView({ m }) {
   );
 }
 
-function HeatView({ m }) {
+export function HeatView({ m }) {
   const weeks = 16;
   const last = m.days.slice(-weeks * 7);
   const pad = last.length ? last[0].dow : 0;
@@ -482,7 +482,7 @@ function HeatView({ m }) {
   );
 }
 
-function WeekView({ m }) {
+export function WeekView({ m }) {
   return (
     <div style={{ height: "100%", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
       <div style={{ flex: "1 1 240px", height: "100%", minWidth: 220 }}>
@@ -610,7 +610,7 @@ function AnalyticsPanel({ m, panelStyle, reduce, onOpenTab }) {
 
 /* ----------------------------------------------- framed live widgets (real) */
 
-function WidgetFrame({ title, icon: Icon, accent, done, total, height, panelStyle, delay, children, reduce }) {
+export function WidgetFrame({ title, icon: Icon, accent, done, total, height, panelStyle, delay, children, reduce }) {
   const pct = total ? (done / total) * 100 : 0;
   return (
     <Surface panelStyle={panelStyle} delay={delay} accent={accent} style={{ height, display: "flex", flexDirection: "column", padding: "12px 10px 10px" }}>
@@ -883,6 +883,3 @@ export default function GoalsHub({ state, widgets, panelStyle, onOpenTab }) {
     </motion.div>
   );
 }
-
-/* Shared building blocks reused by DailyHub (Daily Works tab). */
-export { Ring, Count, Tilt, Surface, Switcher, Spark, FlameIcon, Burst, StatTile, Insight, useCountUp, ACC, ACC2, INK, GREEN, BLUE, ROSE, TRACK, EASE };

@@ -1,14 +1,12 @@
 # BTL — Real Google OAuth (Firebase) + Vercel hosting
 
 ## 🗓️ Daily Works tab — full upgrade (this update)
-Sidebar → Daily Works ab naya animated screen hai: `components/DailyHub.jsx` (new). `CategoryWorkspace.jsx` me sirf 1 line ka hook hai (`cat === "daily"`).
+Sidebar → Daily Works ab naya animated screen hai: `components/DailyHub.jsx` (new). Calendar, Clock & Alarm, Focus Timer widgets is tab se hata diye (Overview me ab bhi hain). `GoalsHub.jsx` ke shared pieces export kiye gaye hain.
 
-- Left side: REAL Time Table widget (tick / edit / delete sab pehle jaisa save hota hai) ek tall animated frame me, jo tab ki poori height me adjust hota hai. Live clock, progress bar with shine, "Up next" strip, rotating border-beam.
-- Calendar, Clock & Alarm, Timer aur purane 4 stat cards is tab se hata diye (dashboard grid me ye widgets abhi bhi hain).
-- Right side (scrolls): Day Pulse hero (ring, pace ahead/behind, up-next countdown), 4 tilt stat tiles, 5-view analytics (14 days, Trend, Heatmap, Weekdays, Radar), 24h Day Shape ribbon with live "now" needle, Category balance donut, 4 insight cards.
-- Chhoti screen (<1020px) par stacked layout.
-- No new npm dependency, state schema unchanged. `GoalsHub.jsx` ke end me sirf ek `export { ... }` line add hui (shared blocks reuse ke liye).
-
+- Left: sabse upar real Time Table widget animated frame me (saving unchanged), uske neeche live hero (ring, ticking clock, next-up countdown) aur 4 tilt tiles (Time Table, Streak, Up next, Overdue).
+- Right: 7-view analytics (14 days, Trends, Heatmap, Weekdays, By hour, Streak, Focus), 4 insight cards, 24h Day timeline (live NOW marker), Consistency score gauge.
+- Below "Deeper analysis": Time of day blocks, Category mix donut, Focus time today, Streak badges.
+- No new npm dependency, state schema unchanged.
 
 ## 🎯 Goals tab — full upgrade (this update)
 Sidebar → Goals ab ek naya animated screen hai: `components/GoalsHub.jsx` (new). `CategoryWorkspace.jsx` me sirf 1 line ka hook hai (`cat === "goals"`), baaki tabs (Daily Works / Water / Money) pehle jaise hain.
