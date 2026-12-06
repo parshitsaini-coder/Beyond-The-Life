@@ -35,6 +35,8 @@ import {
 } from "@/components/AnalyticsPro";
 import { useViewMode, writeTabletFlag } from "@/components/tabletMode";
 import RadialPanel from "@/components/RadialPanel";
+import DesktopSidebar from "@/components/DesktopSidebar";
+import CategoryWorkspace from "@/components/CategoryWorkspace";
 import {
   WaterReminderWidget, WaterRingModal, normalizeWater, waterMarkDone, waterDayKey, notifyWaterDue,
 } from "@/components/WaterReminder";
@@ -16022,6 +16024,9 @@ function BTLDashboardInner() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [moneyModal, setMoneyModal] = useState(null); // { mode: "earn"|"spend", amount } | null
   const [focusMode, setFocusMode] = useState(false);
+  // Desktop left sidebar (this update): which category screen is open on the dashboard tab —
+  // null (Overview = the normal widget grid) | "goals" | "daily" | "water" | "money".
+  const [deskCat, setDeskCat] = useState(null);
   const [showShare, setShowShare] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false); // Friend Celebration panel
   // Mobile "Daily Goal + Time Table" quick card (this update): instead of squeezing
@@ -16723,6 +16728,27 @@ function BTLDashboardInner() {
     water: <WaterReminderWidget water={normalizeWater(state.water)} onUpdate={updateWater} onTest={testWaterAlarm} cardStyle={glassCardStyle(theme.widgets.water?.bg)} textColor={autoTextColor(theme.widgets.water?.bg)} mutedColor={autoMutedColor(theme.widgets.water?.bg)} />,
   };
 
+  // Desktop sidebar (this update) — shown on the full desktop view only (phone keeps the radial
+  // dial, tablet keeps its own header). Every item reuses an existing opener: setTab, setFriendOpen,
+  // openSettings, signOutUser — the four category ids just switch which screen the dashboard tab shows.
+  const showSidebar = viewInfo.mode === "desktop";
+  const sidebarActive = tab !== "dashboard"
+    ? (tab === "money" ? "money" : tab)
+    : (deskCat || "overview");
+  const handleSidebarSelect = (id) => {
+    if (id === "overview" || id === "goals" || id === "daily" || id === "water" || id === "money") {
+      setFocusMode(false);
+      if (id === "money") moneyReturnTabRef.current = "dashboard";
+      setDeskCat(id === "overview" ? null : id);
+      setTab("dashboard");
+      return;
+    }
+    if (id === "fitness" || id === "lifeStory" || id === "analytics") { setFocusMode(false); setTab(id); return; }
+    if (id === "friends") setFriendOpen(true);
+    else if (id === "settings") openSettings();
+    else if (id === "logout") signOutUser();
+  };
+
   // Step 7 — the one thing every radial item selection funnels through. Deliberately
   // thin: it doesn't introduce any new navigation concept, it just calls whatever the
   // existing control for that feature already called (setTab, setMemOpen, openSettings,
@@ -17189,6 +17215,11 @@ function BTLDashboardInner() {
       </div>
       )}
 
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex" }}>
+      {showSidebar && (
+        <DesktopSidebar active={sidebarActive} onSelect={handleSidebarSelect} friendBadge={incomingFriendReqCount} />
+      )}
+      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "layout" ? (
         <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
           <LayoutEditor layout={state.layout} widgets={widgetsMap} onChange={updateLayout} onReset={resetLayout} onClose={() => setTab("dashboard")} />
@@ -17543,7 +17574,7 @@ function BTLDashboardInner() {
                    Step 7: desktop-only now. Same className-only pattern as the header —
                    the JSX and WidgetGrid call are untouched, just newly wrapped so mobile
                    can hide it via CSS. */}
-              {!isMobileView && (
+              {!isMobileView && !(showSidebar && deskCat) && (
               <div className={"btl-desktop-only-grid" + (isTabletView ? " btl-tablet-grid" : "")} style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
                 <div style={{ flex: 1, minHeight: 0, height: "100%", overflowY: "auto", overscrollBehavior: "contain", scrollbarGutter: "stable" }} className="btl-scroll">
                   <AnimatePresence initial={false}>
@@ -17578,6 +17609,15 @@ function BTLDashboardInner() {
                   />
                 </div>
               </div>
+              )}
+
+              {showSidebar && deskCat && (
+                <CategoryWorkspace
+                  cat={deskCat} state={state} widgets={widgetsMap}
+                  panelStyle={glassCardStyle()}
+                  onOpenTab={(id) => { if (id === "money") moneyReturnTabRef.current = "dashboard"; setTab(id); }}
+                  onOpenMoneyModal={openMoneyModal}
+                />
               )}
 
               {/* ---- Expanded widget popup (this update) ---- blurred backdrop
@@ -17638,6 +17678,8 @@ function BTLDashboardInner() {
           )}
         </div>
       )}
+      </div>
+      </div>
 
       {/* ---------- SETTINGS MODAL (Glassmorphism 2.0 / Liquid Glass — same style as Memories) ----------
            zIndex 96 — one above Friend Celebration's 95 (this update) — so opening
