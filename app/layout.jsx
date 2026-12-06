@@ -2,6 +2,7 @@ import { AuthProvider } from "@/lib/AuthContext";
 import PWARegister from "@/components/PWARegister";
 import InstallPrompt from "@/components/InstallPrompt";
 import { LG_CSS } from "@/components/liquidGlass";
+import { TIME_CHIP_CSS } from "@/components/timeChipCss";
 import ContrastGuard from "@/components/ContrastGuard";
 
 export const metadata = {
@@ -72,6 +73,7 @@ export default function RootLayout({ children }) {
              hack). Same #c0d6df token BTLDashboard.jsx and the radial components use. */}
         {/* Liquid Glass — global safety net: no blur anywhere + solid white surfaces become glass */}
         <style dangerouslySetInnerHTML={{ __html: LG_CSS }} />
+        <style dangerouslySetInnerHTML={{ __html: TIME_CHIP_CSS }} />
         <style>{`
           @media (max-width: 768px) {
             body.btl-app-body:not(.btl-tablet-body) { background: #c0d6df !important; }

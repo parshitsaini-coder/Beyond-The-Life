@@ -337,7 +337,7 @@ export function StatTile({ label, value, hint, icon: Icon, color, spark, delay, 
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE, delay }} style={{ minWidth: 0 }}>
       <Tilt style={{ borderRadius: 20 }}>
-        <div style={{ ...panelStyle, color: INK, borderRadius: 20, padding: "12px 14px", height: "100%", position: "relative", overflow: "hidden" }}>
+        <div style={{ ...panelStyle, color: INK, borderRadius: 20, padding: "12px 14px", height: "100%", boxSizing: "border-box", position: "relative", overflow: "hidden" }}>
           <span aria-hidden style={{ position: "absolute", right: -18, top: -18, width: 70, height: 70, borderRadius: "50%", background: `${color}22`, filter: "blur(2px)" }} />
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", transform: "translateZ(20px)" }}>
             <span style={{ fontSize: 11, fontWeight: 800, opacity: 0.65 }}>{label}</span>
@@ -515,7 +515,7 @@ function StreakView({ m }) {
   const top = Math.max(7, ...rows.map((r) => r.streak));
   if (!rows.length) return <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, opacity: 0.6 }}>Add a daily or extry goal to start a streak.</div>;
   return (
-    <div className="btl-scroll" style={{ height: "100%", overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, paddingRight: 4 }}>
+    <div className="btl-scroll" style={{ height: "100%", boxSizing: "border-box", overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, paddingRight: 4 }}>
       {rows.map((r, i) => (
         <motion.div key={r.id} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.06 * i, duration: 0.4, ease: EASE }} style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ width: 22, height: 22, borderRadius: 8, background: i === 0 ? ACC : "rgba(37,36,34,0.1)", color: i === 0 ? "#fff" : INK, fontSize: 11, fontWeight: 900, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>

@@ -4654,6 +4654,8 @@ function TimeTableRow({ t, isUpcoming, isOverdue, isCelebrating, isFirst, isLast
   const dragControls = useDragControls();
   const cat = timeCatInfo(t.category);
   const status = t.done ? "done" : isUpcoming ? "now" : isOverdue ? "overdue" : "future";
+  const timeTone = t.done ? "#4a9d5f" : isUpcoming ? accent : isOverdue ? "#e07a5f" : cat.color;
+  const darkRow = hexLuminance(cardBg || "#ffffff") < 0.5;
   return (
     <Reorder.Item
       value={t}
@@ -4700,12 +4702,15 @@ function TimeTableRow({ t, isUpcoming, isOverdue, isCelebrating, isFirst, isLast
         />
         <span title={cat.label} style={{ width: 6, height: 6, borderRadius: "50%", background: cat.color, flexShrink: 0 }} />
         <motion.span
-          animate={isUpcoming && !t.done ? { boxShadow: ["0 0 0 0 rgba(252,163,17,0.45)", "0 0 0 5px rgba(252,163,17,0)"] } : { boxShadow: "0 0 0 0 rgba(0,0,0,0)" }}
-          transition={{ duration: 1.6, repeat: isUpcoming && !t.done ? Infinity : 0, ease: "easeOut" }}
+          className={`tt-time tt-${status}`}
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          whileHover={{ scale: 1.1 }}
+          transition={{ type: "spring", stiffness: 420, damping: 22 }}
           style={{
-            fontSize: 9, fontWeight: 800, flexShrink: 0, borderRadius: 999, padding: "2px 6px", minWidth: compact ? 44 : 58, textAlign: "center",
-            color: t.done ? "#a39c86" : isUpcoming ? "#fff" : "#8a8579",
-            background: isUpcoming && !t.done ? accent : "rgba(0,0,0,0.05)",
+            "--tc": timeTone,
+            "--tt-text": status === "now" ? "#1a1306" : darkRow ? `color-mix(in srgb, ${timeTone} 38%, #fff)` : `color-mix(in srgb, ${timeTone} 72%, #000)`,
+            fontSize: 9, fontWeight: 800, flexShrink: 0, borderRadius: 999, padding: "2px 7px", minWidth: compact ? 44 : 58, textAlign: "center",
           }}
         >{formatTime12(t.time)}</motion.span>
         <motion.span
@@ -4723,7 +4728,7 @@ function TimeTableRow({ t, isUpcoming, isOverdue, isCelebrating, isFirst, isLast
           onClick={() => onToggle(t.id, t.done)}
         >{t.text}</motion.span>
         {isUpcoming && !t.done && !compact && (
-          <span style={{ fontSize: 8, fontWeight: 900, color: accent, flexShrink: 0 }}>NOW</span>
+          <span className="tt-nowtag" style={{ fontSize: 8, fontWeight: 900, color: accent, flexShrink: 0 }}>NOW</span>
         )}
         {!compact && (
           <motion.span
@@ -17607,4 +17612,6 @@ export default function App() {
     </BTLErrorBoundary>
   );
 }
+
+
 

@@ -270,7 +270,7 @@ function ScheduleView({ m }) {
 }
 
 function FocusView({ m }) {
-  if (!m.focusAny) return <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 12, opacity: 0.6, padding: 20 }}>No focus time logged in the last 14 days. Start the Focus Timer from Overview and it shows up here.</div>;
+  if (!m.focusAny) return <div style={{ height: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 12, opacity: 0.6, padding: 20 }}>No focus time logged in the last 14 days. Start the Focus Timer from Overview and it shows up here.</div>;
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={m.focus14} margin={{ top: 6, right: 4, bottom: 0, left: -18 }} barCategoryGap="20%">
