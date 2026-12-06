@@ -28,6 +28,8 @@ import { isCustomSoundId, customSoundUrl, customSoundName, loadCustomSounds, use
 import RadialDialMenu from "@/components/RadialDialMenu";
 import TabletModeFx from "@/components/TabletModeFx";
 import SideAmbientFx from "@/components/SideAmbientFx";
+import AnimationsPanel from "@/components/AnimationsPanel";
+import { AnimPrefsApplier, AnimWidgetScope, useAnimOff } from "@/lib/animPrefs";
 import MoneyProWidgets from "@/components/MoneyPro";
 import { MoneyManagementView } from "@/components/MoneyHub";
 import MoneyQuickCard from "@/components/MoneyQuickCard";
@@ -5360,6 +5362,7 @@ function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeSco
           <Oval className="btl-set-chip" onClick={() => setMode(mode === "theme" ? null : "theme")} style={{ cursor: "pointer", background: mode === "theme" ? C.accent : "rgba(255,255,255,0.6)", color: mode === "theme" ? "#fff" : C.text }}><Palette size={11} style={{ marginRight: 4 }} />Theme</Oval>
           <Oval className="btl-set-chip" onClick={() => setMode(mode === "alarm" ? null : "alarm")} style={{ cursor: "pointer", background: mode === "alarm" ? C.accent : "rgba(255,255,255,0.6)", color: mode === "alarm" ? "#fff" : C.text }}><AlarmClock size={11} style={{ marginRight: 4 }} />Alarm</Oval>
           <Oval className="btl-set-chip" onClick={() => setMode(mode === "background" ? null : "background")} style={{ cursor: "pointer", background: mode === "background" ? C.accent : "rgba(255,255,255,0.6)", color: mode === "background" ? "#fff" : C.text }}><Waves size={11} style={{ marginRight: 4 }} />Background</Oval>
+          <Oval className="btl-set-chip" onClick={() => setMode(mode === "animations" ? null : "animations")} style={{ cursor: "pointer", background: mode === "animations" ? C.accent : "rgba(255,255,255,0.6)", color: mode === "animations" ? "#fff" : C.text }}><Sparkles size={11} style={{ marginRight: 4 }} />Animations</Oval>
           </div>
         </div>
       </div>
@@ -5389,6 +5392,8 @@ function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeSco
             onLiquidGlassOptionsReset={onLiquidGlassOptionsReset}
             initialSection={initialThemeSection}
           />
+        ) : mode === "animations" ? (
+          <AnimationsPanel widgets={WIDGETS} />
         ) : mode === "alarm" ? (
           <div>
             <div style={{ fontSize: 12, fontWeight: 800, color: C.dark, marginBottom: 4, display: "flex", alignItems: "center", gap: 5 }}>
@@ -16489,7 +16494,7 @@ function BTLDashboardInner() {
      and the live resizable preview inside the Layout tab, so dragging
      a corner handle resizes the exact same widget the user sees on
      their normal dashboard. */
-  const widgetsMap = {
+  const widgetsMapRaw = {
     bigGoals: <TextList variant="goals" title="Life Big Goals" items={state.bigGoals} textStyle={state.layout.textStyles?.bigGoals} cardBg={theme.widgets.bigGoals?.bg} />,
     lifeRules: <TextList variant="rules" title="Life Rules" items={state.lifeRules} textStyle={state.layout.textStyles?.lifeRules} cardBg={theme.widgets.lifeRules?.bg} />,
     dailyGoals: <GoalChecklist title="Daily Goals" items={state.dailyGoals} onToggle={toggleGoal("dailyGoals")} onAdd={addGoal("dailyGoals")} onRemove={removeGoal("dailyGoals")} onToggleSubtask={toggleSubtask("dailyGoals")} onAddSubtask={addSubtask("dailyGoals")} onSetIcon={setGoalIcon("dailyGoals")} onSetStreakEnabled={setGoalStreakEnabled("dailyGoals")} listKey="daily" dailyLogs={state.dailyLogs} accent={C.accent} textStyle={state.layout.textStyles?.dailyGoals} cardBg={theme.widgets.dailyGoals?.bg} streak={state.widgetStreaks?.dailyGoals || 0} history={state.widgetHistory?.dailyGoals || {}} />,
@@ -16502,10 +16507,13 @@ function BTLDashboardInner() {
     focusTimer: <FocusTimerWidget focusTimer={normalizeFocusTimer(state.focusTimer)} onToggle={toggleFocusTimer} onAddCategory={addFocusCategory} onRemoveCategory={removeFocusCategory} accent={C.accent} cardBg={theme.widgets.focusTimer?.bg} />,
     water: <WaterReminderWidget water={normalizeWater(state.water)} onUpdate={updateWater} onTest={testWaterAlarm} cardStyle={glassCardStyle(theme.widgets.water?.bg)} textColor={autoTextColor(theme.widgets.water?.bg)} mutedColor={autoMutedColor(theme.widgets.water?.bg)} />,
   };
+  // Setting → Animations: every widget is tagged + can have its animations switched off on its own.
+  const widgetsMap = Object.fromEntries(Object.entries(widgetsMapRaw).map(([id, node]) => [id, <AnimWidgetScope key={id} id={id}>{node}</AnimWidgetScope>]));
 
   // Desktop sidebar (this update) — shown on the full desktop view only (phone keeps the radial
   // dial, tablet keeps its own header). Every item reuses an existing opener: setTab, setFriendOpen,
   // openSettings, signOutUser — the four category ids just switch which screen the dashboard tab shows.
+  const animBgOff = useAnimOff("background"); // Setting → Animations → Background effects
   const showSidebar = viewInfo.mode === "desktop";
   const sidebarActive = tab !== "dashboard"
     ? (tab === "money" ? "money" : tab)
@@ -16585,7 +16593,8 @@ function BTLDashboardInner() {
           LiquidBackground isn't mounted at all, so no CSS animation, no
           canvas rAF loop, nothing running in the background at all, not
           just hidden with opacity. */}
-      {state.liquidBg?.enabled !== false && (
+      <AnimPrefsApplier />
+      {state.liquidBg?.enabled !== false && !animBgOff && (
         <LiquidBackground
           containerRef={dashboardRootRef}
           dark={hexLuminance(dashTheme.bg) < 0.5}
@@ -16597,7 +16606,7 @@ function BTLDashboardInner() {
           the rim light + comets circling the edges/corners (the old space background, stars,
           aurora, fireflies etc. were removed). Own switch: Setting → Background → Edge Light
           Animation (state.sideFx); colours + speed come from the liquid background settings. */}
-      {state.sideFx?.enabled !== false && (
+      {state.sideFx?.enabled !== false && !animBgOff && (
         <SideAmbientFx
           containerRef={dashboardRootRef}
           inset={6}
