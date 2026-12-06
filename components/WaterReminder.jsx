@@ -176,13 +176,23 @@ const WATER_CSS = `
 @keyframes btlWvB { from { transform: translateX(-60px); } to { transform: translateX(0); } }
 @keyframes btlBubble { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 0.9; } 100% { transform: translateY(var(--rise)); opacity: 0; } }
 @keyframes btlShimmer { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+@keyframes btlWvC { from { transform: translateX(-30px); } to { transform: translateX(-90px); } }
+@keyframes btlBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes btlRays { 0%, 100% { transform: translateX(-6px); opacity: 0.2; } 50% { transform: translateX(6px); opacity: 0.45; } }
+@keyframes btlGlint { 0%, 55% { transform: translateX(0) skewX(-18deg); opacity: 0; } 65% { opacity: 1; } 100% { transform: translateX(190px) skewX(-18deg); opacity: 0; } }
+@keyframes btlShadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(0.9); opacity: 0.7; } }
 @keyframes btlGlow { 0%, 100% { opacity: 0.25; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.12); } }
 .btl-wv-a { animation: btlWvA 2.3s linear infinite; }
+.btl-wv-c { animation: btlWvC 4.6s linear infinite; }
+.btl-bottle-bob { animation: btlBob 4s ease-in-out infinite; }
+.btl-rays { animation: btlRays 5s ease-in-out infinite; }
+.btl-glint { animation: btlGlint 5.5s ease-in-out infinite; }
+.btl-bottle-shadow { animation: btlShadow 4s ease-in-out infinite; transform-origin: 50px 136px; }
 .btl-wv-b { animation: btlWvB 3.4s linear infinite; }
 .btl-bubble { animation-name: btlBubble; animation-iteration-count: infinite; animation-timing-function: ease-out; }
 .btl-shimmer { animation: btlShimmer 1.8s linear infinite; }
 .btl-water-glow { animation: btlGlow 5s ease-in-out infinite; will-change: transform, opacity; }
-@media (prefers-reduced-motion: reduce) { .btl-wv-a, .btl-wv-b, .btl-bubble, .btl-shimmer, .btl-water-glow { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .btl-wv-a, .btl-wv-b, .btl-wv-c, .btl-bottle-bob, .btl-rays, .btl-glint, .btl-bottle-shadow, .btl-bubble, .btl-shimmer, .btl-water-glow { animation: none !important; } }
 `;
 
 const WAVE_D = "M-60 0 Q-45 -5 -30 0 T0 0 T30 0 T60 0 T90 0 T120 0 T150 0 T180 0 T210 0 V140 H-60 Z";
@@ -190,79 +200,175 @@ const BOTTLE_D = "M38 8 H62 V18 Q62 22 68 27 Q80 35 80 52 V124 Q80 134 70 134 H3
 const BOT_BOTTOM = 134;
 const BOT_TOP = 30;
 
-/* The hero: a glass bottle that fills with two out-of-phase waves,
-   rising bubbles, a splash ring + "+250 ml" float whenever you drink. */
+/* The hero: a glass bottle with a living liquid.
+   • three out-of-phase waves + a bright meniscus line, caustic light rays and rising bubbles (pure CSS loops)
+   • the liquid level springs to the new value; every drink drops a droplet from the cap, rings a ripple and sloshes the water
+   • graduation marks at 25 / 50 / 75 %, a glass glint that sweeps across, a cap that bobs on drink
+   • hover tilts the bottle toward you, press squishes it; at 100 % it glows gold with sparkles and rising drops. */
+function PctText({ pct, textStroke }) {
+  const [shown, setShown] = useState(Math.round(pct * 100));
+  const prev = useRef(Math.round(pct * 100));
+  useEffect(() => {
+    const to = Math.round(pct * 100);
+    const c = animate(prev.current, to, { duration: 0.9, ease: "easeOut", onUpdate: (v) => setShown(Math.round(v)) });
+    prev.current = to;
+    return () => c.stop();
+  }, [pct]);
+  return (
+    <text x="50" y="88" textAnchor="middle" fontSize="19" fontWeight="900" fill="#fff"
+      stroke={textStroke} strokeWidth="3" paintOrder="stroke" style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+      {shown}%
+    </text>
+  );
+}
+
 function WaterBottle({ pct, splashKey, splashLabel, size = 118, textStroke = "rgba(20,60,100,0.55)" }) {
   const cid = `wb${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const depth = (BOT_BOTTOM - BOT_TOP) * pct;
   const surfaceY = BOT_BOTTOM - depth;
   const full = pct >= 1;
+  const hasWater = pct > 0;
+  const rise = -Math.max(0, depth - 14);
+  const bubbles = [
+    { x: 31, r: 1.5, d: 2.6, delay: 0 }, { x: 40, r: 2.4, d: 3.4, delay: 0.9 }, { x: 49, r: 1.2, d: 2.2, delay: 1.7 },
+    { x: 58, r: 2.1, d: 3.1, delay: 0.4 }, { x: 67, r: 1.6, d: 2.8, delay: 1.3 }, { x: 74, r: 1.1, d: 2.4, delay: 2.1 },
+  ];
   return (
-    <div style={{ position: "relative", width: size, height: size * 1.4, flexShrink: 0 }}>
+    <motion.div
+      whileHover={{ rotate: -4, scale: 1.05 }} whileTap={{ scaleY: 0.93, scaleX: 1.05 }}
+      transition={{ type: "spring", stiffness: 300, damping: 14 }}
+      style={{ position: "relative", width: size, height: size * 1.4, flexShrink: 0, cursor: "pointer", transformOrigin: "50% 100%" }}
+    >
+      {full && <span aria-hidden className="btl-water-glow" style={{ position: "absolute", inset: "-14%", borderRadius: "50%", background: "radial-gradient(circle, rgba(246,195,67,0.55), transparent 65%)", pointerEvents: "none" }} />}
+      <div className="btl-bottle-bob" style={{ width: "100%", height: "100%" }}>
       <motion.div
-        animate={full ? { scale: [1, 1.04, 1] } : { scale: 1 }}
-        transition={full ? { duration: 1.6, repeat: Infinity, ease: "easeInOut" } : {}}
-        style={{ width: "100%", height: "100%" }}
+        key={`wob${splashKey}`}
+        animate={splashKey > 0 ? { rotate: [0, -5, 4, -2.5, 1, 0], y: [0, -3, 0] } : { rotate: 0 }}
+        transition={{ duration: 0.9, ease: "easeOut" }}
+        style={{ width: "100%", height: "100%", transformOrigin: "50% 100%" }}
       >
         <svg viewBox="0 0 100 140" width="100%" height="100%" style={{ overflow: "visible" }}>
           <defs>
             <clipPath id={cid}><path d={BOTTLE_D} /></clipPath>
             <linearGradient id={`${cid}g`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#8fdcff" />
+              <stop offset="0%" stopColor="#9be3ff" />
+              <stop offset="45%" stopColor="#4db5ee" />
               <stop offset="100%" stopColor={WATER_DEEP} />
             </linearGradient>
+            <linearGradient id={`${cid}glass`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="rgba(255,255,255,0.45)" />
+              <stop offset="50%" stopColor="rgba(255,255,255,0.12)" />
+              <stop offset="100%" stopColor="rgba(255,255,255,0.35)" />
+            </linearGradient>
+            <linearGradient id={`${cid}cap`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#4aa8e8" /><stop offset="100%" stopColor="#176aa8" />
+            </linearGradient>
           </defs>
-          <ellipse cx="50" cy="136" rx="34" ry="4" fill="rgba(0,0,0,0.14)" />
-          <path d={BOTTLE_D} fill="rgba(255,255,255,0.28)" />
+
+          <ellipse cx="50" cy="136" rx="34" ry="4" fill="rgba(0,0,0,0.16)" className="btl-bottle-shadow" />
+          <path d={BOTTLE_D} fill={`url(#${cid}glass)`} />
+
           <g clipPath={`url(#${cid})`}>
-            <motion.g initial={false} animate={{ y: surfaceY }} transition={{ type: "spring", stiffness: 55, damping: 13 }} style={{ opacity: pct > 0 ? 1 : 0 }}>
-              <path d={WAVE_D} fill={`url(#${cid}g)`} opacity={0.55} className="btl-wv-b" />
-              <path d={WAVE_D} fill={`url(#${cid}g)`} className="btl-wv-a" />
-              {pct > 0.06 && [0, 1, 2, 3].map((i) => (
-                <circle
-                  key={i} cx={34 + i * 11} cy={Math.max(10, depth - 6)} r={1.6 + (i % 2)} fill="rgba(255,255,255,0.85)"
-                  className="btl-bubble"
-                  style={{ "--rise": `${-Math.max(0, depth - 14)}px`, animationDuration: `${2.4 + i * 0.5}s`, animationDelay: `${i * 0.7}s` }}
-                />
-              ))}
+            <motion.g
+              key={`slosh${splashKey}`}
+              animate={splashKey > 0 ? { rotate: [0, 7, -5, 3, -1, 0] } : { rotate: 0 }}
+              transition={{ duration: 1.1, ease: "easeOut" }}
+              style={{ transformOrigin: "50px 80px", transformBox: "view-box" }}
+            >
+              <motion.g initial={false} animate={{ y: surfaceY }} transition={{ type: "spring", stiffness: 55, damping: 13 }} style={{ opacity: hasWater ? 1 : 0 }}>
+                <path d={WAVE_D} fill={`url(#${cid}g)`} opacity={0.4} className="btl-wv-c" />
+                <path d={WAVE_D} fill={`url(#${cid}g)`} opacity={0.6} className="btl-wv-b" />
+                <path d={WAVE_D} fill={`url(#${cid}g)`} className="btl-wv-a" />
+                {/* meniscus highlight riding the front wave */}
+                <path d="M-60 0 Q-45 -5 -30 0 T0 0 T30 0 T60 0 T90 0 T120 0 T150 0 T180 0 T210 0" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="1.2" className="btl-wv-a" />
+                {/* caustic light rays */}
+                <g className="btl-rays" style={{ opacity: 0.35 }}>
+                  <polygon points="30,0 38,0 30,140 18,140" fill="#fff" />
+                  <polygon points="52,0 58,0 60,140 46,140" fill="#fff" />
+                  <polygon points="72,0 78,0 86,140 74,140" fill="#fff" />
+                </g>
+                {pct > 0.05 && bubbles.map((b, i) => (
+                  <circle key={i} cx={b.x} cy={Math.max(12, depth - 6)} r={b.r} fill="rgba(255,255,255,0.85)" stroke="rgba(255,255,255,0.5)" strokeWidth="0.4"
+                    className="btl-bubble" style={{ "--rise": `${rise}px`, animationDuration: `${b.d}s`, animationDelay: `${b.delay}s` }} />
+                ))}
+              </motion.g>
             </motion.g>
+            {/* glass glint sweeping across */}
+            <rect x="-30" y="0" width="16" height="140" fill="rgba(255,255,255,0.35)" className="btl-glint" />
           </g>
+
+          {/* graduation marks */}
+          {[0.25, 0.5, 0.75].map((t) => {
+            const y = BOT_BOTTOM - (BOT_BOTTOM - BOT_TOP) * t;
+            const reached = pct >= t;
+            return (
+              <g key={t}>
+                <line x1="73" x2={t === 0.5 ? 80 : 77} y1={y} y2={y} stroke={reached ? "#fff" : "rgba(255,255,255,0.55)"} strokeWidth="1.4" strokeLinecap="round" />
+              </g>
+            );
+          })}
+
           <path d={BOTTLE_D} fill="none" stroke="rgba(255,255,255,0.95)" strokeWidth="2.4" strokeLinejoin="round" />
-          <rect x="35" y="0" width="30" height="9" rx="3.5" fill={WATER_DEEP} />
-          <path d="M27 46 V112" stroke="rgba(255,255,255,0.7)" strokeWidth="3.2" strokeLinecap="round" />
-          <text x="50" y="86" textAnchor="middle" fontSize="19" fontWeight="900" fill="#fff"
-            stroke={textStroke} strokeWidth="3" paintOrder="stroke" style={{ fontFamily: "'JetBrains Mono', monospace" }}>
-            {Math.round(pct * 100)}%
-          </text>
+          <path d="M27 46 V112" stroke="rgba(255,255,255,0.75)" strokeWidth="3.2" strokeLinecap="round" />
+          <path d="M72 58 V82" stroke="rgba(255,255,255,0.5)" strokeWidth="1.8" strokeLinecap="round" />
+
+          <motion.g
+            key={`cap${splashKey}`}
+            animate={splashKey > 0 ? { y: [0, -4, 0], rotate: [0, -6, 4, 0] } : undefined}
+            transition={{ duration: 0.6, ease: "easeOut" }}
+            style={{ transformOrigin: "50px 9px", transformBox: "view-box" }}
+          >
+            <rect x="35" y="0" width="30" height="9" rx="3.5" fill={`url(#${cid}cap)`} />
+            <path d="M39 2.5 H61" stroke="rgba(255,255,255,0.45)" strokeWidth="1.2" strokeLinecap="round" />
+          </motion.g>
+
+          <PctText pct={pct} textStroke={textStroke} />
+
           <AnimatePresence>
             {splashKey > 0 && (
               <motion.ellipse
                 key={`sp${splashKey}`} cx="50" cy={Math.min(surfaceY + 2, 128)} fill="none" stroke="#fff" strokeWidth="2"
                 initial={{ rx: 4, ry: 1, opacity: 0.95 }} animate={{ rx: 32, ry: 6, opacity: 0 }}
-                transition={{ duration: 0.8, ease: "easeOut" }}
+                transition={{ duration: 0.9, ease: "easeOut", delay: 0.18 }}
               />
             )}
+            {splashKey > 0 && (
+              <motion.circle
+                key={`dr${splashKey}`} cx="50" r="3.2" fill="#8fdcff" stroke="#fff" strokeWidth="1"
+                initial={{ cy: -10, opacity: 1, scaleY: 1.5 }} animate={{ cy: Math.min(surfaceY, 126), opacity: [1, 1, 0], scaleY: 1 }}
+                transition={{ duration: 0.34, ease: "easeIn" }}
+              />
+            )}
+            {splashKey > 0 && [0, 1, 2, 3, 4].map((i) => (
+              <motion.circle
+                key={`sd${splashKey}-${i}`} cx="50" cy={Math.min(surfaceY, 126)} r={1.6 + (i % 2) * 0.7} fill="#dff4ff"
+                initial={{ opacity: 0, x: 0, y: 0 }}
+                animate={{ opacity: [0, 1, 0], x: (i - 2) * 11, y: [0, -14 - (i % 3) * 5, 4] }}
+                transition={{ duration: 0.8, ease: "easeOut", delay: 0.3 }}
+              />
+            ))}
           </AnimatePresence>
         </svg>
       </motion.div>
+      </div>
       <AnimatePresence>
         {splashKey > 0 && splashLabel && (
           <motion.div
             key={`lb${splashKey}`}
-            initial={{ opacity: 0, y: 6, scale: 0.8 }} animate={{ opacity: [0, 1, 1, 0], y: -34, scale: 1 }}
-            transition={{ duration: 1.3, times: [0, 0.2, 0.7, 1], ease: "easeOut" }}
+            initial={{ opacity: 0, y: 6, scale: 0.8 }} animate={{ opacity: [0, 1, 1, 0], y: -38, scale: 1 }}
+            transition={{ duration: 1.4, times: [0, 0.2, 0.7, 1], ease: "easeOut" }}
             style={{ position: "absolute", left: 0, right: 0, top: "30%", textAlign: "center", pointerEvents: "none", fontSize: 13, fontWeight: 900, color: WATER_DEEP, textShadow: "0 1px 0 #fff" }}
           >{splashLabel}</motion.div>
         )}
       </AnimatePresence>
-      {full && [0, 1, 2].map((i) => (
+      {full && [0, 1, 2, 3].map((i) => (
         <motion.span key={i} animate={{ opacity: [0, 1, 0], scale: [0.4, 1.1, 0.4], y: [0, -8, 0] }}
-          transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.5 }}
-          style={{ position: "absolute", top: 8 + i * 14, left: i === 1 ? "-4%" : "92%", color: "#f6c343", display: "flex" }}>
+          transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.45 }}
+          style={{ position: "absolute", top: 4 + i * 13, left: i % 2 ? "-6%" : "92%", color: "#f6c343", display: "flex", pointerEvents: "none" }}>
           <Sparkles size={13} />
         </motion.span>
       ))}
-    </div>
+    </motion.div>
   );
 }
 
@@ -286,7 +392,7 @@ function CheckBurst() {
 /* ================================================================
    THE WIDGET
    ================================================================ */
-export function WaterReminderWidget({ water: waterProp, onUpdate, onTest, cardStyle, textColor = "#252422", mutedColor = "#8a8579" }) {
+export function WaterReminderWidget({ water: waterProp, onUpdate, onTest, cardStyle, textColor = "#252422", mutedColor = "#8a8579", bottleSize = 84, quickMl = false }) {
   const water = waterProp || normalizeWater(undefined);
   const [now, setNow] = useState(() => new Date());
   const [splash, setSplash] = useState({ key: 0, label: "" });
@@ -389,7 +495,7 @@ export function WaterReminderWidget({ water: waterProp, onUpdate, onTest, cardSt
 
       {/* ---- hero: bottle + numbers + actions ---- */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0, position: "relative", zIndex: 1 }}>
-        <WaterBottle pct={pct} splashKey={splash.key} splashLabel={splash.label} size={84} />
+        <WaterBottle pct={pct} splashKey={splash.key} splashLabel={splash.label} size={bottleSize} />
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 4, flexWrap: "wrap" }}>
             <span style={{ fontSize: 26, fontWeight: 900, color: textColor, fontFamily: "'JetBrains Mono', monospace", lineHeight: 1 }}><CountUp value={total} /></span>
@@ -418,6 +524,16 @@ export function WaterReminderWidget({ water: waterProp, onUpdate, onTest, cardSt
               <Minus size={12} />
             </motion.button>
           </div>
+          {quickMl && (
+            <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+              {[100, 330, 500].map((q) => (
+                <motion.button key={q} whileHover={{ y: -2 }} whileTap={{ scale: 0.9 }} onClick={() => drink(q)}
+                  style={{ ...chipBtn(false), display: "inline-flex", alignItems: "center", gap: 3 }}>
+                  <Droplets size={10} color={WATER_BLUE} /> +{q}
+                </motion.button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

@@ -1,5 +1,16 @@
 # BTL — Real Google OAuth (Firebase) + Vercel hosting
 
+## 💧 Water tab — full upgrade (this update)
+Sidebar → Water ab naya animated screen hai: `components/WaterHub.jsx` (new), `CategoryWorkspace.jsx` me 1-line hook (`cat === "water"`).
+
+- Left (sticky): real Drink Water widget (reminders, tick, add/delete time, alarms) animated frame me. Marked area ke hisaab se Daily Works jaisa layout.
+- Right: live hydration hero (ring + wave tank + pace chip), 4 tilt tiles, 5-view analytics (14 days, Trends, Heatmap, Weekdays, By hour), 4 insight cards.
+- New widgets: Pace tracker, Reminder rail (NOW marker), Hydration score gauge, Glass wall, This week tanks, Time of day, Favourite hours, Streak badges.
+- Bottle (`WaterReminder.jsx`): 3 waves + meniscus, caustic rays, bubbles, glint sweep, graduation marks, droplet fall + ripple + slosh + cap bounce on drink, hover tilt / press squish, gold glow + sparkles at 100%.
+- Widget ne 2 optional props liye: `bottleSize`, `quickMl` (quick +100/+330/+500 chips). Dashboard grid par defaults hi chalte hain.
+- Scroll-linked progress line + parallax drops, prefers-reduced-motion respected. No new dependency, state schema unchanged.
+
+
 ## 🗓️ Daily Works tab — full upgrade (this update)
 Sidebar → Daily Works ab naya animated screen hai: `components/DailyHub.jsx` (new). Calendar, Clock & Alarm, Focus Timer widgets is tab se hata diye (Overview me ab bhi hain). `GoalsHub.jsx` ke shared pieces export kiye gaye hain.
 
