@@ -1,5 +1,13 @@
 # BTL — Real Google OAuth (Firebase) + Vercel hosting
 
+## 🗓️ Daily Works tab — full upgrade (this update)
+Sidebar → Daily Works ab naya animated screen hai: `components/DailyHub.jsx` (new). Calendar, Clock & Alarm, Focus Timer widgets is tab se hata diye (Overview me ab bhi hain). `GoalsHub.jsx` ke shared pieces export kiye gaye hain.
+
+- Left: live hero (ring, ticking clock, next-up countdown), 4 tilt tiles (Time Table, Streak, Up next, Overdue), aur real Time Table widget animated frame me (saving unchanged).
+- Right: 7-view analytics (14 days, Trends, Heatmap, Weekdays, By hour, Streak, Focus), 4 insight cards, 24h Day timeline (live NOW marker), Consistency score gauge.
+- Below "Deeper analysis": Time of day blocks, Category mix donut, Focus time today, Streak badges.
+- No new npm dependency, state schema unchanged.
+
 ## 🎯 Goals tab — full upgrade (this update)
 Sidebar → Goals ab ek naya animated screen hai: `components/GoalsHub.jsx` (new). `CategoryWorkspace.jsx` me sirf 1 line ka hook hai (`cat === "goals"`), baaki tabs (Daily Works / Water / Money) pehle jaise hain.
 
@@ -8,7 +16,7 @@ Sidebar → Goals ab ek naya animated screen hai: `components/GoalsHub.jsx` (new
 - Analytics: 6 views (14 days, Trends, Heatmap, Weekdays, Streaks, Balance) with sliding-pill switcher and animated charts.
 - 4 insight cards: Perfect days, This week vs last, Best day, Top streak.
 - Daily / Extry checklists: same real widgets (saving unchanged), ab animated frames me, "Both / Daily / Extry" switcher ke saath.
-- Life Big Goals + Life Rules: naye board cards (tilt, glow, shield rows).
+- Life Big Goals + Life Rules: page se hata diye. Ab header me animated "Big Goals & Rules" button hai, click par full-animation popup khulta hai (blur backdrop, spring open, stagger cards, Esc / bahar click se close).
 - No new npm dependency, state schema unchanged.
 
 ## 🎉 Ribbon celebration when Daily Goals + Time Table both hit 100% (this update)

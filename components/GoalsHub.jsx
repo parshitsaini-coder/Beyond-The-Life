@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence, LayoutGroup, animate, useReducedMotion } from "framer-motion";
 import VanillaTilt from "vanilla-tilt";
 import {
@@ -8,7 +9,7 @@ import {
 } from "recharts";
 import {
   Target, Flame, Trophy, TrendingUp, TrendingDown, Minus, CalendarCheck, Sparkles, ChevronRight,
-  ListChecks, Zap, BarChart3, ShieldCheck, Layers, CalendarDays, LayoutGrid, Star, Flag, Activity,
+  ListChecks, Zap, BarChart3, ShieldCheck, Layers, CalendarDays, LayoutGrid, Star, Flag, Activity, X,
 } from "lucide-react";
 
 /* GOALS TAB — full upgrade (desktop sidebar → Goals).
@@ -20,27 +21,27 @@ import {
    Motion: framer-motion (springs, layoutId pill, stagger), vanilla-tilt (3D card tilt),
    recharts (animated charts), SVG path-draw (lottie-style flame / rings). No new deps. */
 
-const ACC = "#fca311";
-const ACC2 = "#ffd166";
-const INK = "#252422";
-const GREEN = "#2fa36b";
-const BLUE = "#3b8fd1";
-const ROSE = "#e0556b";
-const TRACK = "rgba(37,36,34,0.12)";
-const EASE = [0.22, 1, 0.36, 1];
+export const ACC = "#fca311";
+export const ACC2 = "#ffd166";
+export const INK = "#252422";
+export const GREEN = "#2fa36b";
+export const BLUE = "#3b8fd1";
+export const ROSE = "#e0556b";
+export const TRACK = "rgba(37,36,34,0.12)";
+export const EASE = [0.22, 1, 0.36, 1];
 
-const pad2 = (n) => String(n).padStart(2, "0");
-const isoOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const len = (l) => (Array.isArray(l) ? l.length : 0);
+export const pad2 = (n) => String(n).padStart(2, "0");
+export const isoOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+export const len = (l) => (Array.isArray(l) ? l.length : 0);
 const countDone = (l) => (Array.isArray(l) ? l.filter((g) => g && g.done).length : 0);
-const clampPct = (v) => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 0));
-const niceDate = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const dowIdx = (d) => (d.getDay() + 6) % 7; // Monday = 0
+export const clampPct = (v) => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 0));
+export const niceDate = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+export const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const dowIdx = (d) => (d.getDay() + 6) % 7; // Monday = 0
 
 /* ------------------------------------------------------------------ hooks */
 
-function useCountUp(value, { duration = 0.9, decimals = 0, reduce = false } = {}) {
+export function useCountUp(value, { duration = 0.9, decimals = 0, reduce = false } = {}) {
   const [shown, setShown] = useState(reduce ? value : 0);
   const prev = useRef(reduce ? value : 0);
   useEffect(() => {
@@ -55,13 +56,13 @@ function useCountUp(value, { duration = 0.9, decimals = 0, reduce = false } = {}
   return decimals ? shown.toFixed(decimals) : Math.round(shown);
 }
 
-function Count({ value, suffix = "", decimals = 0, reduce }) {
+export function Count({ value, suffix = "", decimals = 0, reduce }) {
   const v = useCountUp(value, { decimals, reduce });
   return <>{v}{suffix}</>;
 }
 
 /* vanilla-tilt on an inner wrapper (never on the framer element — they'd fight over transform). */
-function Tilt({ children, style, max = 6, glare = true, disabled = false }) {
+export function Tilt({ children, style, max = 6, glare = true, disabled = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -77,7 +78,7 @@ function Tilt({ children, style, max = 6, glare = true, disabled = false }) {
 
 /* ------------------------------------------------------------ small visuals */
 
-function FlameIcon({ size = 18, live = true, reduce }) {
+export function FlameIcon({ size = 18, live = true, reduce }) {
   const gid = "fl" + useId().replace(/:/g, "");
   return (
     <motion.svg
@@ -96,7 +97,7 @@ function FlameIcon({ size = 18, live = true, reduce }) {
   );
 }
 
-function Ring({ size = 150, stroke = 13, pct = 0, from = ACC, to = ACC2, delay = 0, children }) {
+export function Ring({ size = 150, stroke = 13, pct = 0, from = ACC, to = ACC2, delay = 0, children }) {
   const gid = "rg" + useId().replace(/:/g, "");
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -143,7 +144,7 @@ function Burst({ fireKey }) {
   );
 }
 
-function Spark({ values = [], color = ACC, w = 96, h = 30 }) {
+export function Spark({ values = [], color = ACC, w = 96, h = 30 }) {
   if (values.length < 2) return null;
   const max = Math.max(100, ...values);
   const pts = values.map((v, i) => [(i / (values.length - 1)) * w, h - 3 - (clampPct(v) / max) * (h - 6)]);
@@ -234,7 +235,7 @@ function useGoalsModel(state) {
 
 /* ---------------------------------------------------------- shared surfaces */
 
-function Surface({ panelStyle, children, style, delay = 0, accent = ACC, shine = true }) {
+export function Surface({ panelStyle, children, style, delay = 0, accent = ACC, shine = true }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 18, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -254,7 +255,7 @@ function Surface({ panelStyle, children, style, delay = 0, accent = ACC, shine =
   );
 }
 
-function Switcher({ items, value, onChange, idPrefix }) {
+export function Switcher({ items, value, onChange, idPrefix }) {
   return (
     <LayoutGroup id={idPrefix}>
       <div role="tablist" style={{ display: "inline-flex", gap: 2, padding: 3, borderRadius: 999, background: "rgba(37,36,34,0.08)", flexWrap: "wrap" }}>
@@ -267,7 +268,7 @@ function Switcher({ items, value, onChange, idPrefix }) {
               style={{ position: "relative", border: 0, background: "transparent", cursor: "pointer", padding: "6px 11px", borderRadius: 999, fontSize: 11.5, fontWeight: 800, color: on ? "#fff" : INK, display: "inline-flex", alignItems: "center", gap: 5 }}
             >
               {on && <motion.span layoutId="pill" transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 999, background: INK, boxShadow: "0 4px 12px rgba(0,0,0,0.25)" }} />}
-              <span style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 5 }}>{Ico ? <Ico size={12} /> : null}{it.label}</span>
+              <span style={{ position: "relative", zIndex: 1, display: "inline-flex", alignItems: "center", gap: 5, color: on ? "#fff" : INK }}>{Ico ? <Ico size={12} /> : null}{it.label}</span>
             </button>
           );
         })}
@@ -332,7 +333,7 @@ function Hero({ m, state, panelStyle, reduce }) {
 
 /* ------------------------------------------------------------- stat tiles */
 
-function StatTile({ label, value, hint, icon: Icon, color, spark, delay, panelStyle, reduce, suffix }) {
+export function StatTile({ label, value, hint, icon: Icon, color, spark, delay, panelStyle, reduce, suffix }) {
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE, delay }} style={{ minWidth: 0 }}>
       <Tilt style={{ borderRadius: 20 }}>
@@ -359,7 +360,7 @@ function StatTile({ label, value, hint, icon: Icon, color, spark, delay, panelSt
 
 /* --------------------------------------------------------------- insights */
 
-function Insight({ icon: Icon, label, value, sub, color, delay, panelStyle, reduce }) {
+export function Insight({ icon: Icon, label, value, sub, color, delay, panelStyle, reduce }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE, delay }}
@@ -398,9 +399,9 @@ const VIEW_META = {
   balance: ["Balance", "Today and the weekly average, side by side"],
 };
 
-const tipStyle = { fontSize: 11, borderRadius: 10, border: "none", boxShadow: "0 6px 18px rgba(0,0,0,0.2)" };
+export const tipStyle = { fontSize: 11, borderRadius: 10, border: "none", boxShadow: "0 6px 18px rgba(0,0,0,0.2)" };
 
-function BarsView({ m }) {
+export function BarsView({ m }) {
   const data = m.d14.map((d) => ({ label: d.label, done: Math.round(d.total), left: 100 - Math.round(d.total), today: d.isToday }));
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -441,7 +442,7 @@ function TrendView({ m }) {
   );
 }
 
-function HeatView({ m }) {
+export function HeatView({ m }) {
   const weeks = 16;
   const last = m.days.slice(-weeks * 7);
   const pad = last.length ? last[0].dow : 0;
@@ -481,7 +482,7 @@ function HeatView({ m }) {
   );
 }
 
-function WeekView({ m }) {
+export function WeekView({ m }) {
   return (
     <div style={{ height: "100%", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
       <div style={{ flex: "1 1 240px", height: "100%", minWidth: 220 }}>
@@ -609,7 +610,7 @@ function AnalyticsPanel({ m, panelStyle, reduce, onOpenTab }) {
 
 /* ----------------------------------------------- framed live widgets (real) */
 
-function WidgetFrame({ title, icon: Icon, accent, done, total, height, panelStyle, delay, children, reduce }) {
+export function WidgetFrame({ title, icon: Icon, accent, done, total, height, panelStyle, delay, children, reduce }) {
   const pct = total ? (done / total) * 100 : 0;
   return (
     <Surface panelStyle={panelStyle} delay={delay} accent={accent} style={{ height, display: "flex", flexDirection: "column", padding: "12px 10px 10px" }}>
@@ -696,12 +697,106 @@ function RuleCard({ text, index, reduce }) {
 
 const emptyNote = (txt) => <div style={{ padding: 18, textAlign: "center", fontSize: 12, opacity: 0.6 }}>{txt}</div>;
 
+
+/* ------------------------- Big Goals + Life Rules popup (opened from header) */
+
+function RulesLauncher({ onClick, bigCount, ruleCount, reduce }) {
+  return (
+    <motion.button
+      type="button" onClick={onClick} aria-label="Open Life Big Goals and Life Rules"
+      initial={{ opacity: 0, scale: 0.7, x: -12 }} animate={{ opacity: 1, scale: 1, x: 0 }}
+      transition={{ type: "spring", stiffness: 300, damping: 18, delay: 0.35 }}
+      whileHover={{ y: -3, scale: 1.05 }} whileTap={{ scale: 0.95 }}
+      style={{ position: "relative", border: 0, padding: 2, borderRadius: 999, cursor: "pointer", overflow: "hidden", background: "transparent", color: "#fffcf2", boxShadow: "0 8px 22px rgba(252,163,17,0.38)" }}
+    >
+      <motion.span
+        aria-hidden
+        animate={reduce ? undefined : { rotate: 360 }} transition={{ duration: 3.6, repeat: Infinity, ease: "linear" }}
+        style={{ position: "absolute", left: "50%", top: "50%", width: 420, height: 420, marginLeft: -210, marginTop: -210, background: `conic-gradient(from 0deg, ${ACC}, ${ROSE}, ${BLUE}, ${GREEN}, ${ACC})` }}
+      />
+      <span style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 13px 7px 10px", borderRadius: 999, background: INK, color: "#fffcf2", fontSize: 12.5, fontWeight: 900, overflow: "hidden", whiteSpace: "nowrap" }}>
+        <motion.span animate={reduce ? undefined : { rotate: [0, -12, 12, 0], scale: [1, 1.15, 1] }} transition={{ duration: 2.6, repeat: Infinity, repeatDelay: 1.6 }} style={{ display: "inline-flex", color: ACC }}><Flag size={15} /></motion.span>
+        <span style={{ color: "#fffcf2" }}>Big Goals &amp; Rules</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 7px", borderRadius: 99, background: "rgba(255,255,255,0.14)", fontSize: 11, color: "#fffcf2" }}>
+          {bigCount}<ShieldCheck size={11} style={{ marginLeft: 3, color: ROSE }} />{ruleCount}
+        </span>
+        {!reduce && (
+          <motion.i aria-hidden style={{ position: "absolute", top: 0, bottom: 0, width: "28%", background: "linear-gradient(100deg, transparent, rgba(255,255,255,0.35), transparent)" }} animate={{ left: ["-40%", "140%"] }} transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 2.4, ease: "easeInOut" }} />
+        )}
+      </span>
+    </motion.button>
+  );
+}
+
+function GoalsRulesModal({ open, onClose, big, rules, panelStyle, reduce }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    if (!open) return undefined;
+    const h = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [open, onClose]);
+  const dots = useMemo(() => Array.from({ length: 14 }, (_, i) => ({ x: (i * 37) % 100, y: (i * 53) % 100, s: 4 + (i % 4) * 2, d: 3 + (i % 5), c: [ACC, ROSE, BLUE, GREEN][i % 4] })), []);
+  if (!mounted) return null;
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="goals-rules-popup" role="dialog" aria-modal="true" aria-label="Life Big Goals and Life Rules" onClick={onClose}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
+          style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "radial-gradient(circle at 50% 25%, rgba(252,163,17,0.22), rgba(10,9,8,0.78))", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", perspective: 1200 }}
+        >
+          {!reduce && dots.map((d, i) => (
+            <motion.i
+              key={i} aria-hidden
+              style={{ position: "absolute", left: `${d.x}%`, top: `${d.y}%`, width: d.s, height: d.s, borderRadius: 99, background: d.c, opacity: 0.5, pointerEvents: "none" }}
+              animate={{ y: [0, -26, 0], opacity: [0.15, 0.6, 0.15] }} transition={{ duration: d.d, repeat: Infinity, ease: "easeInOut", delay: i * 0.2 }}
+            />
+          ))}
+          <motion.div
+            onClick={(e) => e.stopPropagation()}
+            initial={{ opacity: 0, scale: 0.86, y: 56, rotateX: 14 }} animate={{ opacity: 1, scale: 1, y: 0, rotateX: 0 }} exit={{ opacity: 0, scale: 0.92, y: 34 }}
+            transition={{ type: "spring", stiffness: 250, damping: 24 }}
+            className="btl-scroll"
+            style={{ position: "relative", width: "min(1080px, 96vw)", maxHeight: "88vh", overflowY: "auto", borderRadius: 30, padding: 18, background: "linear-gradient(160deg, rgba(255,252,242,0.97), rgba(232,228,219,0.95))", color: INK, boxShadow: "0 30px 90px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,255,255,0.6)" }}
+          >
+            <motion.span aria-hidden initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.9, ease: EASE, delay: 0.15 }} style={{ position: "absolute", left: 0, right: 0, top: 0, height: 4, transformOrigin: "left", background: `linear-gradient(90deg, ${ACC}, ${ROSE}, ${BLUE}, ${GREEN})` }} />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "6px 6px 14px" }}>
+              <motion.div initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.45, ease: EASE }}>
+                <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 0.8, textTransform: "uppercase", opacity: 0.55 }}>Your north star</div>
+                <div style={{ fontSize: 24, fontWeight: 900, letterSpacing: -0.7, background: `linear-gradient(90deg, ${INK}, #7a5a1c, ${INK})`, backgroundSize: "200% 100%", WebkitBackgroundClip: "text", color: "transparent" }}>Life Big Goals &amp; Rules</div>
+              </motion.div>
+              <motion.button
+                type="button" onClick={onClose} aria-label="Close"
+                initial={{ opacity: 0, rotate: -90, scale: 0.5 }} animate={{ opacity: 1, rotate: 0, scale: 1 }} whileHover={{ rotate: 90, scale: 1.1 }} whileTap={{ scale: 0.9 }}
+                transition={{ type: "spring", stiffness: 320, damping: 18, delay: 0.25 }}
+                style={{ width: 38, height: 38, borderRadius: 14, border: 0, cursor: "pointer", background: INK, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 16px rgba(0,0,0,0.3)" }}
+              ><X size={18} /></motion.button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 12 }}>
+              <BoardShell title="Life Big Goals" subtitle="The mountains you are climbing" icon={Flag} accent={ACC} count={big.length} panelStyle={panelStyle} delay={0.2} reduce={reduce}>
+                {big.length ? big.map((t, i) => <BigGoalCard key={i + ":" + t} text={t} index={i} reduce={reduce} />) : emptyNote("No big goals yet. Add one from Settings, Add Big Goal.")}
+              </BoardShell>
+              <BoardShell title="Life Rules" subtitle="Non-negotiables, every single day" icon={ShieldCheck} accent={ROSE} count={rules.length} panelStyle={panelStyle} delay={0.3} reduce={reduce}>
+                {rules.length ? rules.map((t, i) => <RuleCard key={i + ":" + t} text={t} index={i} reduce={reduce} />) : emptyNote("No rules yet. Add one from Settings, Add Life Rule.")}
+              </BoardShell>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+}
+
 /* ------------------------------------------------------------------- main */
 
 export default function GoalsHub({ state, widgets, panelStyle, onOpenTab }) {
   const reduce = !!useReducedMotion();
   const m = useGoalsModel(state);
   const [pane, setPane] = useState("both"); // both | daily | extry
+  const [popup, setPopup] = useState(false); // Big Goals + Life Rules popup
   const big = Array.isArray(state.bigGoals) ? state.bigGoals : [];
   const rules = Array.isArray(state.lifeRules) ? state.lifeRules : [];
 
@@ -733,6 +828,7 @@ export default function GoalsHub({ state, widgets, panelStyle, onOpenTab }) {
                 <FlameIcon size={18} reduce={reduce} />{state.streak}
               </motion.span>
             )}
+            <RulesLauncher onClick={() => setPopup(true)} bigCount={big.length} ruleCount={rules.length} reduce={reduce} />
           </div>
           <p style={{ margin: "6px 0 0", fontSize: 13, opacity: 0.7, maxWidth: 520 }}>{summary}</p>
         </div>
@@ -783,15 +879,7 @@ export default function GoalsHub({ state, widgets, panelStyle, onOpenTab }) {
         </AnimatePresence>
       </motion.div>
 
-      {/* big goals + rules */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 12 }}>
-        <BoardShell title="Life Big Goals" subtitle="The mountains you are climbing" icon={Flag} accent={ACC} count={big.length} panelStyle={panelStyle} delay={0.1} reduce={reduce}>
-          {big.length ? big.map((t, i) => <BigGoalCard key={i + ":" + t} text={t} index={i} reduce={reduce} />) : emptyNote("No big goals yet. Add one from Settings, Add Big Goal.")}
-        </BoardShell>
-        <BoardShell title="Life Rules" subtitle="Non-negotiables, every single day" icon={ShieldCheck} accent={ROSE} count={rules.length} panelStyle={panelStyle} delay={0.18} reduce={reduce}>
-          {rules.length ? rules.map((t, i) => <RuleCard key={i + ":" + t} text={t} index={i} reduce={reduce} />) : emptyNote("No rules yet. Add one from Settings, Add Life Rule.")}
-        </BoardShell>
-      </div>
+      <GoalsRulesModal open={popup} onClose={() => setPopup(false)} big={big} rules={rules} panelStyle={panelStyle} reduce={reduce} />
     </motion.div>
   );
 }
