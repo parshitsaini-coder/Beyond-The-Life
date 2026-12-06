@@ -4940,15 +4940,15 @@ function LiquidBgPanel({ liquidBg, onColorChange, onColorsReset, onSpeedChange, 
       }}>
         <div>
           <div style={{ fontSize: 11, fontWeight: 800, color: C.dark, display: "flex", alignItems: "center", gap: 5 }}>
-            <Sparkles size={13} /> Side Frame Animation
+            <Sparkles size={13} /> Edge Light Animation
           </div>
           <div style={{ fontSize: 9.5, color: "#8a8579", marginTop: 2 }}>
-            Aurora, comets &amp; fireflies around the dashboard edge — works in Tablet mode too.
+            Glowing rim + comets circling the screen edge &amp; corners (all modes).
           </div>
         </div>
         <motion.button
           type="button" role="switch" aria-checked={sideFx?.enabled !== false}
-          title={sideFx?.enabled !== false ? "Turn side frame animation off" : "Turn side frame animation on"}
+          title={sideFx?.enabled !== false ? "Turn edge light animation off" : "Turn edge light animation on"}
           whileTap={{ scale: 0.94 }}
           onClick={() => onSideFxChange && onSideFxChange(sideFx?.enabled === false)}
           style={{
@@ -16638,8 +16638,13 @@ function BTLDashboardInner() {
     <DashboardThemeCtx.Provider value={dashTheme}>
     <div ref={dashboardRootRef} className={"btl-app-root" + (isTabletView ? " btl-tablet-active" : "")} style={{
       fontFamily: "Inter, system-ui, sans-serif", background: dashTheme.bg, color: dashTheme.text,
-      height: "100%", maxHeight: "100%", borderRadius: 14, padding: 14, position: "relative", overflow: "hidden",
-      border: `1px solid #ece7d8`, fontSize: 11, boxSizing: "border-box",
+      // FULL-SCREEN (this update): the panel is pinned to the whole viewport — no bezel / gutter /
+      // rounded frame around it any more. `fixed + inset:0` fills the screen whatever padding the
+      // page wrapper has; safe-area insets keep content clear of notches / the gesture bar.
+      position: "fixed", inset: 0, height: "auto", maxHeight: "none", borderRadius: 0, overflow: "hidden",
+      paddingTop: "calc(14px + env(safe-area-inset-top, 0px))", paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))",
+      paddingLeft: "calc(14px + env(safe-area-inset-left, 0px))", paddingRight: "calc(14px + env(safe-area-inset-right, 0px))",
+      border: "none", fontSize: 11, boxSizing: "border-box",
       display: "flex", flexDirection: "column",
       zIndex: 0, isolation: "isolate", // <-- establishes this panel's own stacking context so the
       // z-index:-1 LiquidBackground layer below stays confined *inside* this
@@ -16673,22 +16678,14 @@ function BTLDashboardInner() {
           speed={state.liquidBg?.speed}
         />
       )}
-      {/* Side Ambient FX (this update) — "Aurora Rim". Animates the empty gutter
-          AROUND this panel (left/top/right/bottom strips) with aurora, comets
-          orbiting the rim, fireflies + constellation lines, shooting stars,
-          cursor-reactive rim light and click shockwaves. It is portalled into
-          <body> as one fixed canvas, clipped so it never paints over the panel.
-          Uses the liquid background's colours + speed, but has its OWN switch
-          (Setting → Background → Side Frame Animation, state.sideFx) so it no
-          longer disappears when the liquid background is switched off. Skipped
-          on phones (no gutter there).
-          Tablet mode (this update): the panel runs edge-to-edge there, so
-          `inset` pulls the animated frame 8px INSIDE the panel (its own empty
-          padding band) — the effect shows with or without an outer gutter. */}
-      {state.sideFx?.enabled !== false && !isMobileView && (
+      {/* Edge Light FX (this update) — the app is full-screen now (no bezel), so this keeps ONLY
+          the rim light + comets circling the edges/corners (the old space background, stars,
+          aurora, fireflies etc. were removed). Own switch: Setting → Background → Edge Light
+          Animation (state.sideFx); colours + speed come from the liquid background settings. */}
+      {state.sideFx?.enabled !== false && (
         <SideAmbientFx
           containerRef={dashboardRootRef}
-          inset={isTabletView ? 8 : 0}
+          inset={6}
           dark={hexLuminance(dashTheme.bg) < 0.5}
           colors={state.liquidBg?.colors}
           speed={state.liquidBg?.speed}
