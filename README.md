@@ -1,5 +1,15 @@
 # BTL — Real Google OAuth (Firebase) + Vercel hosting
 
+## 💰 Money tab — new design (this update)
+Sidebar → Money ab naya screen hai: `components/MoneyHub.jsx` (new) + 1-line hook in `CategoryWorkspace.jsx`. Analytics Summary widget is tab se hata diya (Overview grid me pehle jaisa hai).
+
+- Balance card (3D tilt + CSS-3D spinning coin) aur 3 summary cards (Income / Expenses / Saving) month-over-month chips ke saath.
+- Overview: glowing smooth line chart, 24h / Week / Month / Year, Balance / Earned / Spent, hover tooltip.
+- Income vs Expenses butterfly bars (6M / 12M).
+- Add Money widget (`EarnMoneyNotesCard` in BTLDashboard.jsx) redesigned: Earn/Spend pill switch, big amount, quick chips, photo drop, mood emojis. Dashboard grid par bhi naya look.
+- New analysis: category donut, recent activity, savings gauge + budget pace, weekday spend, spend heatmap, 4 insight cards.
+- No new dependency, state schema unchanged.
+
 ## 💧 Water tab — full upgrade (this update)
 Sidebar → Water ab naya animated screen hai: `components/WaterHub.jsx` (new), `CategoryWorkspace.jsx` me 1-line hook (`cat === "water"`).
 
