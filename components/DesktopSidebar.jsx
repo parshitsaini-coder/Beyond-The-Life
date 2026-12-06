@@ -9,7 +9,6 @@ import {
   LayoutGrid, Target, CalendarClock, Droplets, Wallet,
   Dumbbell, BookOpen, BarChart3, Users, Settings, LogOut,
 } from "lucide-react";
-import { useAnimOff } from "@/lib/animPrefs";
 
 /* Desktop left rail — "liquid glass" edition.
 
@@ -464,9 +463,7 @@ function LogoutConfirm({ open, onCancel, onConfirm, reduce }) {
 }
 
 export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
-  const osReduce = !!useReducedMotion();
-  const animOff = useAnimOff("sidebar"); // Setting → Animations
-  const reduce = osReduce || animOff;
+  const reduce = !!useReducedMotion();
   const mouseY = useMotionValue(Infinity);
   const main = SIDEBAR_ITEMS.filter((i) => i.group === "main");
   const more = SIDEBAR_ITEMS.filter((i) => i.group === "more");

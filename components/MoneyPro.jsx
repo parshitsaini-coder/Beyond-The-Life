@@ -698,7 +698,7 @@ export default function MoneyProWidgets({ state, update }) {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.getAttribute("data-btl-anim") === "off") return;
     gsap.registerPlugin(ScrollTrigger);
     const scroller = el.closest(".btl-scroll") || undefined;
     const ctx = gsap.context(() => {

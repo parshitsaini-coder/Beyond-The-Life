@@ -23,7 +23,6 @@ import { motion, AnimatePresence, useReducedMotion, useInView, useMotionValue, u
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Palette, RotateCcw } from "lucide-react";
-import { useAnimOff } from "@/lib/animPrefs";
 import { AN, BorderBeam } from "@/components/AnalyticsPro";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
@@ -67,8 +66,7 @@ export function AnalyticsStyleProvider({ children }) {
 export function useCalm() {
   const reduce = useReducedMotion();
   const { style } = useAnStyle();
-  const animOff = useAnimOff("analytics"); // Setting → Animations
-  return !!reduce || animOff || style.motion === "calm";
+  return !!reduce || style.motion === "calm";
 }
 
 const hexRgb = (h) => (/^#[0-9a-fA-F]{6}$/.test(h || "") ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) : null);

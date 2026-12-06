@@ -16,7 +16,7 @@ import {
   ArrowLeftRight, Droplets, Tablet,
 } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ComposedChart, Bar, Area, Legend, PieChart, Pie, Cell } from "recharts";
-import { motion, AnimatePresence, Reorder, animate, useDragControls, useMotionValue, useSpring, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, Reorder, animate, useDragControls, useMotionValue, useSpring, useReducedMotion, MotionConfig } from "framer-motion";
 import { createPortal } from "react-dom";
 import { useAuth, signOutUser, signInWithGoogle } from "@/lib/AuthContext";
 import { loadStateFromFirestore, saveStateToFirestore } from "@/lib/btlStorage";
@@ -28,8 +28,6 @@ import { isCustomSoundId, customSoundUrl, customSoundName, loadCustomSounds, use
 import RadialDialMenu from "@/components/RadialDialMenu";
 import TabletModeFx from "@/components/TabletModeFx";
 import SideAmbientFx from "@/components/SideAmbientFx";
-import AnimationsPanel from "@/components/AnimationsPanel";
-import { AnimPrefsApplier, AnimWidgetScope, useAnimOff } from "@/lib/animPrefs";
 import MoneyProWidgets from "@/components/MoneyPro";
 import { MoneyManagementView } from "@/components/MoneyHub";
 import MoneyQuickCard from "@/components/MoneyQuickCard";
@@ -1252,6 +1250,9 @@ function makeDefaultState() {
     // Side Frame FX ("Aurora Rim" around the dashboard) — its OWN switch, independent of the
     // liquid background above, so turning that off no longer hides it. On by default.
     sideFx: { enabled: true },
+    // Master Animations switch (Setting → Theme) — one toggle that turns every
+    // animation (toolbar, widgets, backgrounds, transitions) on/off. On by default.
+    animations: { enabled: true },
     layout: defaultLayout(),
     theme: defaultTheme(),
   };
@@ -1316,6 +1317,7 @@ async function loadState(user) {
       enabled: typeof s.liquidBg?.enabled === "boolean" ? s.liquidBg.enabled : true,
     };
     s.sideFx = { enabled: typeof s.sideFx?.enabled === "boolean" ? s.sideFx.enabled : true };
+    s.animations = { enabled: typeof s.animations?.enabled === "boolean" ? s.animations.enabled : true };
   }
   const withLayout = ensureLayoutDefaults(s);
   return { ...withLayout, theme: normalizeTheme(withLayout.theme) };
@@ -5241,7 +5243,7 @@ function AddOwnSoundButton({ onAdded }) {
     </div>
   );
 }
-function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeScopeChange, onThemeScopeReset, onWidgetThemeChange, onWidgetThemeReset, onWidgetSizePreset, onAnalyticsSummaryChange, onAnalyticsSummaryReset, onAnalyticsSummaryColorChange, onAnalyticsSummaryColorReset, onAnalyticsColorChange, onAnalyticsColorReset, onMoneyColorChange, onMoneyColorReset, onApplyPanelPreset, onResetPanelPreset, onLiquidGlassOptionsChange, onLiquidGlassOptionsReset, onSetClockRingtone, onSetWaterRingtone, onLiquidBgColorChange, onLiquidBgColorsReset, onLiquidBgSpeedChange, onLiquidBgSpeedReset, onLiquidBgEnabledChange, onSideFxChange, initialMode, initialThemeSection }) {
+function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeScopeChange, onThemeScopeReset, onWidgetThemeChange, onWidgetThemeReset, onWidgetSizePreset, onAnalyticsSummaryChange, onAnalyticsSummaryReset, onAnalyticsSummaryColorChange, onAnalyticsSummaryColorReset, onAnalyticsColorChange, onAnalyticsColorReset, onMoneyColorChange, onMoneyColorReset, onApplyPanelPreset, onResetPanelPreset, onLiquidGlassOptionsChange, onLiquidGlassOptionsReset, onSetClockRingtone, onSetWaterRingtone, onLiquidBgColorChange, onLiquidBgColorsReset, onLiquidBgSpeedChange, onLiquidBgSpeedReset, onLiquidBgEnabledChange, onSideFxChange, onAnimationsChange, initialMode, initialThemeSection }) {
   const [mode, setMode] = useState(initialMode || null); // "goal" | "extry" | "bigGoals" | "lifeRules" | "theme" | "alarm" | null
   // Sounds the person added from their own files (this device only) — shown
   // after the built-in tones in both the Clock and Drink Water lists.
@@ -5362,7 +5364,6 @@ function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeSco
           <Oval className="btl-set-chip" onClick={() => setMode(mode === "theme" ? null : "theme")} style={{ cursor: "pointer", background: mode === "theme" ? C.accent : "rgba(255,255,255,0.6)", color: mode === "theme" ? "#fff" : C.text }}><Palette size={11} style={{ marginRight: 4 }} />Theme</Oval>
           <Oval className="btl-set-chip" onClick={() => setMode(mode === "alarm" ? null : "alarm")} style={{ cursor: "pointer", background: mode === "alarm" ? C.accent : "rgba(255,255,255,0.6)", color: mode === "alarm" ? "#fff" : C.text }}><AlarmClock size={11} style={{ marginRight: 4 }} />Alarm</Oval>
           <Oval className="btl-set-chip" onClick={() => setMode(mode === "background" ? null : "background")} style={{ cursor: "pointer", background: mode === "background" ? C.accent : "rgba(255,255,255,0.6)", color: mode === "background" ? "#fff" : C.text }}><Waves size={11} style={{ marginRight: 4 }} />Background</Oval>
-          <Oval className="btl-set-chip" onClick={() => setMode(mode === "animations" ? null : "animations")} style={{ cursor: "pointer", background: mode === "animations" ? C.accent : "rgba(255,255,255,0.6)", color: mode === "animations" ? "#fff" : C.text }}><Sparkles size={11} style={{ marginRight: 4 }} />Animations</Oval>
           </div>
         </div>
       </div>
@@ -5390,10 +5391,10 @@ function SettingsTab({ state, addItem, removeItem, editItem, onClose, onThemeSco
             onResetPreset={onResetPanelPreset}
             onLiquidGlassOptionsChange={onLiquidGlassOptionsChange}
             onLiquidGlassOptionsReset={onLiquidGlassOptionsReset}
+            animations={state.animations}
+            onAnimationsChange={onAnimationsChange}
             initialSection={initialThemeSection}
           />
-        ) : mode === "animations" ? (
-          <AnimationsPanel widgets={WIDGETS} />
         ) : mode === "alarm" ? (
           <div>
             <div style={{ fontSize: 12, fontWeight: 800, color: C.dark, marginBottom: 4, display: "flex", alignItems: "center", gap: 5 }}>
@@ -9566,7 +9567,8 @@ function ResizableWidgetTile({ id, index, size, editable, gridRef, onResize, onD
     try {
       tiltOk.current =
         window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        document.documentElement.getAttribute("data-btl-anim") !== "off";
     } catch { tiltOk.current = false; }
   }, []);
   const [ripple, setRipple] = useState(null); // {k, x, y} — re-keyed each press so the CSS animation replays
@@ -11062,8 +11064,44 @@ function LiquidGlassOptionsRow({ options, onChange, onReset }) {
   );
 }
 
+/* Master "Animations" switch (Setting -> Theme). One toggle that turns every
+   animation in the app on/off — toolbar, widgets, hubs, backgrounds and
+   transitions. Saved in state.animations.enabled. */
+function AnimationsMasterRow({ animations, onChange }) {
+  const on = animations?.enabled !== false;
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
+      padding: "9px 12px", marginBottom: 12, borderRadius: 10, border: "1px solid #ece7d8", background: "rgba(255,255,255,0.7)",
+    }}>
+      <div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: C.dark, display: "flex", alignItems: "center", gap: 5 }}>
+          <Sparkles size={13} /> Animations
+        </div>
+        <div style={{ fontSize: 9.5, color: "#8a8579", marginTop: 2, lineHeight: 1.4 }}>
+          Toolbar, widgets, backgrounds &amp; every popup/transition — turn all animation {on ? "off" : "on"} in one tap.
+        </div>
+      </div>
+      <motion.button
+        type="button" role="switch" aria-checked={on}
+        title={on ? "Turn all animations off" : "Turn all animations on"}
+        whileTap={{ scale: 0.94 }}
+        onClick={() => onChange && onChange(!on)}
+        style={{
+          flexShrink: 0, width: 40, height: 22, borderRadius: 999, border: "none", cursor: "pointer",
+          padding: 3, display: "flex", justifyContent: on ? "flex-end" : "flex-start",
+          background: on ? C.accent : "#d8d2c0", transition: "background 160ms ease",
+        }}
+      >
+        <motion.span layout transition={{ type: "spring", stiffness: 500, damping: 32 }}
+          style={{ width: 16, height: 16, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,0.25)" }} />
+      </motion.button>
+    </div>
+  );
+}
+
 /* Top-level Theme tab shown inside Settings — five sub-sections. */
-function ThemePanel({ state, theme, layoutSizes, onScopeChange, onScopeReset, onWidgetChange, onWidgetReset, onWidgetSize, onAnalyticsSummaryChange, onAnalyticsSummaryReset, onAnalyticsSummaryColorChange, onAnalyticsSummaryColorReset, onAnalyticsColorChange, onAnalyticsColorReset, onMoneyColorChange, onMoneyColorReset, onApplyPreset, onResetPreset, onLiquidGlassOptionsChange, onLiquidGlassOptionsReset, initialSection }) {
+function ThemePanel({ state, theme, layoutSizes, onScopeChange, onScopeReset, onWidgetChange, onWidgetReset, onWidgetSize, onAnalyticsSummaryChange, onAnalyticsSummaryReset, onAnalyticsSummaryColorChange, onAnalyticsSummaryColorReset, onAnalyticsColorChange, onAnalyticsColorReset, onMoneyColorChange, onMoneyColorReset, onApplyPreset, onResetPreset, onLiquidGlassOptionsChange, onLiquidGlassOptionsReset, animations, onAnimationsChange, initialSection }) {
   const [section, setSection] = useState(initialSection || "dashboard");
   const t = normalizeTheme(theme);
   const SECTIONS = [
@@ -11077,6 +11115,7 @@ function ThemePanel({ state, theme, layoutSizes, onScopeChange, onScopeReset, on
   ];
   return (
     <div>
+      <AnimationsMasterRow animations={animations} onChange={onAnimationsChange} />
       <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
         {SECTIONS.map((s) => (
           <motion.button
@@ -15776,6 +15815,13 @@ function BTLDashboardInner() {
   const { user: fbUser } = useAuth();
   const [state, setState] = useState(null);
   const [tab, setTab] = useState("dashboard");
+  // Master Animations switch: mirror it onto <html data-btl-anim="on|off"> so the global CSS
+  // (app/globals.css) can freeze every CSS animation/transition, and JS effects can check it.
+  const animFlag = state?.animations?.enabled === false ? "off" : "on";
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.setAttribute("data-btl-anim", animFlag);
+  }, [animFlag]);
   // ---------------- Step 11 QA fix ----------------
   // Money Management's onClose used to be hardcoded to setTab("analytics"),
   // which is correct for its ORIGINAL entry point (the "Open Money
@@ -15830,6 +15876,13 @@ function BTLDashboardInner() {
   // (header options + widgets, full screen) is switched on/off. The choice is saved in
   // localStorage ("btl-tablet-mode"), so it is still on after a restart. See tabletMode.js.
   const [tabletFx, setTabletFx] = useState(null); // null | { to: boolean }
+  // Animations off → skip the mode-switch transition overlay but still apply the switch.
+  useEffect(() => {
+    if (animFlag === "off" && tabletFx) {
+      writeTabletFlag(tabletFx.to ? "on" : "off");
+      setTabletFx(null);
+    }
+  }, [animFlag, tabletFx]);
   const toggleTabletMode = useCallback(() => {
     setTabletFx((cur) => (cur ? cur : { to: !isTabletView }));
   }, [isTabletView]);
@@ -16251,6 +16304,9 @@ function BTLDashboardInner() {
 
   // Side Frame FX on/off (this update) — separate from the liquid background switch.
   const setSideFxEnabled = (enabled) => update((s) => { s.sideFx = { enabled: !!enabled }; return s; });
+  // Master Animations switch — see AnimationsMasterRow.
+  const setAnimationsEnabled = (enabled) => update((s) => { s.animations = { enabled: !!enabled }; return s; });
+  const animOn = state?.animations?.enabled !== false;
 
   const addPlain = (listKey, text) => update((s) => { s[listKey] = [...s[listKey], text]; return s; });
   const removePlain = (listKey, idx) => update((s) => { s[listKey] = s[listKey].filter((_, i) => i !== idx); return s; });
@@ -16494,7 +16550,7 @@ function BTLDashboardInner() {
      and the live resizable preview inside the Layout tab, so dragging
      a corner handle resizes the exact same widget the user sees on
      their normal dashboard. */
-  const widgetsMapRaw = {
+  const widgetsMap = {
     bigGoals: <TextList variant="goals" title="Life Big Goals" items={state.bigGoals} textStyle={state.layout.textStyles?.bigGoals} cardBg={theme.widgets.bigGoals?.bg} />,
     lifeRules: <TextList variant="rules" title="Life Rules" items={state.lifeRules} textStyle={state.layout.textStyles?.lifeRules} cardBg={theme.widgets.lifeRules?.bg} />,
     dailyGoals: <GoalChecklist title="Daily Goals" items={state.dailyGoals} onToggle={toggleGoal("dailyGoals")} onAdd={addGoal("dailyGoals")} onRemove={removeGoal("dailyGoals")} onToggleSubtask={toggleSubtask("dailyGoals")} onAddSubtask={addSubtask("dailyGoals")} onSetIcon={setGoalIcon("dailyGoals")} onSetStreakEnabled={setGoalStreakEnabled("dailyGoals")} listKey="daily" dailyLogs={state.dailyLogs} accent={C.accent} textStyle={state.layout.textStyles?.dailyGoals} cardBg={theme.widgets.dailyGoals?.bg} streak={state.widgetStreaks?.dailyGoals || 0} history={state.widgetHistory?.dailyGoals || {}} />,
@@ -16507,13 +16563,10 @@ function BTLDashboardInner() {
     focusTimer: <FocusTimerWidget focusTimer={normalizeFocusTimer(state.focusTimer)} onToggle={toggleFocusTimer} onAddCategory={addFocusCategory} onRemoveCategory={removeFocusCategory} accent={C.accent} cardBg={theme.widgets.focusTimer?.bg} />,
     water: <WaterReminderWidget water={normalizeWater(state.water)} onUpdate={updateWater} onTest={testWaterAlarm} cardStyle={glassCardStyle(theme.widgets.water?.bg)} textColor={autoTextColor(theme.widgets.water?.bg)} mutedColor={autoMutedColor(theme.widgets.water?.bg)} />,
   };
-  // Setting → Animations: every widget is tagged + can have its animations switched off on its own.
-  const widgetsMap = Object.fromEntries(Object.entries(widgetsMapRaw).map(([id, node]) => [id, <AnimWidgetScope key={id} id={id}>{node}</AnimWidgetScope>]));
 
   // Desktop sidebar (this update) — shown on the full desktop view only (phone keeps the radial
   // dial, tablet keeps its own header). Every item reuses an existing opener: setTab, setFriendOpen,
   // openSettings, signOutUser — the four category ids just switch which screen the dashboard tab shows.
-  const animBgOff = useAnimOff("background"); // Setting → Animations → Background effects
   const showSidebar = viewInfo.mode === "desktop";
   const sidebarActive = tab !== "dashboard"
     ? (tab === "money" ? "money" : tab)
@@ -16558,6 +16611,7 @@ function BTLDashboardInner() {
   };
 
   return (
+    <MotionConfig reducedMotion={animOn ? "user" : "always"}>
     <DashboardThemeCtx.Provider value={dashTheme}>
     <div ref={dashboardRootRef} className={"btl-app-root" + (isTabletView ? " btl-tablet-active" : "")} style={{
       fontFamily: "Inter, system-ui, sans-serif", background: dashTheme.bg, color: dashTheme.text,
@@ -16593,8 +16647,7 @@ function BTLDashboardInner() {
           LiquidBackground isn't mounted at all, so no CSS animation, no
           canvas rAF loop, nothing running in the background at all, not
           just hidden with opacity. */}
-      <AnimPrefsApplier />
-      {state.liquidBg?.enabled !== false && !animBgOff && (
+      {animOn && state.liquidBg?.enabled !== false && (
         <LiquidBackground
           containerRef={dashboardRootRef}
           dark={hexLuminance(dashTheme.bg) < 0.5}
@@ -16606,7 +16659,7 @@ function BTLDashboardInner() {
           the rim light + comets circling the edges/corners (the old space background, stars,
           aurora, fireflies etc. were removed). Own switch: Setting → Background → Edge Light
           Animation (state.sideFx); colours + speed come from the liquid background settings. */}
-      {state.sideFx?.enabled !== false && !animBgOff && (
+      {animOn && state.sideFx?.enabled !== false && (
         <SideAmbientFx
           containerRef={dashboardRootRef}
           inset={6}
@@ -16974,7 +17027,7 @@ function BTLDashboardInner() {
       `}</style>
 
       <ShineOverlay active={shine} />
-      {tabletFx && (
+      {animOn && tabletFx && (
         <TabletModeFx
           kind={tabletFx.to ? "tablet" : "standard"}
           onApply={() => { writeTabletFlag(tabletFx.to ? "on" : "off"); }}
@@ -17503,6 +17556,7 @@ function BTLDashboardInner() {
               onLiquidBgSpeedReset={resetLiquidBgSpeed}
               onLiquidBgEnabledChange={setLiquidBgEnabled}
               onSideFxChange={setSideFxEnabled}
+              onAnimationsChange={setAnimationsEnabled}
             />
           </motion.div>
         )}
@@ -17566,6 +17620,7 @@ function BTLDashboardInner() {
       </AnimatePresence>
     </div>
     </DashboardThemeCtx.Provider>
+    </MotionConfig>
   );
 }
 
@@ -17584,8 +17639,8 @@ class BTLErrorBoundary extends Component {
     super(props);
     this.state = { hasError: false };
   }
-  static getDerivedStateFromError(error) {
-    return { hasError: true, message: String(error?.message || error || "") };
+  static getDerivedStateFromError() {
+    return { hasError: true };
   }
   componentDidCatch(error, info) {
     console.error("BTL dashboard crashed:", error, info);
@@ -17602,7 +17657,6 @@ class BTLErrorBoundary extends Component {
           <div style={{ fontSize: 11, color: "#8a8579", maxWidth: 320 }}>
             A part of the dashboard hit an unexpected error. Your data is safe — tap below to reload this view.
           </div>
-          {this.state.message && <div style={{ fontSize: 10, color: "#b0a994", maxWidth: 420, wordBreak: "break-word" }}>Error: {this.state.message}</div>}
           <button
             onClick={() => this.setState({ hasError: false })}
             style={{ border: "none", background: C.dark, color: "#fff", borderRadius: 999, padding: "8px 18px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>

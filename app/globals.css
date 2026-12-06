@@ -23,3 +23,17 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(0, 0, 0, 0.3);
 }
+
+/* Master "Animations: off" switch (Setting -> Theme). Freezes every CSS animation and
+   transition app-wide. Durations go to ~0 (not "animation: none") so elements that rely on
+   an animation's end state (fade-ins with fill-mode: forwards) still end up visible. */
+html[data-btl-anim="off"] *,
+html[data-btl-anim="off"] *::before,
+html[data-btl-anim="off"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
