@@ -203,31 +203,29 @@ function Hero({ m, panelStyle, reduce }) {
   const pct = Math.round(m.live);
   const full = m.total > 0 && pct >= 100;
   return (
-    <Surface panelStyle={panelStyle} accent={full ? GREEN : ACC} style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-        <Ring size={132} stroke={12} pct={pct} from={full ? GREEN : ACC} to={full ? "#7be0a8" : ACC2}>
-          <div style={{ fontSize: 30, fontWeight: 900, letterSpacing: -1, lineHeight: 1 }}><Count value={pct} suffix="%" reduce={reduce} /></div>
-          <div style={{ fontSize: 10, fontWeight: 800, opacity: 0.6, marginTop: 3 }}>{m.done}/{m.total} done</div>
-        </Ring>
-        <div style={{ flex: 1, minWidth: 170, display: "flex", flexDirection: "column", gap: 8 }}>
-          <div>
-            <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 0.7, textTransform: "uppercase", opacity: 0.55 }}>Right now</div>
-            <LiveClock />
-            <div style={{ fontSize: 11, opacity: 0.6, marginTop: 4 }}>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</div>
-          </div>
-          <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 11px 4px 8px", borderRadius: 999, background: "rgba(252,163,17,0.16)", fontSize: 11.5, fontWeight: 900 }}>
-              <FlameIcon size={16} live={m.streak > 0} reduce={reduce} /><Count value={m.streak} reduce={reduce} /> day streak
-            </span>
-            {m.overdue.length > 0 && (
-              <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 999, background: "rgba(224,85,107,0.16)", color: ROSE, fontSize: 11.5, fontWeight: 900 }}>
-                <AlertTriangle size={12} />{m.overdue.length} overdue
-              </motion.span>
-            )}
-          </div>
+    <Surface panelStyle={panelStyle} accent={full ? GREEN : ACC} style={{ padding: "14px 18px", display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
+      <Ring size={118} stroke={11} pct={pct} from={full ? GREEN : ACC} to={full ? "#7be0a8" : ACC2}>
+        <div style={{ fontSize: 27, fontWeight: 900, letterSpacing: -1, lineHeight: 1 }}><Count value={pct} suffix="%" reduce={reduce} /></div>
+        <div style={{ fontSize: 10, fontWeight: 800, opacity: 0.6, marginTop: 3 }}>{m.done}/{m.total} done</div>
+      </Ring>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: "0 0 auto" }}>
+        <div>
+          <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 0.7, textTransform: "uppercase", opacity: 0.55, marginBottom: 3 }}>Right now</div>
+          <LiveClock />
+          <div style={{ fontSize: 11, opacity: 0.6, marginTop: 5 }}>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</div>
+        </div>
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 11px 4px 8px", borderRadius: 999, background: "rgba(252,163,17,0.16)", fontSize: 11.5, fontWeight: 900 }}>
+            <FlameIcon size={16} live={m.streak > 0} reduce={reduce} /><Count value={m.streak} reduce={reduce} /> day streak
+          </span>
+          {m.overdue.length > 0 && (
+            <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 999, background: "rgba(224,85,107,0.16)", color: ROSE, fontSize: 11.5, fontWeight: 900 }}>
+              <AlertTriangle size={12} />{m.overdue.length} overdue
+            </motion.span>
+          )}
         </div>
       </div>
-      <UpNext m={m} reduce={reduce} />
+      <div style={{ flex: "1 1 240px", minWidth: 220 }}><UpNext m={m} reduce={reduce} /></div>
     </Surface>
   );
 }
@@ -649,22 +647,22 @@ export default function DailyHub({ state, widgets, panelStyle, onOpenTab }) {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(340px, 0.9fr) minmax(400px, 1.7fr)", gap: 12, alignItems: "start", marginBottom: 12 }}>
-        {/* left: the real Time Table first, then live hero + tiles */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-          <WidgetFrame title="Daily Time Table" icon={CalendarClock} accent={ACC} done={m.done} total={m.total} height={620} panelStyle={panelStyle} delay={0.2} reduce={reduce}>
+        {/* left: the real Time Table, kept in view while the right side scrolls */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, position: "sticky", top: 0, alignSelf: "start" }}>
+          <WidgetFrame title="Daily Time Table" icon={CalendarClock} accent={ACC} done={m.done} total={m.total} height="max(580px, calc(100vh - 170px))" panelStyle={panelStyle} delay={0.2} reduce={reduce}>
             {widgets.timeTable}
           </WidgetFrame>
+        </div>
+
+        {/* right: live hero + tiles on top, then analytics + pro widgets */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <Hero m={m} panelStyle={panelStyle} reduce={reduce} />
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
             <StatTile label="Time Table" value={`${m.done}/${m.total}`} hint="done today" icon={ListChecks} color={ACC} spark={spark} delay={0.15} panelStyle={panelStyle} reduce={reduce} />
             <StatTile label="Streak" value={m.streak} hint="days in a row" icon={FlameIcon} color={ROSE} delay={0.22} panelStyle={panelStyle} reduce={reduce} />
             <StatTile label="Up next" value={m.next ? fmt12(m.next.time) : "None"} hint={m.next ? String(m.next.text || "").slice(0, 22) : "Nothing left today"} icon={Timer} color={BLUE} delay={0.29} panelStyle={panelStyle} reduce={reduce} />
             <StatTile label="Overdue" value={m.overdue.length} hint={m.overdue.length ? "slots to catch up" : "all on track"} icon={AlertTriangle} color={m.overdue.length ? ROSE : GREEN} delay={0.36} panelStyle={panelStyle} reduce={reduce} />
           </div>
-        </div>
-
-        {/* right: analytics + pro widgets */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <AnalyticsPanel m={m} panelStyle={panelStyle} reduce={reduce} onOpenTab={onOpenTab} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
             <Insight icon={CalendarCheck} label="Perfect days" value={`${m.perfect} in 30 days`} sub={`Average ${m.avg30}% per day`} color={GREEN} delay={0.2} panelStyle={panelStyle} reduce={reduce} />

@@ -3,7 +3,7 @@
 ## 🗓️ Daily Works tab — full upgrade (this update)
 Sidebar → Daily Works ab naya animated screen hai: `components/DailyHub.jsx` (new). Calendar, Clock & Alarm, Focus Timer widgets is tab se hata diye (Overview me ab bhi hain). `GoalsHub.jsx` ke shared pieces export kiye gaye hain.
 
-- Left: sabse upar real Time Table widget animated frame me (saving unchanged), uske neeche live hero (ring, ticking clock, next-up countdown) aur 4 tilt tiles (Time Table, Streak, Up next, Overdue).
+- Top-right: horizontal strip: live hero (ring, ticking clock, next-up countdown) aur uske neeche 4 tilt tiles ek row me. Left: real Time Table widget animated frame me (sticky, scroll par screen me rehta hai).
 - Right: 7-view analytics (14 days, Trends, Heatmap, Weekdays, By hour, Streak, Focus), 4 insight cards, 24h Day timeline (live NOW marker), Consistency score gauge.
 - Below "Deeper analysis": Time of day blocks, Category mix donut, Focus time today, Streak badges.
 - No new npm dependency, state schema unchanged.
