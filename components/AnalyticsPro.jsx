@@ -184,7 +184,7 @@ export function TiltBox({ children, style, max = 5, className }) {
     const el = ref.current;
     if (!el) return;
     const coarse = window.matchMedia?.("(pointer: coarse)").matches;
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.getAttribute("data-btl-anim") === "off";
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (coarse || reduced) return;
     VanillaTilt.init(el, { max, speed: 450, perspective: 900, scale: 1.015, glare: true, "max-glare": 0.14 });
     return () => { try { el.vanillaTilt?.destroy(); } catch { /* ignore */ } };
