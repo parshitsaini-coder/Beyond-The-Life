@@ -193,7 +193,8 @@ export default function CategoryWorkspace({ cat, state, widgets, panelStyle, onO
 
   // Goals tab has its own fully animated screen (GoalsHub); other categories keep the layout below.
   if (cat === "goals") return <GoalsHub state={state} widgets={widgets} panelStyle={panelStyle} onOpenTab={onOpenTab} />;
-  // Daily Works also has its own animated screen (DailyHub).
+
+  // Daily Works tab: tall animated Time Table on the left, pro analytics on the right (DailyHub).
   if (cat === "daily") return <DailyHub state={state} widgets={widgets} panelStyle={panelStyle} onOpenTab={onOpenTab} />;
 
   const Icon = model.icon;
