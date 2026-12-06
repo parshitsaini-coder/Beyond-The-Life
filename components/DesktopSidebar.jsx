@@ -353,6 +353,115 @@ function RailButton({ item, active, badge, onSelect, danger, mouseY, reduce, ind
   );
 }
 
+
+/* Sign-out confirmation: glass card springs in over a blurred scrim. */
+function LogoutConfirm({ open, onCancel, onConfirm, reduce }) {
+  const [busy, setBusy] = useState(false);
+  const cancelRef = useRef(null);
+  const confirmRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) { setBusy(false); return; }
+    const t = setTimeout(() => cancelRef.current?.focus(), 60);
+    const onKey = (e) => {
+      if (e.key === "Escape" && !busy) { e.preventDefault(); onCancel(); }
+      if (e.key === "Tab") {
+        e.preventDefault();
+        (document.activeElement === cancelRef.current ? confirmRef.current : cancelRef.current)?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => { clearTimeout(t); window.removeEventListener("keydown", onKey); };
+  }, [open, busy, onCancel]);
+
+  const go = () => {
+    if (busy) return;
+    setBusy(true);
+    setTimeout(onConfirm, reduce ? 0 : 750);
+  };
+
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="lo"
+          className="btl-lo-scrim"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }}
+          transition={{ duration: 0.22, ease: EASE_OUT }}
+          onClick={() => { if (!busy) onCancel(); }}
+        >
+          <motion.div
+            role="alertdialog" aria-modal="true" aria-labelledby="btl-lo-title" aria-describedby="btl-lo-desc"
+            className="btl-lo-card"
+            onClick={(e) => e.stopPropagation()}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.86, y: 24, filter: "blur(12px)" }}
+            animate={reduce ? { opacity: 1 } : { opacity: 1, scale: busy ? 0.97 : 1, y: 0, filter: "blur(0px)" }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 12, filter: "blur(8px)", transition: { duration: 0.2, ease: EASE_OUT } }}
+            transition={{ type: "spring", stiffness: 380, damping: 26 }}
+          >
+            <span className="btl-lo-edge" aria-hidden />
+            <span className="btl-lo-glow" aria-hidden />
+            {!reduce && [0, 1, 2, 3, 4, 5, 6].map((i) => <span key={i} className={"btl-lo-ember e" + i} aria-hidden />)}
+
+            <div className="btl-lo-icon">
+              {!reduce && <><span className="btl-lo-ring r1" /><span className="btl-lo-ring r2" /></>}
+              <motion.span
+                initial={reduce ? false : { scale: 0, rotate: -120 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ delay: 0.12, type: "spring", stiffness: 260, damping: 15 }}
+                className="btl-lo-icon-core"
+              >
+                <motion.span
+                  animate={busy ? { x: 34, opacity: 0 } : { x: 0, opacity: 1 }}
+                  transition={{ duration: 0.5, ease: EASE_OUT }}
+                  style={{ display: "flex" }}
+                >
+                  <LogOut size={30} strokeWidth={2.1} />
+                </motion.span>
+              </motion.span>
+            </div>
+
+            <motion.h2
+              id="btl-lo-title"
+              initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.18, duration: 0.35, ease: EASE_OUT }}
+            >{busy ? "Signing out…" : "Sign out?"}</motion.h2>
+
+            <motion.p
+              id="btl-lo-desc"
+              initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.26, duration: 0.35, ease: EASE_OUT }}
+            >{busy ? "See you soon. Your progress is saved." : "Aap apne account se logout ho jaoge. Aapka data safe rahega."}</motion.p>
+
+            <motion.div
+              className="btl-lo-actions"
+              initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.34, duration: 0.35, ease: EASE_OUT }}
+            >
+              <motion.button
+                ref={cancelRef} type="button" className="btl-lo-btn cancel" disabled={busy} onClick={onCancel}
+                whileHover={reduce ? undefined : { scale: 1.04 }} whileTap={{ scale: 0.95 }}
+                transition={{ type: "spring", stiffness: 500, damping: 26 }}
+              >Cancel</motion.button>
+              <motion.button
+                ref={confirmRef} type="button" className="btl-lo-btn danger" disabled={busy} onClick={go}
+                whileHover={reduce ? undefined : { scale: 1.05 }} whileTap={{ scale: 0.95 }}
+                transition={{ type: "spring", stiffness: 500, damping: 26 }}
+              >
+                <span className="btl-lo-shine" aria-hidden />
+                <LogOut size={15} strokeWidth={2.4} />
+                <span>{busy ? "Please wait" : "Sign out"}</span>
+              </motion.button>
+            </motion.div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+}
+
 export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
   const reduce = !!useReducedMotion();
   const mouseY = useMotionValue(Infinity);
@@ -361,6 +470,10 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
   const all = [...SIDEBAR_ITEMS, SETTINGS_ITEM, LOGOUT_ITEM];
   const activeItem = all.find((i) => i.id === active);
   const glow = activeItem?.accent || "#ffb340";
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const handleSelect = (id) => { if (id === "logout") setConfirmOpen(true); else onSelect(id); };
+  const closeConfirm = useCallback(() => setConfirmOpen(false), []);
+  const doLogout = useCallback(() => { setConfirmOpen(false); onSelect("logout"); }, [onSelect]);
 
   return (
     <LayoutGroup id="btl-sidebar">
@@ -400,7 +513,7 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
           </motion.div>
 
           {main.map((it, i) => (
-            <RailButton key={it.id} item={it} index={i} active={active === it.id} onSelect={onSelect} mouseY={mouseY} reduce={reduce} />
+            <RailButton key={it.id} item={it} index={i} active={active === it.id} onSelect={handleSelect} mouseY={mouseY} reduce={reduce} />
           ))}
 
           <motion.span
@@ -412,15 +525,17 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
           {more.map((it, i) => (
             <RailButton
               key={it.id} item={it} index={i + main.length} active={active === it.id}
-              badge={it.id === "friends" ? friendBadge : 0} onSelect={onSelect} mouseY={mouseY} reduce={reduce}
+              badge={it.id === "friends" ? friendBadge : 0} onSelect={handleSelect} mouseY={mouseY} reduce={reduce}
             />
           ))}
 
           <div style={{ flex: 1, minHeight: 12 }} />
 
-          <RailButton item={SETTINGS_ITEM} active={active === "settings"} onSelect={onSelect} mouseY={mouseY} reduce={reduce} />
-          <RailButton item={LOGOUT_ITEM} onSelect={onSelect} mouseY={mouseY} reduce={reduce} danger />
+          <RailButton item={SETTINGS_ITEM} active={active === "settings"} onSelect={handleSelect} mouseY={mouseY} reduce={reduce} />
+          <RailButton item={LOGOUT_ITEM} onSelect={handleSelect} mouseY={mouseY} reduce={reduce} danger />
         </motion.nav>
+
+        <LogoutConfirm open={confirmOpen} onCancel={closeConfirm} onConfirm={doLogout} reduce={reduce} />
 
         <style>{`
           @property --btl-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
@@ -523,6 +638,58 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
           .btl-sb-label-tail { position: absolute; left: -5px; top: 50%; width: 10px; height: 10px; margin-top: -5px; transform: rotate(45deg); background: color-mix(in srgb, var(--ac) 30%, rgb(20,20,26)); border-left: 1px solid color-mix(in srgb, var(--ac) 70%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--ac) 70%, transparent); }
           .btl-sb-label-shine { position: absolute; top: 0; bottom: 0; width: 40%; left: -50%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-18deg); animation: btl-sb-shine 1.1s .25s ease-out 1 both; }
           @keyframes btl-sb-shine { to { left: 130%; } }
+
+
+          /* ---- logout confirm ---- */
+          .btl-lo-scrim {
+            position: fixed; inset: 0; z-index: 2147483200; display: flex; align-items: center; justify-content: center; padding: 16px;
+            background: radial-gradient(circle at 50% 45%, rgba(255,60,70,0.14), rgba(0,0,0,0.72) 70%);
+            -webkit-backdrop-filter: blur(10px) saturate(130%); backdrop-filter: blur(10px) saturate(130%);
+          }
+          .btl-lo-card {
+            position: relative; width: min(340px, 100%); box-sizing: border-box; padding: 30px 24px 22px; border-radius: 28px; text-align: center; overflow: hidden; color: #fff;
+            background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03) 45%), rgba(18,18,24,0.78);
+            -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+            box-shadow: 0 30px 70px rgba(0,0,0,0.65), 0 0 50px rgba(255,80,90,0.22), inset 0 1px 0 rgba(255,255,255,0.45);
+          }
+          .btl-lo-edge {
+            position: absolute; inset: 0; border-radius: 28px; padding: 1.5px; pointer-events: none;
+            background: conic-gradient(from var(--btl-a), rgba(255,255,255,0.18), rgba(255,90,100,0.95) 90deg, rgba(255,179,64,0.9) 150deg, rgba(255,255,255,0.18) 220deg, rgba(255,90,100,0.9) 300deg, rgba(255,255,255,0.18));
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+            animation: btl-sb-spin 5s linear infinite;
+          }
+          .btl-lo-glow { position: absolute; left: 50%; top: -40px; width: 240px; height: 160px; margin-left: -120px; border-radius: 50%; background: radial-gradient(circle, rgba(255,80,90,0.5), transparent 70%); filter: blur(24px); pointer-events: none; animation: btl-sb-pulse 3s ease-in-out infinite; }
+          .btl-lo-icon { position: relative; width: 84px; height: 84px; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; }
+          .btl-lo-icon-core {
+            position: relative; z-index: 1; width: 68px; height: 68px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #ffd9d6;
+            background: linear-gradient(145deg, rgba(255,90,100,0.55), rgba(255,90,100,0.12)); border: 1px solid rgba(255,120,128,0.75);
+            box-shadow: 0 0 28px rgba(255,80,90,0.65), inset 0 1px 0 rgba(255,255,255,0.45);
+            filter: drop-shadow(0 0 8px rgba(255,120,128,0.9));
+          }
+          .btl-lo-ring { position: absolute; inset: 8px; border-radius: 24px; border: 2px solid rgba(255,100,110,0.8); animation: btl-lo-ring 2.4s ease-out infinite; }
+          .btl-lo-ring.r2 { animation-delay: 1.2s; }
+          @keyframes btl-lo-ring { 0% { transform: scale(0.9); opacity: .9; } 100% { transform: scale(1.7); opacity: 0; } }
+          .btl-lo-card h2 { margin: 0 0 6px; font-size: 22px; font-weight: 900; letter-spacing: -0.02em; text-shadow: 0 0 18px rgba(255,120,128,0.55); }
+          .btl-lo-card p { margin: 0 0 22px; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.68); }
+          .btl-lo-actions { display: flex; gap: 10px; }
+          .btl-lo-btn {
+            position: relative; flex: 1; height: 46px; border-radius: 15px; border: none; cursor: pointer; overflow: hidden; font-size: 14px; font-weight: 800;
+            display: flex; align-items: center; justify-content: center; gap: 7px; color: #fff; font-family: inherit;
+          }
+          .btl-lo-btn:disabled { cursor: default; opacity: .75; }
+          .btl-lo-btn.cancel { background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.28); box-shadow: inset 0 1px 0 rgba(255,255,255,0.3); }
+          .btl-lo-btn.cancel:hover { background: rgba(255,255,255,0.18); }
+          .btl-lo-btn.danger { background: linear-gradient(180deg, #ff6a74, #e0313f); border: 1px solid rgba(255,170,175,0.7); box-shadow: 0 0 22px rgba(255,70,84,0.55), inset 0 1px 0 rgba(255,255,255,0.5); }
+          .btl-lo-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+          .btl-lo-shine { position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.5), transparent); transform: skewX(-18deg); animation: btl-lo-shine 2.8s 0.6s ease-in-out infinite; }
+          @keyframes btl-lo-shine { 0% { left: -60%; } 40%, 100% { left: 140%; } }
+          .btl-lo-ember { position: absolute; bottom: -6px; width: 3px; height: 3px; border-radius: 50%; background: #ff8a8f; box-shadow: 0 0 6px 1px #ff5a64; opacity: 0; animation: btl-lo-rise 5s linear infinite; pointer-events: none; }
+          .btl-lo-ember.e0 { left: 12%; animation-delay: 0s; } .btl-lo-ember.e1 { left: 28%; animation-delay: 1.1s; animation-duration: 6s; }
+          .btl-lo-ember.e2 { left: 44%; animation-delay: 2.3s; } .btl-lo-ember.e3 { left: 60%; animation-delay: .6s; animation-duration: 6.5s; }
+          .btl-lo-ember.e4 { left: 74%; animation-delay: 3.1s; } .btl-lo-ember.e5 { left: 88%; animation-delay: 1.8s; animation-duration: 5.5s; }
+          .btl-lo-ember.e6 { left: 52%; animation-delay: 4s; }
+          @keyframes btl-lo-rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-300px); opacity: 0; } }
+          @media (prefers-reduced-motion: reduce) { .btl-lo-edge, .btl-lo-glow, .btl-lo-ring, .btl-lo-shine, .btl-lo-ember { animation: none !important; } }
 
           @media (prefers-reduced-motion: reduce) {
             .btl-sb-aurora, .btl-sb-sweep, .btl-sb-mote, .btl-sb-edge, .btl-sb-logo-halo, .btl-sb-logo-svg, .btl-sb-label-dot, .btl-sb-badge-ping { animation: none !important; }

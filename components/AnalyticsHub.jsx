@@ -205,6 +205,39 @@ export function AnHubStyles() { return <style dangerouslySetInnerHTML={{ __html:
    3. PRIMITIVES
    ============================================================ */
 
+
+/* Fail-safe "scrolled into view" detector. framer's useInView alone can stay false forever
+   (nested scroll boxes, transformed ancestors, tab switches) which left whole chart cards at
+   opacity 0. This combines the IntersectionObserver with a geometric check on every scroll
+   (capture = any scroll container), on resize, once after mount, and a hard timeout so
+   content can NEVER stay hidden. `once` semantics: stays true after first reveal. */
+function useReveal(ref, bottomPct = 0) {
+  const [shown, setShown] = useState(false);
+  const io = useInView(ref, { once: true, margin: `0px 0px -${bottomPct}% 0px` });
+  useEffect(() => {
+    if (shown) return;
+    if (io) { setShown(true); return; }
+    const check = () => {
+      const el = ref.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      if (r.bottom > 0 && r.top < vh * (1 - bottomPct / 100)) setShown(true);
+    };
+    const raf = requestAnimationFrame(check);
+    const t1 = setTimeout(check, 350);
+    const t2 = setTimeout(() => setShown(true), 2200);
+    window.addEventListener("scroll", check, { capture: true, passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      cancelAnimationFrame(raf); clearTimeout(t1); clearTimeout(t2);
+      window.removeEventListener("scroll", check, { capture: true });
+      window.removeEventListener("resize", check);
+    };
+  }, [io, shown, ref, bottomPct]);
+  return shown || io;
+}
+
 /* The glass surface used by EVERYTHING in the tab. */
 export function AnGlass({
   children, color, index = 0, variant = "card", tilt = 2.5, hover = true, pad = 12,
@@ -213,7 +246,7 @@ export function AnGlass({
   const ref = useRef(null);
   const { style: st } = useAnStyle();
   const calm = useCalm();
-  const inView = useInView(ref, { once: true, margin: "0px 0px -6% 0px" });
+  const inView = useReveal(ref, 6);
   const rx = useMotionValue(0), ry = useMotionValue(0);
   const srx = useSpring(rx, { stiffness: 190, damping: 24 });
   const sry = useSpring(ry, { stiffness: 190, damping: 24 });
@@ -262,7 +295,7 @@ export function AnGlass({
 export function AnReveal({ children, delay = 0, y = 14, style }) {
   const ref = useRef(null);
   const calm = useCalm();
-  const inView = useInView(ref, { once: true, margin: "0px 0px -5% 0px" });
+  const inView = useReveal(ref, 5);
   return (
     <motion.div
       ref={ref}
@@ -279,7 +312,7 @@ export function AnNum({ value, prefix = "", suffix = "", duration = 1.1, locale 
   const ref = useRef(null);
   const prev = useRef(0);
   const reduce = useReducedMotion();
-  const inView = useInView(ref, { once: true });
+  const inView = useReveal(ref, 0);
   useEffect(() => {
     const n = ref.current;
     if (!n || !inView) return;
@@ -297,7 +330,7 @@ export function AnNum({ value, prefix = "", suffix = "", duration = 1.1, locale 
 export function AnSection({ icon: Icon, emoji, title, hint, color, titleColor, right, first, children, style }) {
   const ref = useRef(null);
   const calm = useCalm();
-  const inView = useInView(ref, { once: true, margin: "0px 0px -8% 0px" });
+  const inView = useReveal(ref, 8);
   const c = color || "var(--an-a)";
   return (
     <section style={{ marginTop: first ? 0 : 24, ...style }}>
@@ -358,7 +391,7 @@ export function AnCard({ title, icon: Icon, color, index = 0, wide, right, child
 /* Animated progress ring. */
 export function AnRing({ pct = 0, size = 88, stroke = 7, color = "#fca311", gid = "anRingGrad", children }) {
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true });
+  const inView = useReveal(ref, 0);
   const calm = useCalm();
   const r = (size - stroke) / 2 - 3, c = size / 2;
   const p = Math.max(0, Math.min(100, pct)) / 100;
@@ -694,13 +727,19 @@ export function useAnScroll(scrollRef, rootRef) {
       }
     }, root);
     const t = setTimeout(() => ScrollTrigger.refresh(), 700);
+    /* safety net: if ScrollTrigger never revealed the heat cells (wrong scroller / hidden tab), show them */
+    const safe = setTimeout(() => {
+      sc.querySelectorAll(".an-heat-cell").forEach((c) => {
+        if (parseFloat(getComputedStyle(c).opacity) < 0.05) gsap.to(c, { opacity: 1, scale: 1, duration: 0.4, clearProps: "opacity,transform", overwrite: true });
+      });
+    }, 4000);
     let ro;
     if (typeof ResizeObserver !== "undefined" && sc.firstElementChild) {
       let tm;
       ro = new ResizeObserver(() => { clearTimeout(tm); tm = setTimeout(() => ScrollTrigger.refresh(), 200); });
       ro.observe(sc.firstElementChild);
     }
-    return () => { clearTimeout(t); ro?.disconnect(); ctx.revert(); };
+    return () => { clearTimeout(t); clearTimeout(safe); ro?.disconnect(); ctx.revert(); };
   }, [calm, scrollRef, rootRef]);
 }
 
