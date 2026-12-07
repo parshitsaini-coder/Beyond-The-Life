@@ -16848,7 +16848,21 @@ function BTLDashboardInner() {
            viewport Chrome then rasterises that animated 3D layer at a low scale and stretches it.
            Fix: while NOT arranging widgets, drop the 3D transform on these two cards and stop the
            decoration (static look stays), and keep the text on a plain, un-transformed layer. */
-        .btl-tablet-active .btl-widget-card:has(.btl-tl-shell):not(:has(.btl-tablet-edit-shield)) { transform: none !important; will-change: auto !important; }
+        /* Same fix for EVERY widget card (Water, Money, Timer, ...): no permanent 3D transform at rest. */
+        .btl-tablet-active .btl-widget-card:not(:has(.btl-tablet-edit-shield)) { transform: none !important; will-change: auto !important; }
+        /* Water + Money widgets: stop decorative glow/sheen/glint layers and the blur-glass inside them
+           (the bottle waves / bubbles keep animating — they carry no text). */
+        .btl-tablet-active .btl-wfx-glint,
+        .btl-tablet-active .mq-glow,
+        .btl-tablet-active .mq-sheen,
+        .btl-tablet-active .btl-water-glow,
+        .btl-tablet-active .btl-rays,
+        .btl-tablet-active .btl-glint,
+        .btl-tablet-active .btl-shimmer { animation: none !important; will-change: auto !important; }
+        .btl-tablet-active .btl-wfx-glint { display: none !important; }
+        .btl-tablet-active .btl-widget-card [style*="backdrop-filter"],
+        .btl-tablet-active .btl-widget-card [style*="backdropFilter"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+        .btl-tablet-active .btl-widget-card { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
         .btl-tablet-active .btl-tl-beam,
         .btl-tablet-active .btl-tl-sheen,
         .btl-tablet-active .btl-tl-first::before,
