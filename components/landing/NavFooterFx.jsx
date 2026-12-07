@@ -43,6 +43,34 @@ export function NavLinks({ scrollRef, still, user, onLogin }) {
   );
 }
 
+
+/* ---------- NAV LOGO: icon + BTL name ---------- */
+export function BrandLogo({ scrollRef, still }) {
+  const spring = { type: "spring", duration: 0.6, bounce: 0.25 };
+  const go = (e) => { e.preventDefault(); scrollRef.current?.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" }); };
+  return (
+    <a className="brand" href="#top" onClick={go} aria-label="BTL, Beyond The Life. Back to top">
+      <span className="brand-mark" aria-hidden="true">
+        {!still && <span className="brand-orbit" />}
+        <svg viewBox="0 0 64 64" width="38" height="38">
+          <circle cx="32" cy="32" r="30" fill="#252422" stroke="rgba(252,163,17,.55)" strokeWidth="1.5" />
+          <motion.path d="M20 46V18H34A9 9 0 0 1 34 36H20M27 36H36A9 9 0 0 1 36 46H20" fill="none" stroke="#fffcf2" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"
+            initial={still ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: still ? 0 : 0.9, ease: [0.23, 1, 0.32, 1], delay: 0.15 }} />
+          <motion.circle className="brand-dot" cx="46" cy="20" r="4" fill="#fca311"
+            initial={still ? false : { scale: 0, y: -14 }} animate={{ scale: 1, y: 0 }} transition={still ? { duration: 0 } : { ...spring, delay: 0.8 }} style={{ transformBox: "fill-box", transformOrigin: "center" }} />
+        </svg>
+      </span>
+      <span className="brand-name" aria-hidden="true">
+        {"BTL".split("").map((c, i) => (
+          <motion.span key={c} className="brand-l" style={{ "--i": i }}
+            initial={still ? false : { y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
+            transition={still ? { duration: 0 } : { ...spring, delay: 0.35 + i * 0.07 }}>{c}</motion.span>
+        ))}
+      </span>
+    </a>
+  );
+}
+
 /* ---------- FOOTER: Beyond The Life + Back to top ---------- */
 export function SiteFooter({ scrollRef, still }) {
   const ref = useRef(null);
@@ -87,7 +115,7 @@ ${S}{--ease-out:cubic-bezier(.23,1,.32,1);--ease-io:cubic-bezier(.77,0,.175,1)}
 ${S} nav{transition:box-shadow .25s ease}
 ${S} .navlinks{display:flex;align-items:center}
 ${S} nav strong{display:inline-block;letter-spacing:.02em}
-${S} nav .wrap>strong,${S} .navlink{animation:navIn .45s var(--ease-out) both}
+${S} nav .wrap>.brand,${S} .navlink{animation:navIn .45s var(--ease-out) both}
 ${S} .navlink:nth-child(1){animation-delay:.08s}${S} .navlink:nth-child(2){animation-delay:.14s}
 ${S} a.navlink{position:relative;padding:0 14px;margin-left:8px;border-radius:999px;transition:color .2s ease,transform .16s var(--ease-out)}
 ${S} .navlabel{position:relative;z-index:1}
@@ -105,6 +133,23 @@ ${S} a.navcta[data-active="true"]{background:#fca311;color:#252422}
   ${S} a.navcta:hover .navlabel::after{transform:scaleX(0)}
 }
 @keyframes navIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+
+/* brand logo */
+${S} a.brand{margin-left:0;gap:10px;font:800 22px Poppins,sans-serif;letter-spacing:.02em;color:#fffcf2;transition:transform .16s var(--ease-out)}
+${S} .brand:active{transform:scale(.97)}
+${S} .brand-mark{position:relative;display:grid;place-items:center;width:38px;height:38px}
+${S} .brand-mark svg{position:relative;z-index:1;transition:transform .35s var(--ease-out)}
+${S} .brand-orbit{position:absolute;inset:-5px;border-radius:50%;border:1.5px dashed rgba(252,163,17,.5);animation:brand-spin 14s linear infinite}
+${S} .brand-orbit::after{content:"";position:absolute;top:-3px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#fca311;box-shadow:0 0 8px #fca311}
+${S} .brand-name{display:inline-flex;overflow:hidden;padding:2px 0;background:linear-gradient(100deg,#fffcf2 0 42%,#fca311 50%,#fffcf2 58% 100%);background-size:260% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:foot-sheen 6s ease-in-out 2s infinite}
+${S} .brand-l{display:inline-block;transition:transform .3s var(--ease-out)}
+@media (hover:hover) and (pointer:fine){
+  ${S} .brand:hover .brand-mark svg{transform:rotate(-8deg) scale(1.06)}
+  ${S} .brand:hover .brand-dot{animation:brand-bounce .5s var(--ease-out)}
+  ${S} .brand:hover .brand-l{transform:translateY(-3px);transition-delay:calc(var(--i)*45ms)}
+}
+@keyframes brand-spin{to{transform:rotate(360deg)}}
+@keyframes brand-bounce{40%{transform:translateY(-6px) scale(1.25)}}
 
 /* footer */
 ${S} .foot{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:6px;padding:56px 20px 120px}

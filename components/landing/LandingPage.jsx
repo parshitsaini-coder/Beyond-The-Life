@@ -9,7 +9,7 @@ import { Splash, Sky, Marquee } from "./Effects";
 import FxCard from "./FxCard";
 import FeatureShot from "./FeatureShot";
 import LoginSection from "./LoginSection";
-import { NavLinks, SiteFooter, NAVFOOT_CSS } from "./NavFooterFx";
+import { BrandLogo, NavLinks, SiteFooter, NAVFOOT_CSS } from "./NavFooterFx";
 import { FX_CSS, CARD_CSS, ROW_CSS } from "./effectsCss";
 
 const FEATURES = [
@@ -82,13 +82,13 @@ export default function LandingPage() {
   };
 
   return (
-    <div ref={ref} className="btl-landing" data-no-contrast>
+    <div ref={ref} className="btl-landing" data-no-contrast id="top">
       <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS + CARD_CSS + ROW_CSS + NAVFOOT_CSS }} />
       {app ? <main style={{ padding: "15vh 20px" }}><LoginCard /></main> : <>
         <Splash still={still} />
         <nav aria-label="Main">
           <div className="wrap">
-            <strong>BTL</strong>
+            <BrandLogo scrollRef={ref} still={still} />
             <NavLinks scrollRef={ref} still={still} user={user} onLogin={toLogin} />
           </div>
           <motion.div className="bar" style={{ scaleX: scrollYProgress }} />
