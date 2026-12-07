@@ -2479,13 +2479,15 @@ function TLRow({ text, index, variant, fontSize, weight, color, family }) {
 
 function TextList({ title, items, textStyle, cardBg, variant = "goals" }) {
   const ts = normalizeTextStyle(textStyle);
-  const itemFontSize = Math.round(13 * ts.scale);
+  const itemFontSize = Math.round(11 * ts.scale * 10) / 10; // smaller list text (was 13); fractional px kept so Text-size scale stays smooth
   const titleFontSize = Math.round(15 * (1 + (ts.scale - 1) * 0.5)); // scale the pill title more gently so it never overflows
   const itemFontFamily = ts.font ? fontStackFor(ts.font) : undefined;
-  const itemColor = ts.color || autoTextColor(cardBg);
+  const dashT = useContext(DashboardThemeCtx);
+  const textBg = textBackdrop(cardBg, dashT && dashT.bg); // empty/transparent card on a dark theme -> light text
+  const itemColor = ts.color || autoTextColor(textBg);
   const itemWeight = ts.bold ? 800 : 700;
   const goals = variant !== "rules";
-  const isDark = hexLuminance(cardBg || "#fffdf7") < 0.5;
+  const isDark = hexLuminance(textBg || "#fffdf7") < 0.5;
   const shellVars = {
     "--tl-row-bg": isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.5)",
     "--tl-row-bd": isDark ? "rgba(255,255,255,0.14)" : "rgba(64,61,57,0.12)",
@@ -16795,7 +16797,7 @@ function BTLDashboardInner() {
         .btl-tl-row::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 240ms ease; background: radial-gradient(150px circle at var(--tx, 50%) var(--ty, 50%), rgba(252,163,17,0.24), transparent 70%); }
         .btl-tl-row:hover::after { opacity: 1; }
         .btl-tl-row:hover { border-color: rgba(252,163,17,0.55); box-shadow: 0 8px 22px -8px rgba(252,163,17,0.45), inset 0 1px 0 rgba(255,255,255,0.35); }
-        .btl-tl-text { position: relative; z-index: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+        .btl-tl-text { position: relative; z-index: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; opacity: 1; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-synthesis: none; }
         .btl-tl-first::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.5), transparent); transform: translateX(-130%) skewX(-18deg); animation: btlTlSweep 5.5s ease-in-out infinite 1.2s; }
         .btl-tl-rail { position: absolute; left: 17px; width: 2px; top: 16px; bottom: 16px; border-radius: 2px; overflow: hidden; background: linear-gradient(to bottom, rgba(252,163,17,0), rgba(252,163,17,0.55), rgba(152,193,217,0.55), rgba(152,193,217,0)); }
         .btl-tl-comet { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 72%, #fff 100%); animation: btlTlComet 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
