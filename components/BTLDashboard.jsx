@@ -17420,6 +17420,7 @@ function BTLDashboardInner() {
         {moneyModal && (
           <MoneyEntryModal
             mode={moneyModal.mode}
+            theme={{ bg: theme.widgets.earnMoney?.bg || dashTheme.bg, text: theme.dashboard.text || dashTheme.text }}
             categories={SPEND_CATEGORIES}
             resizeImage={resizeImageDataUrl}
             onClose={() => setMoneyModal(null)}
