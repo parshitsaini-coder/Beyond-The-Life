@@ -33,6 +33,7 @@ import { AnimPrefsApplier, AnimWidgetScope, useAnimOff } from "@/lib/animPrefs";
 import MoneyProWidgets from "@/components/MoneyPro";
 import { MoneyManagementView } from "@/components/MoneyHub";
 import MoneyQuickCard from "@/components/MoneyQuickCard";
+import MoneyEntryModal from "@/components/MoneyEntryModal";
 import {
   AN, DARK_ROOT_STYLE, DARK_BG_HEX, AnalyticsThemeProvider, useAnalyticsTheme, useAnalyticsDark,
   AnalyticsDecor, AnalyticsThemeToggle, TiltBox, AnCount, BorderBeam, darkSafeColors,
@@ -8251,222 +8252,7 @@ function EarnMoneyNotesCard({ state, update, onOpenEarn, onOpenSpend, onImageFil
   );
 }
 
-/* ---------------- MONEY ADD POPUP (Glassmorphism, opens on "Add" click) ----------------
-   Earn -> amount is shown read-only + an optional photo attach (no categories).
-   Spend -> amount is shown read-only + a required animated category grid,
-   then "Done" commits it. Both share an optional note field. */
-function MoneyEntryModal({ mode, onClose, onConfirm }) {
-  const isEarn = mode === "earn";
-  const [amountStr, setAmountStr] = useState("");
-  const [amtError, setAmtError] = useState(false);
-  const amountNum = parseFloat(amountStr);
-  const accent = isEarn ? "#4a7c59" : "#c0392b";
-  const [category, setCategory] = useState(null);
-  const [note, setNote] = useState("");
-  const [image, setImage] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [catError, setCatError] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
-  const fileRef = useRef(null);
-
-  const processFile = (file) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) { alert("Please pick an image file."); return; }
-    setBusy(true);
-    resizeImageDataUrl(file)
-      .then((dataUrl) => { setImage(dataUrl); setBusy(false); })
-      .catch(() => { alert("Couldn't read that image, try another one."); setBusy(false); });
-  };
-  const handleFile = (e) => {
-    processFile(e.target.files?.[0]);
-    e.target.value = "";
-  };
-
-  // Spend requires a category, but the button now stays clickable even
-  // without one — clicking it shows a clear "pick a category first" error
-  // (with a shake) instead of doing nothing, which was the actual bug:
-  // users would tap Done, see no feedback, and assume Add was broken.
-  const canConfirm = !busy;
-  const handleConfirm = () => {
-    if (busy) return;
-    if (isNaN(amountNum) || amountNum <= 0) { setAmtError(true); return; }
-    if (!isEarn && !category) { setCatError(true); return; }
-    onConfirm({ amount: amountNum, image: image || null, category: isEarn ? null : category, note: note.trim() });
-  };
-
-  // Shared photo dropzone — used by both Earn (optional attach) and now
-  // Spend (optional receipt/bill photo) so every money entry can carry
-  // an image, same visual treatment either way.
-  const photoDropzone = (
-    <div>
-      <div style={{ fontSize: 10, fontWeight: 800, color: C.dark, marginBottom: 6 }}>📷 Attach a photo (optional)</div>
-      <motion.div
-        whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}
-        onClick={() => fileRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault(); setDragOver(false);
-          const file = e.dataTransfer.files?.[0];
-          if (file) processFile(file);
-        }}
-        style={{
-          border: `1.5px dashed ${dragOver ? accent : image ? accent : "#ddd6c4"}`, borderRadius: 12, cursor: "pointer",
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-          gap: 6, padding: image ? 8 : 20, background: dragOver ? `${accent}14` : "rgba(255,255,255,0.5)",
-        }}
-      >
-        {image ? (
-          <img src={image} alt="attachment" style={{ width: "100%", maxHeight: 140, objectFit: "cover", borderRadius: 8 }} />
-        ) : busy ? (
-          <span style={{ fontSize: 10, color: "#a39c86" }}>Reading photo…</span>
-        ) : (
-          <>
-            <ImageIcon size={22} color="#c9c2ac" />
-            <span style={{ fontSize: 9, color: "#a39c86", textAlign: "center" }}>{dragOver ? "Drop to attach" : isEarn ? "Tap or drag & drop an image with this earning" : "Tap or drag & drop a receipt / bill photo"}</span>
-          </>
-        )}
-      </motion.div>
-      {image && (
-        <div onClick={() => setImage(null)} style={{ textAlign: "center", marginTop: 6, fontSize: 9, color: "#c0392b", cursor: "pointer", fontWeight: 700 }}>
-          Remove photo
-        </div>
-      )}
-      <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: "none" }} />
-    </div>
-  );
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
-      style={{
-        position: "absolute", inset: 0, background: "rgba(37,36,34,0.32)", zIndex: 75,
-        display: "flex", alignItems: "center", justifyContent: "center",
-        
-      }}
-      onClick={onClose}
-    >
-      <motion.div
-        onClick={(e) => e.stopPropagation()}
-        initial={{ opacity: 0, scale: 0.9, y: 24 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 16 }}
-        transition={{ type: "spring", stiffness: 320, damping: 28 }}
-        style={{
-          width: "min(380px, 92vw)", maxHeight: "86vh", overflowY: "auto",
-          ...lgFill(255,252,242,0.78, { flat: true }),
-          
-          border: "1px solid rgba(255,255,255,0.65)", borderRadius: 18,
-          boxShadow: `${LG.rimLight}, 0 30px 70px rgba(37,36,34,0.3), inset 0 1px 0 rgba(255,255,255,0.6)`,
-          padding: 18, position: "relative", boxSizing: "border-box",
-        }}
-        className="btl-scroll"
-      >
-        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent)" }} />
-
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-          <div style={{
-            width: 34, height: 34, borderRadius: "50%", background: `${accent}18`, border: `1px solid ${accent}55`,
-            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-          }}>
-            {isEarn ? <ArrowUpCircle size={17} color={accent} /> : <ArrowDownCircle size={17} color={accent} />}
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 900, color: C.dark }}>{isEarn ? "Earn Money" : "Spend Money"}</div>
-            <div style={{ fontSize: 9, color: "#8a8579" }}>{isEarn ? "Add today's income" : "Add today's expense"}</div>
-          </div>
-          <motion.div whileHover={{ scale: 1.15, rotate: 90 }} whileTap={{ scale: 0.9 }} onClick={onClose}
-            style={{ marginLeft: "auto", cursor: "pointer", color: C.dark, flexShrink: 0 }}>
-            <X size={16} />
-          </motion.div>
-        </div>
-
-        <div style={{
-          margin: "10px 0 14px", textAlign: "center", padding: "10px 0", borderRadius: 12,
-          background: `${accent}12`, border: `1px solid ${accent}30`,
-        }}>
-          <div style={{ fontSize: 9, color: amtError ? "#c0392b" : "#8a8579", fontWeight: 700 }}>{amtError ? "⚠️ Pehle ek valid amount likhein" : isEarn ? "Earning amount" : "Spending amount"}</div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
-            <span style={{ fontSize: 24, fontWeight: 900, color: accent }}>₹</span>
-            <input autoFocus type="number" inputMode="decimal" placeholder="0" value={amountStr}
-              onChange={(e) => { setAmountStr(e.target.value); setAmtError(false); }}
-              onKeyDown={(e) => e.key === "Enter" && handleConfirm()}
-              style={{ width: 150, border: 0, outline: "none", background: "transparent", textAlign: "center", fontSize: 24, fontWeight: 900, color: accent, MozAppearance: "textfield" }} />
-          </div>
-        </div>
-
-        {isEarn ? (
-          photoDropzone
-        ) : (
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-              <span style={{ fontSize: 10, fontWeight: 800, color: catError ? "#c0392b" : C.dark }}>
-                Pick a category {!category && <span style={{ color: "#c0392b" }}>*</span>}
-              </span>
-            </div>
-            <motion.div
-              initial="hidden" animate={catError ? { x: [0, -6, 6, -4, 4, 0] } : "show"}
-              variants={{ hidden: {}, show: { transition: { staggerChildren: 0.03 } } }}
-              transition={catError ? { duration: 0.4 } : undefined}
-              style={{
-                display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: catError ? 6 : 12,
-                padding: 4, borderRadius: 12,
-                border: catError ? "1.5px solid #c0392b" : "1.5px solid transparent",
-              }}
-            >
-              {SPEND_CATEGORIES.map((c) => {
-                const active = category === c.key;
-                return (
-                  <motion.div
-                    key={c.key}
-                    variants={{ hidden: { opacity: 0, y: 8, scale: 0.9 }, show: { opacity: 1, y: 0, scale: 1 } }}
-                    whileHover={{ y: -2 }} whileTap={{ scale: 0.94 }}
-                    onClick={() => { setCategory(c.key); setCatError(false); }}
-                    style={{
-                      display: "flex", flexDirection: "column", alignItems: "center", gap: 3,
-                      padding: "9px 4px", borderRadius: 10, cursor: "pointer",
-                      border: `1.5px solid ${active ? c.color : "rgba(221,214,196,0.7)"}`,
-                      background: active ? `${c.color}22` : "rgba(255,255,255,0.5)",
-                    }}
-                  >
-                    <span style={{ fontSize: 17 }}>{c.emoji}</span>
-                    <span style={{ fontSize: 8.5, fontWeight: active ? 900 : 700, color: active ? c.color : "#8a8579" }}>{c.label}</span>
-                  </motion.div>
-                );
-              })}
-            </motion.div>
-            {catError && (
-              <div style={{ fontSize: 9.5, fontWeight: 700, color: "#c0392b", marginBottom: 10 }}>
-                ⚠️ Ek category select karein, tabhi entry add hogi.
-              </div>
-            )}
-            <div style={{ marginBottom: 12 }}>{photoDropzone}</div>
-          </div>
-        )}
-
-        <textarea
-          value={note} onChange={(e) => setNote(e.target.value)}
-          placeholder="Add a short note (optional)"
-          style={{ width: "100%", minHeight: 38, maxHeight: 38, fontSize: 9.5, padding: 7, borderRadius: 8, border: "1px solid #ddd6c4", outline: "none", resize: "none", boxSizing: "border-box", marginBottom: 12, background: "rgba(255,255,255,0.6)" }}
-        />
-
-        <motion.button
-          disabled={busy}
-          onClick={handleConfirm}
-          whileHover={!busy ? { y: -2 } : undefined}
-          whileTap={!busy ? { scale: 0.96 } : undefined}
-          style={{
-            width: "100%", border: "none", borderRadius: 10, padding: "10px 0",
-            background: busy ? "#ddd6c4" : accent, color: "#fff", fontSize: 12, fontWeight: 900,
-            cursor: busy ? "not-allowed" : "pointer",
-          }}
-        >
-          {isEarn ? "Add Earning" : "Done"}
-        </motion.button>
-      </motion.div>
-    </motion.div>
-  );
-}
+/* MONEY ADD POPUP now lives in components/MoneyEntryModal.jsx (opaque, fully animated). */
 
 /* ---------------- MONEY RESET — PASSWORD GATE (Glassmorphism 2.0 / Liquid Glass) ----------------
    Opens when "Reset" is tapped in Money Management. Wipes moneyEntries,
@@ -17634,6 +17420,8 @@ function BTLDashboardInner() {
         {moneyModal && (
           <MoneyEntryModal
             mode={moneyModal.mode}
+            categories={SPEND_CATEGORIES}
+            resizeImage={resizeImageDataUrl}
             onClose={() => setMoneyModal(null)}
             onConfirm={commitMoney}
           />
