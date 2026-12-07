@@ -408,7 +408,8 @@ export function AnRing({ pct = 0, size = 88, stroke = 7, color = "#fca311", gid 
   const ref = useRef(null);
   const calm = useCalm();
   const r = (size - stroke) / 2 - 3, c = size / 2;
-  const p = Math.max(0, Math.min(100, pct)) / 100;
+  const p0 = Math.max(0, Math.min(100, pct)) / 100;
+  const p = p0 > 0 ? Math.max(p0, 0.05) : 0; // tiny scores still show a visible arc
   return (
     <div ref={ref} style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
@@ -419,7 +420,7 @@ export function AnRing({ pct = 0, size = 88, stroke = 7, color = "#fca311", gid 
           </linearGradient>
         </defs>
         <g transform={`rotate(-90 ${c} ${c})`}>
-          <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(127,127,127,0.18)" strokeWidth={stroke} />
+          <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(127,127,127,0.34)" strokeWidth={stroke} />
           <motion.circle cx={c} cy={c} r={r} fill="none" stroke={color} strokeOpacity={0.28} strokeWidth={stroke + 7} strokeLinecap="round"
             initial={calm ? false : { pathLength: 0 }} animate={{ pathLength: p }}
             transition={{ duration: 1.5, ease: EASE }} style={{ opacity: p > 0 ? 1 : 0 }} />
@@ -450,7 +451,7 @@ export function AnHero({ lifeScore, ac, week, avg, streak }) {
       <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", padding: "16px 18px" }}>
         <AnRing pct={lifeScore.score} size={92} color={col} gid="anHeroRing">
           <span style={{ fontSize: 24, fontWeight: 900, color: col, lineHeight: 1, letterSpacing: -0.5 }}><AnNum value={lifeScore.score} duration={1.4} /></span>
-          <span style={{ fontSize: 8, color: AN.muted, fontWeight: 700, marginTop: 2 }}>/ 100</span>
+          <span style={{ fontSize: 9, color: AN.text2, fontWeight: 800, marginTop: 2 }}>/ 100</span>
         </AnRing>
         <div style={{ flex: "1 1 190px", minWidth: 170 }}>
           <div className={gradientLabel ? "an-shimmer-text" : undefined} style={{ fontSize: 19, fontWeight: 900, letterSpacing: -0.3, color: ac.header || undefined, lineHeight: 1.2 }}>

@@ -234,7 +234,32 @@ function tintHex(hex, amount) {
    automatically, so text always stays readable no matter what color
    (or preset) is picked, without needing a separate "text color" field
    for every single widget. */
+/* Parses #rgb, #rrggbb, rgb() and rgba() into {r,g,b,a} (0-255 / 0-1), else null. */
+function parseColorRGBA(c) {
+  if (typeof c !== "string") return null;
+  const t = c.trim();
+  let m = /^#([0-9a-fA-F]{3})$/.exec(t);
+  if (m) return { r: parseInt(m[1][0] + m[1][0], 16), g: parseInt(m[1][1] + m[1][1], 16), b: parseInt(m[1][2] + m[1][2], 16), a: 1 };
+  m = /^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(t);
+  if (m) return { r: parseInt(m[1].slice(0, 2), 16), g: parseInt(m[1].slice(2, 4), 16), b: parseInt(m[1].slice(4, 6), 16), a: m[2] ? parseInt(m[2], 16) / 255 : 1 };
+  m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/.exec(t);
+  if (m) {
+    let a = 1;
+    if (m[4] !== undefined) a = m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+    return { r: +m[1], g: +m[2], b: +m[3], a };
+  }
+  return null;
+}
+/* The colour text actually sits on: the card's own bg when it is a readable, mostly
+   opaque colour, otherwise (empty / transparent / unparseable) the dashboard bg. */
+function textBackdrop(cardBg, fallbackBg) {
+  const p = parseColorRGBA(cardBg);
+  if (p && p.a >= 0.6) return cardBg;
+  return fallbackBg || cardBg;
+}
 function hexLuminance(hex) {
+  const pc = parseColorRGBA(hex);
+  if (pc) return (0.2126 * pc.r + 0.7152 * pc.g + 0.0722 * pc.b) / 255;
   if (typeof hex !== "string" || !/^#[0-9a-fA-F]{6}$/.test(hex)) return 1; // unknown/empty -> assume light card
   const r = parseInt(hex.slice(1, 3), 16) / 255;
   const g = parseInt(hex.slice(3, 5), 16) / 255;
@@ -4658,7 +4683,9 @@ function TimeTableRow({ t, isUpcoming, isOverdue, isCelebrating, isFirst, isLast
   const cat = timeCatInfo(t.category);
   const status = t.done ? "done" : isUpcoming ? "now" : isOverdue ? "overdue" : "future";
   const timeTone = t.done ? "#4a9d5f" : isUpcoming ? accent : isOverdue ? "#e07a5f" : cat.color;
-  const darkRow = hexLuminance(cardBg || "#ffffff") < 0.5;
+  const dashT = useContext(DashboardThemeCtx);
+  const textBg = textBackdrop(cardBg, dashT && dashT.bg); // dark theme + no/transparent card bg -> still light text
+  const darkRow = hexLuminance(textBg || "#ffffff") < 0.5;
   return (
     <Reorder.Item
       value={t}
@@ -4690,7 +4717,7 @@ function TimeTableRow({ t, isUpcoming, isOverdue, isCelebrating, isFirst, isLast
         animate={quakeAnimate(isCelebrating)}
         style={{
           display: "flex", alignItems: "center", gap: 5, padding: "6px 4px 6px 2px", position: "relative",
-          color: t.done ? autoMutedColor(cardBg) : autoTextColor(cardBg),
+          color: t.done ? autoMutedColor(textBg) : autoTextColor(textBg),
         }}>
         <TimeTableRail
           status={status} isFirst={isFirst} isLast={isLast} accent={accent} isCelebrating={isCelebrating}
@@ -6315,7 +6342,7 @@ function computeLifeScore(state, colorOverride) {
   else if (score >= 70) { label = "Solid Momentum"; emoji = "💪"; color = C.accent; }
   else if (score >= 50) { label = "Building Up"; emoji = "🌱"; color = "#4a7c59"; }
   else if (score >= 30) { label = "Finding Your Rhythm"; emoji = "🧭"; color = C.blue; }
-  else { label = "Fresh Start"; emoji = "🌙"; color = "#8a8579"; }
+  else { label = "Fresh Start"; emoji = "🌙"; color = "#d1a954"; } // warm gold: stays visible on dark + light panels
   return { score, label, emoji, color: colorOverride || color };
 }
 
