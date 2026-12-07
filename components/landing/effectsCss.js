@@ -71,3 +71,16 @@ ${S} .fx .gifs{margin-top:12px}
 ${S} .paused .fx::before{animation-play-state:paused}
 @media(max-width:820px){${S} .hero,${S} .grid{grid-template-columns:minmax(0,1fr)}${S} .target{max-width:240px}}
 `;
+
+export const WARP_CSS = `
+.btl-landing .warp{position:fixed;inset:0;z-index:30;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fffcf2;background:radial-gradient(circle,#4a3514,#252422 45%,#16150f)}
+.btl-landing .warp h2,.btl-landing .warp p,.btl-landing .warp .link{position:relative;z-index:2;margin:6px 0}
+.btl-landing .stage{position:relative;width:260px;height:260px;margin-bottom:16px;z-index:1}
+.btl-landing .stage svg{position:absolute;inset:30px;width:200px;height:200px;overflow:visible}
+.btl-landing .orbit{position:absolute;border:3px solid transparent;border-radius:50%;animation:spin linear infinite}
+.btl-landing .streak{position:absolute;left:50%;top:50%;width:90px;height:2px;transform-origin:0 50%;animation:streak 1.6s ease-in infinite}
+.btl-landing .shock{position:absolute;left:calc(50% - 60px);top:calc(50% - 160px);width:120px;height:120px;border:3px solid #fca311;border-radius:50%;pointer-events:none}
+.btl-landing .spark{position:absolute;left:50%;top:calc(50% - 100px);width:9px;height:9px;border-radius:2px;pointer-events:none}
+.btl-landing .sky{left:calc(50% - 50vw);right:auto;width:100vw;mask-image:linear-gradient(transparent,#000 18%,#000 65%,transparent)}
+@keyframes streak{from{transform:rotate(var(--a)) translateX(60px) scaleX(.1);opacity:0}30%{opacity:1}to{transform:rotate(var(--a)) translateX(75vmax) scaleX(2);opacity:0}}
+`;

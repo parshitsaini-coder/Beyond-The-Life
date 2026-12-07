@@ -1,5 +1,9 @@
 "use client";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { AnimatePresence, useReducedMotion } from "framer-motion";
+import { useAnimOff } from "@/lib/animPrefs";
+import LoginWarp from "./LoginWarp";
+import { WARP_CSS } from "./effectsCss";
 import { useRouter } from "next/navigation";
 import { useAuth, signInWithGoogle, signOutUser } from "@/lib/AuthContext";
 
@@ -16,16 +20,30 @@ export function AuthCTA({ id }) {
   const [state, setState] = useState("idle");
   const [error, setError] = useState("");
   const busy = useRef(false);
+  const attempt = useRef(0);
+  const timer = useRef(null);
+  const [warp, setWarp] = useState(null);
+  const reduced = useReducedMotion();
+  const off = useAnimOff("all");
+  const still = reduced || off;
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const cancel = () => { attempt.current++; busy.current = false; setWarp(null); setState("idle"); };
 
-  const signIn = async () => {
+  const signIn = async (event) => {
     if (busy.current) return;
     busy.current = true; setError(""); setState("loading");
+    const id = ++attempt.current;
+    const box = event.currentTarget.getBoundingClientRect();
+    const host = event.currentTarget.closest(".btl-landing");
+    if (!still && host) setWarp({ host, origin: { x: box.left + box.width / 2, y: box.top + box.height / 2 } });
+    router.prefetch("/dashboard");
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(); // called straight from the click so the popup is not blocked
       setState("success");
-      router.replace("/dashboard");
+      timer.current = setTimeout(() => router.replace("/dashboard"), still ? 0 : 1600);
     } catch (e) {
-      busy.current = false; setState("idle");
+      if (id !== attempt.current) return;
+      busy.current = false; setWarp(null); setState("idle");
       if (QUIET.includes(e?.code)) return;
       setError(window.Capacitor?.isNativePlatform?.()
         ? "Google sign-in doesn't work inside the Android app yet. Please use the website."
@@ -47,6 +65,9 @@ export function AuthCTA({ id }) {
       <button id={id} className="btn" onClick={signIn} disabled={state !== "idle"} aria-busy={state === "loading"}>
         {state === "loading" ? <><i className="spin" />Signing in…</> : state === "success" ? "✓ Signed in" : <><b className="g">G</b>Continue with Google</>}
       </button>
+      <AnimatePresence>
+        {warp && <LoginWarp {...warp} done={state === "success"} name={user?.displayName?.split(" ")[0]} onCancel={cancel} />}
+      </AnimatePresence>
       <p role="status" aria-live="polite" className={error ? "err" : ""}>{error}</p>
     </div>
   );
@@ -63,7 +84,7 @@ export default function LoginCard() {
   );
 }
 
-export const BASE_CSS = `
+export const BASE_CSS = WARP_CSS + `
 .btl-landing{position:fixed;inset:0;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#252422;color:#fffcf2;font-family:Inter,system-ui,sans-serif;line-height:1.6;scroll-behavior:smooth}
 .btl-landing *{box-sizing:border-box}
 .btl-landing h1,.btl-landing h2,.btl-landing h3{font-family:Poppins,sans-serif;line-height:1.08;letter-spacing:-.03em;margin:0 0 16px}
