@@ -1,104 +1,135 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LayoutGroup, motion } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useAuth } from "@/lib/AuthContext";
-import { LANDING_CSS, T } from "./tokens";
-import { BTLLogo, Bullseye, GoogleG } from "./icons";
-import { useIsNativeOrStandalone, useStatic } from "./useLanding";
-import LoginCard from "./LoginCard";
-import Hero from "./Hero";
-import Features from "./Features";
-import Footer from "./Footer";
+import { useAnimOff } from "@/lib/animPrefs";
+import LoginCard, { AuthCTA, BASE_CSS } from "./LoginCard";
+import { Splash, Sky, Marquee, Scene } from "./Effects";
+import { FX_CSS } from "./effectsCss";
 
-const LINKS = [["features", "Features"], ["login", "Login"]];
+const FEATURES = [
+  ["Goals", "#ffb340", "Daily goals with subtasks and a streak for each one.", ["Swipe to complete", "Life goals and life rules", "Ribbon celebration at 100%"]],
+  ["Daily works", "#ff7a7a", "Plan the day and keep time.", ["Time table and calendar", "Analog clock with alarm", "Focus timer"]],
+  ["Water", "#4dd0ff", "Watch your bottle fill as you drink.", ["Reminders", "Hydration score", "Gold glow at 100%"]],
+  ["Money", "#3ddc97", "See what you earn and where it goes.", ["Quick earn and spend", "Budgets, bills, savings goals", "Receipt photos"]],
+  ["Fitness", "#ff8a3d", "Follow a guided full-screen workout.", ["Exercise, yoga, pranayama", "Get-ready countdown", "Rest between moves"]],
+  ["Life story", "#c58bff", "A private diary that is yours.", ["Password lock", "10 page themes", "Select text to format"]],
+  ["Analytics", "#5eead4", "One Life Score and the trends behind it.", ["Heatmap and streak records", "Mood and money charts", "PDF report"]],
+  ["Friends", "#ff7ad9", "Invite a friend and go head to head.", ["VS clash", "Split-screen dashboards", "Live chat"]],
+];
 
-export default function LandingPage({ loginOnly = false }) {
-  const { user, loading } = useAuth();
+const CSS = `
+.btl-landing .wrap{max-width:1120px;margin:auto;padding:0 20px}
+.btl-landing nav{position:sticky;top:0;z-index:5;background:#252422;padding-top:env(safe-area-inset-top)}
+.btl-landing nav .wrap{display:flex;justify-content:space-between;align-items:center;min-height:68px}
+.btl-landing a{color:inherit;display:inline-flex;align-items:center;min-height:44px;margin-left:20px;text-decoration:none}
+.btl-landing .bar{height:2px;background:#fca311;transform-origin:left}
+.btl-landing .hero{min-height:calc(100% - 70px);display:grid;grid-template-columns:1.2fr 1fr;gap:32px;align-items:center;padding-block:48px}
+.btl-landing h1{font-size:clamp(44px,7.5vw,100px)}
+.btl-landing h1 em{font-family:'Playfair Display',serif;color:#fca311}
+.btl-landing .target{width:100%;max-width:440px;margin:auto}
+.btl-landing .arrow{animation:hit 6s cubic-bezier(.22,1,.36,1) infinite}
+@keyframes hit{0%{transform:translate(-150px,150px);opacity:0}8%{opacity:1}22%,90%{transform:none;opacity:1}100%{opacity:0}}
+.btl-landing section{scroll-margin-top:72px}
+.btl-landing .light{background:#fffcf2;color:#252422;padding:96px 0;border-radius:48px 48px 0 0}
+.btl-landing h2{font-size:clamp(30px,4.5vw,56px)}
+.btl-landing .feat{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:40px 0;border-top:6px solid}
+.btl-landing .gifs{display:flex;gap:12px;grid-column:1/-1}
+.btl-landing .gifs img{width:33%;aspect-ratio:1;object-fit:contain;border-radius:20px}
+.btl-landing #login{padding:112px 20px;background:radial-gradient(circle,rgba(252,163,17,.22),transparent 65%)}
+.btl-landing footer{text-align:center;padding:32px 20px 120px}
+@media(max-width:820px){.btl-landing .hero,.btl-landing .feat{grid-template-columns:1fr}.btl-landing nav .hide{display:none}}
+`;
+
+export default function LandingPage() {
+  const ref = useRef(null);
   const router = useRouter();
-  const root = useRef(null);
-  const native = useIsNativeOrStandalone();
-  const still = useStatic();
-  const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [active, setActive] = useState("top");
-
-  useEffect(() => { if ((native || loginOnly) && !loading && user) router.replace("/dashboard"); }, [native, loginOnly, loading, user, router]);
+  const { user, loading } = useAuth();
+  const reduced = useReducedMotion();
+  const off = useAnimOff("all");
+  const still = reduced || off;
+  const [app, setApp] = useState(null);
+  const { scrollYProgress } = useScroll({ container: ref });
+  const { scrollY } = useScroll({ container: ref });
+  const drift = useTransform(scrollY, [0, 700], [0, 140]);
+  const turn = useTransform(scrollY, [0, 700], [0, 25]);
 
   useEffect(() => {
-    const el = root.current; if (!el) return;
-    const f = () => {
-      setScrolled(el.scrollTop > 40);
-      setProgress(el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight));
-      const l = document.getElementById("login");
-      setActive(l && l.offsetTop - el.scrollTop < el.clientHeight * 0.5 ? "login" : "features");
-    };
-    el.addEventListener("scroll", f, { passive: true }); f();
-    return () => el.removeEventListener("scroll", f);
+    setApp(Boolean(window.matchMedia("(display-mode: standalone)").matches || window.Capacitor?.isNativePlatform?.()));
   }, []);
+  useEffect(() => { if (app && !loading && user) router.replace("/dashboard"); }, [app, loading, user, router]);
 
-  const scrollTo = (id, focus) => {
-    const t = document.getElementById(id);
-    root.current?.scrollTo({ top: id === "top" ? 0 : t?.offsetTop ?? 0, behavior: still ? "auto" : "smooth" });
-    if (focus) setTimeout(() => document.getElementById("btl-google-btn")?.focus({ preventScroll: true }), still ? 0 : 700);
+  const toLogin = (e) => {
+    e.preventDefault();
+    document.getElementById("login")?.scrollIntoView();
+    document.getElementById("google-login")?.focus({ preventScroll: true });
   };
 
-  const cta = loading ? <div aria-hidden style={{ width: 230, height: 48, borderRadius: 999, background: "rgba(255,252,242,.12)" }} />
-    : user ? <button className="btn btn-primary" onClick={() => router.push("/dashboard")}>Open Dashboard →</button>
-    : <button className="btn btn-primary" onClick={() => scrollTo("login", true)}><GoogleG /> Continue with Google</button>;
-
-  // Installed app / native shell: compact login only
-  if (loginOnly || native) {
-    return (
-      <div ref={root} className="btl-landing" data-no-contrast style={{ display: "grid", placeItems: "center", padding: 24, background: "var(--bg-hero)" }}>
-        <style>{LANDING_CSS}</style>
-        <main><LoginCard compact /></main>
-      </div>
-    );
-  }
-
   return (
-    <div ref={root} className="btl-landing" data-no-contrast>
-      <style>{LANDING_CSS}</style>
-      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); scrollTo("features"); }}>Skip to content</a>
-      <header style={{ position: "sticky", top: 0, zIndex: 20, height: 0 }}>
-        <nav aria-label="Main" style={{ position: "absolute", left: "50%", top: scrolled ? 10 : 18, transform: "translateX(-50%)", width: "min(960px, calc(100% - 24px))",
-          display: "flex", alignItems: "center", justifyContent: "space-between", padding: scrolled ? "6px 10px 6px 14px" : "10px 14px", borderRadius: 999, color: T.cream,
-          background: "linear-gradient(160deg,rgba(37,36,34,.82),rgba(22,21,15,.7))",
-          boxShadow: scrolled ? "inset 0 0 0 1px rgba(252,163,17,.35), 0 12px 40px rgba(0,0,0,.4)" : "inset 0 0 0 1px rgba(255,252,242,.16)",
-          transition: "all .4s cubic-bezier(.22,1,.36,1)" }}>
-          <button className="bar-btn" onClick={() => scrollTo("top")} aria-label="Beyond The Life — top" style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 800, fontFamily: "Poppins,sans-serif" }}>
-            <BTLLogo size={30} /> BTL
-          </button>
-          <LayoutGroup>
-            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              {LINKS.map(([id, l]) => (
-                <button key={id} className="bar-btn" onClick={() => scrollTo(id, id === "login")} style={{ position: "relative", fontSize: 14, fontWeight: 600 }}>
-                  {l}{active === id && <motion.span layoutId="nav-underline" style={{ position: "absolute", left: 14, right: 14, bottom: 6, height: 2, borderRadius: 2, background: T.amber }} />}
-                </button>
-              ))}
-              {!loading && (user
-                ? <button className="btn btn-primary" style={{ minHeight: 40, padding: "0 16px", marginLeft: 6 }} onClick={() => router.push("/dashboard")}>Open Dashboard →</button>
-                : <button className="btn btn-primary" style={{ minHeight: 40, padding: "0 16px", marginLeft: 6 }} onClick={() => scrollTo("login", true)}>Get started</button>)}
+    <div ref={ref} className="btl-landing" data-no-contrast>
+      <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS }} />
+      {app ? <main style={{ padding: "15vh 20px" }}><LoginCard /></main> : <>
+        <Splash still={still} />
+        <nav aria-label="Main">
+          <div className="wrap">
+            <strong>BTL</strong>
+            <div>
+              <a className="hide" href="#features">Features</a>
+              {user ? <a href="/dashboard">Open dashboard</a> : <a href="#login" onClick={toLogin}>Login</a>}
             </div>
-          </LayoutGroup>
-          <div aria-hidden style={{ position: "absolute", left: 24, right: 24, bottom: -4, height: 2, borderRadius: 2, background: "rgba(252,163,17,.2)" }}>
-            <div style={{ height: "100%", width: `${progress * 100}%`, background: T.amber, borderRadius: 2 }} />
           </div>
+          <motion.div className="bar" style={{ scaleX: scrollYProgress }} />
         </nav>
-      </header>
-
-      <main id="main">
-        <Hero cta={cta} onExplore={() => scrollTo("features")} />
-        <Features />
-        <section id="login" aria-label="Login" style={{ position: "relative", overflow: "hidden", background: "var(--bg-hero)", padding: "120px 24px", display: "grid", placeItems: "center", minHeight: "100svh" }}>
-          <div aria-hidden style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", opacity: 0.35 }}><Bullseye size={900} still={still} /></div>
-          <div style={{ position: "relative", display: "grid", gap: 40, justifyItems: "center", gridTemplateColumns: "minmax(0,1fr)", width: "100%" }}>
-            <LoginCard />
-          </div>
-        </section>
-      </main>
-      <Footer onTop={() => scrollTo("top")} />
+        <main>
+          <header className="wrap hero" style={{ isolation: "isolate" }}>
+            <Sky />
+            <motion.div initial={{ y: 24 }} animate={{ y: 0 }} transition={{ duration: still ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}>
+              <h1 aria-label="Live the life beyond the list.">
+                {"Live the life beyond the list.".split(" ").map((w, i) => (
+                  <motion.span key={w + i} aria-hidden="true" className="word" initial={{ y: 60, rotate: 6 }} animate={{ y: 0, rotate: 0 }}
+                    transition={still ? { duration: 0 } : { type: "spring", stiffness: 140, damping: 14, delay: i * 0.09 }}>
+                    {w === "beyond" ? <em>{w}</em> : w}
+                  </motion.span>
+                ))}
+              </h1>
+              <p>Goals, habits, water, money, fitness and your life story in one dashboard that syncs across devices.</p>
+              <AuthCTA />
+              <a href="#features" style={{ marginLeft: 0 }}>Explore features ↓</a>
+            </motion.div>
+            <motion.svg style={still ? undefined : { y: drift, rotate: turn }} className="target" viewBox="0 0 400 400" aria-hidden="true">
+              {[180, 135, 90, 45].map((r, i) => <circle key={r} cx="200" cy="200" r={r} fill={i === 3 ? "#fca311" : "none"} stroke={i % 2 ? "#98c1d9" : "#fffcf2"} strokeWidth="10" />)}
+              <g className={still ? undefined : "arrow"}>
+                <path d="M80 320L190 210" stroke="#fffcf2" strokeWidth="9" />
+                <path d="M204 196L194 234L166 206Z" fill="#fca311" />
+                <path d="M80 320h-30M80 320v30M100 300H70M100 300v30" stroke="#98c1d9" strokeWidth="7" />
+              </g>
+            </motion.svg>
+          </header>
+          <Marquee items={FEATURES} />
+          <section id="features" className="light">
+            <div className="wrap">
+              <h2>Eight parts of your day, one place.</h2>
+              {FEATURES.map(([name, color, line, points]) => (
+                <motion.article key={name} className="feat" style={{ borderColor: color }}
+                  initial={still ? false : { y: 40 }} whileInView={{ y: 0 }} viewport={{ once: true }}
+                  transition={{ type: "spring", stiffness: 160, damping: 22 }}>
+                  <div><h3 style={{ fontSize: 32 }}>{name}</h3><p>{line}</p></div>
+                  <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul>
+                  <Scene name={name} color={color} still={still} />
+                  {name === "Fitness" && <div className="gifs">
+                    {[["fitness/push-up", "Push-up"], ["fitness/plank", "Plank"], ["yoga/navasana-boat-pose", "Boat pose"]].map(([f, alt]) =>
+                      <img key={f} src={`/${f}.gif`} alt={alt} loading="lazy" />)}
+                  </div>}
+                </motion.article>
+              ))}
+              <p>Use it on the web, install it as an app, or run it on Android.</p>
+            </div>
+          </section>
+          <section id="login"><LoginCard /></section>
+        </main>
+        <footer>Beyond The Life<br /><button className="link" onClick={() => ref.current.scrollTo({ top: 0 })}>Back to top</button></footer>
+      </>}
     </div>
   );
 }

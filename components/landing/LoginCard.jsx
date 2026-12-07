@@ -1,98 +1,86 @@
 "use client";
-import { useRef, useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { Check, LogOut } from "lucide-react";
 import { useAuth, signInWithGoogle, signOutUser } from "@/lib/AuthContext";
-import { BTLLogo, GoogleG } from "./icons";
-import { T } from "./tokens";
 
-const IGNORE = ["auth/popup-closed-by-user", "auth/cancelled-popup-request"];
-function friendly(e) {
-  switch (e?.code) {
-    case "auth/popup-blocked": return "Your browser blocked the sign-in pop-up. Allow pop-ups for this site and try again.";
-    case "auth/unauthorized-domain": return "This domain isn't authorised in Firebase yet.";
-    case "auth/network-request-failed": return "Network problem. Check your connection and try again.";
-    default: return "Sign-in didn't work this time. Please try again.";
-  }
-}
+const ERR = {
+  "auth/popup-blocked": "Your browser blocked the Google window. Allow pop-ups and try again.",
+  "auth/unauthorized-domain": "This domain isn't authorised in Firebase yet.",
+  "auth/network-request-failed": "No network connection. Check it and try again.",
+};
+const QUIET = ["auth/popup-closed-by-user", "auth/cancelled-popup-request"];
 
-export default function LoginCard({ compact = false, buttonRef }) {
+export function AuthCTA({ id }) {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const [state, setState] = useState("idle"); // idle | loading | success | error
-  const [msg, setMsg] = useState("");
+  const [state, setState] = useState("idle");
+  const [error, setError] = useState("");
   const busy = useRef(false);
 
-  const go = () => router.replace("/dashboard");
-  const onSignIn = async () => {
+  const signIn = async () => {
     if (busy.current) return;
-    busy.current = true; setState("loading"); setMsg("");
+    busy.current = true; setError(""); setState("loading");
     try {
       await signInWithGoogle();
       setState("success");
-      setTimeout(go, 700);
+      router.replace("/dashboard");
     } catch (e) {
-      busy.current = false;
-      if (IGNORE.includes(e?.code)) { setState("idle"); return; }
-      setMsg(friendly(e)); setState("error");
+      busy.current = false; setState("idle");
+      if (QUIET.includes(e?.code)) return;
+      setError(window.Capacitor?.isNativePlatform?.()
+        ? "Google sign-in doesn't work inside the Android app yet. Please use the website."
+        : ERR[e?.code] || "Sign-in failed. Please try again.");
     }
   };
 
-  const glass = {
-    background: "linear-gradient(160deg,rgba(255,252,242,.14),rgba(255,252,242,.05))",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,252,242,.18), 0 30px 70px rgba(0,0,0,.45)",
-  };
-
+  if (loading) return <button className="btn" disabled>Checking your account…</button>;
+  if (user && state === "idle") return (
+    <div className="row">
+      <button id={id} className="btn" onClick={() => router.push("/dashboard")}>Open dashboard</button>
+      <button className="link" onClick={() => signOutUser().catch(() => setError("Sign out failed."))}>
+        Sign out {user.displayName?.split(" ")[0]}
+      </button>
+    </div>
+  );
   return (
-    <div data-no-contrast style={{ width: "100%", maxWidth: 400, borderRadius: 28, padding: compact ? 28 : 36, textAlign: "center", color: T.cream, ...glass }}>
-      <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><BTLLogo size={56} /></div>
-      <h2 style={{ fontSize: 28, lineHeight: 1.1 }}>Welcome back to <span className="serif hl">your life.</span></h2>
-      <p style={{ color: "rgba(255,252,242,.72)", fontSize: 14, margin: "10px 0 24px" }}>Sign in to sync your goals, habits and story everywhere.</p>
-
-      {loading ? (
-        <div aria-hidden style={{ height: 48, borderRadius: 999, background: "rgba(255,252,242,.12)" }} />
-      ) : user ? (
-        <div>
-          <button className="btn btn-primary" style={{ width: "100%" }} onClick={go}>Open Dashboard →</button>
-          <div style={{ marginTop: 14, fontSize: 13, color: "rgba(255,252,242,.72)", display: "flex", gap: 10, justifyContent: "center", alignItems: "center" }}>
-            {user.photoURL && <img src={user.photoURL} alt="" width="24" height="24" referrerPolicy="no-referrer" style={{ borderRadius: "50%" }} />}
-            {(user.displayName || "").split(" ")[0] || "Signed in"}
-            <button className="bar-btn" onClick={signOutUser} aria-label="Sign out" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}><LogOut size={14} /> Sign out</button>
-          </div>
-        </div>
-      ) : (
-        <motion.button
-          ref={buttonRef} id="btl-google-btn" className="btn btn-primary" style={{ width: "100%", background: "#fffcf2", color: "#252422", position: "relative", overflow: "hidden" }}
-          disabled={state === "loading" || state === "success"} onClick={onSignIn} whileTap={{ scale: 0.96 }}
-          animate={state === "error" ? { x: [0, -8, 8, -6, 6, 0] } : { x: 0 }} transition={{ duration: 0.4 }}
-        >
-          {state === "loading" ? <span aria-hidden style={{ width: 18, height: 18, borderRadius: "50%", border: "2.5px solid #25242233", borderTopColor: T.amber, animation: "btl-spin .7s linear infinite" }} />
-            : state === "success" ? <Check size={18} color="#1b9e5f" /> : <GoogleG />}
-          {state === "loading" ? "Signing in…" : state === "success" ? "Welcome!" : "Continue with Google"}
-        </motion.button>
-      )}
-
-      <div role="status" aria-live="polite">
-        <AnimatePresence>
-          {state === "error" && msg && (
-            <motion.p initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-              style={{ margin: "12px 0 0", fontSize: 13, color: "#ffb4a6", overflow: "hidden" }}>{msg}</motion.p>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {!user && (
-        <>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "22px 0 12px", color: "rgba(255,252,242,.55)", fontSize: 12 }}>
-            <span style={{ flex: 1, height: 1, background: "rgba(255,252,242,.18)" }} />or<span style={{ flex: 1, height: 1, background: "rgba(255,252,242,.18)" }} />
-          </div>
-          <div className="mono" style={{ fontSize: 12, color: "rgba(255,252,242,.6)" }}>More sign-in options coming soon</div>
-        </>
-      )}
-      <p style={{ margin: "18px 0 0", fontSize: 11.5, lineHeight: 1.5, color: "rgba(255,252,242,.6)" }}>
-        We only use your Google name, email and photo to create your private dashboard.
-      </p>
+    <div>
+      <button id={id} className="btn" onClick={signIn} disabled={state !== "idle"} aria-busy={state === "loading"}>
+        {state === "loading" ? <><i className="spin" />Signing in…</> : state === "success" ? "✓ Signed in" : <><b className="g">G</b>Continue with Google</>}
+      </button>
+      <p role="status" aria-live="polite" className={error ? "err" : ""}>{error}</p>
     </div>
   );
 }
+
+export default function LoginCard() {
+  return (
+    <div className="card login">
+      <h2>Welcome back to your life.</h2>
+      <AuthCTA id="google-login" />
+      <small>More sign-in options coming soon.</small>
+      <small>We only use your Google name, email and photo to create your private dashboard.</small>
+    </div>
+  );
+}
+
+export const BASE_CSS = `
+.btl-landing{position:fixed;inset:0;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#252422;color:#fffcf2;font-family:Inter,system-ui,sans-serif;line-height:1.6;scroll-behavior:smooth}
+.btl-landing *{box-sizing:border-box}
+.btl-landing h1,.btl-landing h2,.btl-landing h3{font-family:Poppins,sans-serif;line-height:1.08;letter-spacing:-.03em;margin:0 0 16px}
+.btl-landing .btn{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 24px;border:0;border-radius:999px;background:#fca311;color:#252422;font:700 16px Poppins,sans-serif;cursor:pointer;transition:transform .2s}
+.btl-landing .btn:hover{transform:translateY(-2px)}.btl-landing .btn:active{transform:scale(.97)}
+.btl-landing .btn:disabled{opacity:.7;cursor:wait}
+.btl-landing :focus-visible{outline:3px solid #fca311;outline-offset:3px}
+.btl-landing .link{min-height:44px;background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.btl-landing .row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.btl-landing .g{font-size:20px}
+.btl-landing .spin{width:16px;height:16px;border:2px solid #252422;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.btl-landing .err{color:#ffc2b8;animation:shake .35s}
+.btl-landing .card{border-radius:28px;padding:32px;background:linear-gradient(150deg,rgba(255,252,242,.14),rgba(255,252,242,.05));box-shadow:inset 0 1px 0 rgba(255,252,242,.35),0 20px 50px rgba(0,0,0,.3)}
+.btl-landing .login{max-width:420px;margin:auto;text-align:center}
+.btl-landing .login .row{justify-content:center}
+.btl-landing small{display:block;margin-top:12px;color:#d9d4c7}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){.btl-landing,.btl-landing *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+`;

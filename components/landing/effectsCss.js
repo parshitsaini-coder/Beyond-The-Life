@@ -1,0 +1,48 @@
+const S = ".btl-landing";
+export const FX_CSS = `
+${S} .splash{position:fixed;inset:0;z-index:20;border:0;background:#252422;color:#fffcf2;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;font:800 28px Poppins,sans-serif}
+${S} main>header{position:relative}
+${S} .sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+${S} .aurora{position:absolute;width:70%;aspect-ratio:1;left:-10%;top:-20%;background:radial-gradient(circle,#fca31155,transparent 65%);animation:drift 12s ease-in-out infinite alternate}
+${S} .aurora.two{left:45%;top:30%;background:radial-gradient(circle,#98c1d955,transparent 65%);animation-delay:-6s}
+${S} .sky b{position:absolute;bottom:0;width:4px;height:4px;border-radius:50%;background:#fca311;animation:rise linear infinite}
+${S} .word{display:inline-block;margin-right:.22em}
+${S} .marquee{overflow:hidden;padding:20px 0;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+${S} .track{display:flex;width:max-content;animation:slide 28s linear infinite;margin:8px 0}
+${S} .rev{animation-direction:reverse}${S} .marquee:hover .track{animation-play-state:paused}
+${S} .track span{border:2px solid;border-radius:999px;padding:8px 24px;margin-right:16px;white-space:nowrap}
+${S} .scene{grid-column:1/-1;min-height:220px;border-radius:28px;background:linear-gradient(145deg,#403d39,#252422);color:#fffcf2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;overflow:hidden}
+${S} .paused *{animation-play-state:paused!important}
+${S} .task{width:min(280px,100%);display:flex;gap:12px;align-items:center}
+${S} .task i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:#252422;font-style:normal}
+${S} .clock{width:150px;height:150px;border:6px solid #fffcf2;border-radius:50%;position:relative}
+${S} .hand{position:absolute;left:67px;bottom:69px;width:5px;height:58px;transform-origin:bottom;animation:spin 4s linear infinite}
+${S} .hand.slow{height:40px;background:#fffcf2;animation-duration:48s}
+${S} .bottle{width:100px;height:180px;border:4px solid #fffcf2;border-radius:30px;position:relative;overflow:hidden}
+${S} .wave{position:absolute;width:240px;height:240px;left:-72px;top:70px;border-radius:42%;background:#4dd0ffaa;animation:spin 6s linear infinite}
+${S} .w2{top:80px;animation-duration:9s}
+${S} .bottle b{position:absolute;bottom:0;width:8px;height:8px;border-radius:50%;background:#fffcf2;animation:bubble 3s ease-in infinite}
+${S} .coin{animation:flip 2.5s linear infinite;transform-box:fill-box;transform-origin:center}
+${S} .count{animation:count 10s linear infinite}
+${S} .type{margin:0;white-space:nowrap;font:italic 20px 'Playfair Display',serif;animation:type 1.2s steps(22) both}
+${S} .heat{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;width:min(320px,100%)}
+${S} .heat i{aspect-ratio:1;border-radius:4px;animation:wave 2.4s ease-in-out infinite alternate}
+${S} .vs{display:flex;gap:24px;align-items:center}
+${S} .vs span{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;color:#252422;font-weight:800}
+${S} .vs span:nth-child(2){color:#fca311;font-size:36px}
+${S} #login{position:relative;overflow:hidden}
+${S} #login::before{content:"";position:absolute;width:700px;height:700px;left:calc(50% - 350px);top:calc(50% - 350px);border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 55px,#fffcf21a 56px 60px);animation:breathe 5s ease-in-out infinite alternate;pointer-events:none}
+${S} #login .card{position:relative}
+${S} .btn{position:relative;overflow:hidden}
+${S} .btn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#fff8 50%,transparent 65%);transform:translateX(-100%)}
+${S} .btn:hover::after{transform:translateX(100%);transition:transform .7s}
+@keyframes drift{to{transform:translate(18%,14%) scale(1.2)}}
+@keyframes rise{from{transform:none;opacity:0}20%{opacity:.8}to{transform:translateY(-80vh);opacity:0}}
+@keyframes slide{to{transform:translateX(-50%)}}
+@keyframes bubble{to{transform:translateY(-110px);opacity:0}}
+@keyframes flip{to{transform:rotateY(360deg)}}
+@keyframes count{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
+@keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes wave{from{opacity:.15;transform:scale(.7)}to{opacity:1;transform:none}}
+@keyframes breathe{to{transform:scale(1.15)}}
+`;
