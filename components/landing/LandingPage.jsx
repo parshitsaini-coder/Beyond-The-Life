@@ -5,10 +5,11 @@ import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion
 import { useAuth } from "@/lib/AuthContext";
 import { useAnimOff } from "@/lib/animPrefs";
 import LoginCard, { AuthCTA, BASE_CSS } from "./LoginCard";
-import { Splash, Sky, Marquee, Scene } from "./Effects";
+import { Splash, Sky, Marquee } from "./Effects";
 import FxCard from "./FxCard";
+import FeatureShot from "./FeatureShot";
 import LoginSection from "./LoginSection";
-import { FX_CSS, CARD_CSS } from "./effectsCss";
+import { FX_CSS, CARD_CSS, ROW_CSS } from "./effectsCss";
 
 const FEATURES = [
   ["Goals", "#ffb340", "Daily goals with subtasks and a streak for each one.", ["Swipe to complete", "Life goals and life rules", "Ribbon celebration at 100%"]],
@@ -20,6 +21,17 @@ const FEATURES = [
   ["Analytics", "#5eead4", "One Life Score and the trends behind it.", ["Heatmap and streak records", "Mood and money charts", "PDF report"]],
   ["Friends", "#ff7ad9", "Invite a friend and go head to head.", ["VS clash", "Split-screen dashboards", "Live chat"]],
 ];
+
+const ABOUT = {
+  "Goals": "Break your day into daily and extra goals, set a category and priority, and tick off subtasks. Every goal keeps its own streak, so you can see your consistency grow.",
+  "Daily works": "Lay out your time table and mark each day on the calendar. Set an alarm on the analog clock, or start a focus timer for study, deep work or screen time.",
+  "Water": "An animated bottle fills as you log each glass. Reminders nudge you through the day and a hydration score shows how you are doing.",
+  "Money": "Add what you earn or spend in a few taps. A category chart, heat calendar, budgets, savings goals and bills show where your money goes.",
+  "Fitness": "Pick exercise, yoga or pranayama and follow the full-screen player. It counts you in, times each move and gives you a rest in between.",
+  "Life story": "Write your diary behind a password. Choose from 10 page themes and select any text to format it.",
+  "Analytics": "Your Life Score, heatmap, weekday performance, streak records and mood chart sit together. Export a PDF report when you want to keep a copy.",
+  "Friends": "Invite a friend by email, watch the VS clash, compare dashboards side by side and chat live.",
+};
 
 const CSS = `
 .btl-landing .wrap{max-width:1120px;margin:auto;padding:0 20px}
@@ -70,7 +82,7 @@ export default function LandingPage() {
 
   return (
     <div ref={ref} className="btl-landing" data-no-contrast>
-      <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS + CARD_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS + CARD_CSS + ROW_CSS }} />
       {app ? <main style={{ padding: "15vh 20px" }}><LoginCard /></main> : <>
         <Splash still={still} />
         <nav aria-label="Main">
@@ -115,13 +127,17 @@ export default function LandingPage() {
               <div className="grid">
               {FEATURES.map(([name, color, line, points], index) => (
                 <FxCard key={name} color={color} still={still} index={index}>
-                  <div><h3>{name}</h3><p>{line}</p></div>
-                  <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul>
-                  <Scene name={name} color={color} still={still} />
-                  {name === "Fitness" && <div className="gifs">
-                    {[["fitness/push-up", "Push-up"], ["fitness/plank", "Plank"], ["yoga/navasana-boat-pose", "Boat pose"]].map(([f, alt]) =>
-                      <img key={f} src={`/${f}.gif`} alt={alt} loading="lazy" />)}
-                  </div>}
+                  <FeatureShot name={name} color={color} still={still} />
+                  <div className="info">
+                    <h3>{name}</h3>
+                    <p>{line}</p>
+                    <p className="about">{ABOUT[name]}</p>
+                    <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul>
+                    {name === "Fitness" && <div className="gifs">
+                      {[["fitness/push-up", "Push-up"], ["fitness/plank", "Plank"], ["yoga/navasana-boat-pose", "Boat pose"]].map(([f, alt]) =>
+                        <img key={f} src={`/${f}.gif`} alt={alt} loading="lazy" />)}
+                    </div>}
+                  </div>
                 </FxCard>
               ))}
               </div>

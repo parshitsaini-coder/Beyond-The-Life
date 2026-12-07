@@ -12,7 +12,7 @@ export default function FxCard({ color, still, index, children }) {
     if (still || !window.matchMedia("(pointer:fine)").matches) return;
     let dead = false;
     import("vanilla-tilt").then(({ default: Tilt }) => {
-      if (!dead) Tilt.init(el, { max: 9, scale: 1.025, speed: 700, glare: true, "max-glare": 0.18 });
+      if (!dead) Tilt.init(el, { max: 3, scale: 1.01, speed: 700, glare: true, "max-glare": 0.18 });
     });
     return () => { dead = true; el.vanillaTilt?.destroy(); };
   }, [still]);

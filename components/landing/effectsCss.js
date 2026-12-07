@@ -84,3 +84,22 @@ export const WARP_CSS = `
 .btl-landing .sky{left:calc(50% - 50vw);right:auto;width:100vw;mask-image:linear-gradient(transparent,#000 18%,#000 65%,transparent)}
 @keyframes streak{from{transform:rotate(var(--a)) translateX(60px) scaleX(.1);opacity:0}30%{opacity:1}to{transform:rotate(var(--a)) translateX(75vmax) scaleX(2);opacity:0}}
 `;
+
+export const ROW_CSS = `
+.btl-landing .grid{grid-template-columns:minmax(0,1fr);gap:40px}
+.btl-landing .fx-in{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px;align-items:center;padding:24px}
+.btl-landing .fx-wrap:nth-child(even) .shot{order:2}
+.btl-landing .shot{margin:0;min-width:0;border-radius:18px;overflow:hidden;background:#16150f;box-shadow:0 0 0 1px #fffcf226,0 20px 40px #0008}
+.btl-landing .shot-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;background:#35332f;font-size:12px}
+.btl-landing .shot-bar i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.btl-landing .shot-bar i:nth-child(2){opacity:.6}.btl-landing .shot-bar i:nth-child(3){opacity:.3}
+.btl-landing .shot-bar span{margin-left:8px}
+.btl-landing .shot img{display:block;width:100%;height:auto}
+.btl-landing .shot-body{display:grid;grid-template-columns:44px minmax(0,1fr)}
+.btl-landing .shot-side{display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:16px;background:#252422}
+.btl-landing .shot-side b{width:20px;height:20px;border-radius:7px;background:#fffcf22b}
+.btl-landing .shot .scene{min-height:260px;border-radius:0}
+.btl-landing .info h3{font-size:30px}
+.btl-landing .info .about{color:#d9d4c7;margin-top:10px}
+@media(max-width:820px){.btl-landing .fx-in{grid-template-columns:minmax(0,1fr);gap:18px;padding:16px}.btl-landing .fx-wrap:nth-child(even) .shot{order:0}}
+`;
