@@ -294,7 +294,7 @@ function RailButton({ item, active, badge, onSelect, danger, mouseY, reduce, ind
           position: "relative", width: 44, height: 44, borderRadius: 14, border: "none", padding: 0,
           display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
           background: "transparent", outline: "none",
-          color: danger ? "#ff9d94" : "rgba(255,255,255,0.74)",
+          color: danger ? "#ff9d94" : "var(--sb-fg, rgba(255,255,255,0.74))",
         }}
       >
         {/* active glass tile — shared layout, glides between items */}
@@ -485,7 +485,34 @@ function LogoutConfirm({ open, onCancel, onConfirm, reduce }) {
   );
 }
 
-export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
+/* Theme tone — the rail follows the dashboard theme (Setting → Theme).
+   `themeBg` / `themeText` come from BTLDashboard's dashTheme. Dark themes keep the
+   frosted-dark glass; light themes (Sunset, Liquid Glass, Ocean...) get a light
+   tinted glass with dark icons so they never look like a grey slab. */
+function sbLum(hex) {
+  if (typeof hex !== "string" || !/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function sbToneVars(themeBg, themeText) {
+  const lum = sbLum(themeBg);
+  if (lum === null) return {}; // no theme info -> original dark look
+  const dark = lum < 0.5;
+  const fg = /^#[0-9a-fA-F]{6}$/.test(themeText || "") ? themeText : (dark ? "#ffffff" : "#2a2418");
+  return {
+    "--sb-tint": themeBg,
+    "--sb-fg": `color-mix(in srgb, ${fg} 82%, transparent)`,
+    "--sb-rgb": dark ? "255,255,255" : "40,32,20",
+    "--sb-body": dark ? `color-mix(in srgb, ${themeBg} 62%, rgba(10,10,16,0.55))` : `color-mix(in srgb, ${themeBg} 72%, rgba(255,255,255,0.55))`,
+    "--sb-hi": dark ? "0.13" : "0.55",
+    "--sb-shadow": dark ? "0 22px 50px rgba(0,0,0,0.55)" : "0 14px 34px rgba(60,40,10,0.18)",
+    "--sb-aurora": dark ? "0.5" : "0.22",
+    "--sb-mote": dark ? "#fff" : "#b8860b",
+  };
+}
+
+export default function DesktopSidebar({ active, onSelect, friendBadge = 0, themeBg, themeText }) {
+  const toneVars = sbToneVars(themeBg, themeText);
   const osReduce = !!useReducedMotion();
   const animOff = useAnimOff("sidebar"); // Setting → Animations
   const reduce = osReduce || animOff;
@@ -502,7 +529,7 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
 
   return (
     <LayoutGroup id="btl-sidebar">
-      <div className="btl-desktop-sidebar" style={{ position: "relative", flexShrink: 0, width: 64, marginRight: 12, display: "flex" }}>
+      <div className="btl-desktop-sidebar" style={{ position: "relative", flexShrink: 0, width: 64, marginRight: 12, display: "flex", ...toneVars }}>
         {/* ambient halo that takes the active item's colour */}
         <motion.div
           aria-hidden
@@ -544,7 +571,7 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
           <motion.span
             aria-hidden
             variants={{ hidden: { scaleX: 0, opacity: 0 }, show: { scaleX: 1, opacity: 1 } }}
-            style={{ width: 26, height: 1, margin: "8px 0", background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)" }}
+            style={{ width: 26, height: 1, margin: "8px 0", background: "linear-gradient(90deg, transparent, rgba(var(--sb-rgb,255,255,255),0.45), transparent)" }}
           />
 
           {more.map((it, i) => (
@@ -577,12 +604,12 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
           .btl-sb-glass {
             position: absolute; inset: 0; z-index: 0; border-radius: 24px; overflow: hidden;
             background:
-              linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.04) 40%, rgba(255,255,255,0.07) 100%),
-              rgba(16,16,22,0.62);
+              linear-gradient(180deg, rgba(255,255,255,var(--sb-hi,0.13)) 0%, rgba(255,255,255,0.04) 40%, rgba(255,255,255,0.07) 100%),
+              var(--sb-body, rgba(16,16,22,0.62));
             -webkit-backdrop-filter: blur(22px) saturate(180%);
             backdrop-filter: blur(22px) saturate(180%);
             box-shadow:
-              0 22px 50px rgba(0,0,0,0.55),
+              var(--sb-shadow, 0 22px 50px rgba(0,0,0,0.55)),
               0 0 30px rgba(255,180,80,0.10),
               inset 0 1px 0 rgba(255,255,255,0.45),
               inset 0 -1px 0 rgba(255,255,255,0.08),
@@ -592,7 +619,7 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
             position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
             background: linear-gradient(115deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 70%, rgba(255,255,255,0.07) 100%);
           }
-          .btl-sb-aurora { position: absolute; width: 120px; height: 120px; border-radius: 50%; filter: blur(28px); opacity: .5; }
+          .btl-sb-aurora { position: absolute; width: 120px; height: 120px; border-radius: 50%; filter: blur(28px); opacity: var(--sb-aurora, .5); }
           .btl-sb-aurora.a1 { left: -50px; top: -20px; background: radial-gradient(circle, #ffb340, transparent 70%); animation: btl-sb-drift1 11s ease-in-out infinite; }
           .btl-sb-aurora.a2 { right: -60px; bottom: 10%; background: radial-gradient(circle, #4dd0ff, transparent 70%); animation: btl-sb-drift2 13s ease-in-out infinite; }
           @keyframes btl-sb-drift1 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(30px, 380px); } }
@@ -605,7 +632,7 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
           }
           @keyframes btl-sb-sweep { 0% { top: -100px; opacity: 0; } 10% { opacity: 1; } 55% { top: 110%; opacity: 1; } 100% { top: 110%; opacity: 0; } }
 
-          .btl-sb-mote { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: 0; bottom: -6px; box-shadow: 0 0 6px 1px rgba(255,255,255,.8); animation: btl-sb-rise 9s linear infinite; }
+          .btl-sb-mote { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--sb-mote, #fff); opacity: 0; bottom: -6px; box-shadow: 0 0 6px 1px rgba(255,255,255,.8); animation: btl-sb-rise 9s linear infinite; }
           .btl-sb-mote.m0 { left: 18%; animation-delay: 0s; }
           .btl-sb-mote.m1 { left: 72%; animation-delay: 1.8s; animation-duration: 11s; }
           .btl-sb-mote.m2 { left: 45%; animation-delay: 3.5s; animation-duration: 8s; }

@@ -17009,7 +17009,7 @@ function BTLDashboardInner() {
 
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex" }}>
       {showSidebar && (
-        <DesktopSidebar active={sidebarActive} onSelect={handleSidebarSelect} friendBadge={incomingFriendReqCount} />
+        <DesktopSidebar active={sidebarActive} onSelect={handleSidebarSelect} friendBadge={incomingFriendReqCount} themeBg={dashTheme.bg} themeText={dashTheme.text} />
       )}
       <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "layout" ? (
