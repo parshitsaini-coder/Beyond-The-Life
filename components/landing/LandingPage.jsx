@@ -8,8 +8,9 @@ import LoginCard, { AuthCTA, BASE_CSS } from "./LoginCard";
 import { Splash, Sky, Marquee } from "./Effects";
 import FxCard from "./FxCard";
 import FeatureShot from "./FeatureShot";
+import { NavLinks, Footer } from "./NavFooter";
 import LoginSection from "./LoginSection";
-import { FX_CSS, CARD_CSS, ROW_CSS } from "./effectsCss";
+import { FX_CSS, CARD_CSS, ROW_CSS, NAV_CSS } from "./effectsCss";
 
 const FEATURES = [
   ["Goals", "#ffb340", "Daily goals with subtasks and a streak for each one.", ["Swipe to complete", "Life goals and life rules", "Ribbon celebration at 100%"]],
@@ -82,16 +83,13 @@ export default function LandingPage() {
 
   return (
     <div ref={ref} className="btl-landing" data-no-contrast>
-      <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS + CARD_CSS + ROW_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS + CARD_CSS + ROW_CSS + NAV_CSS }} />
       {app ? <main style={{ padding: "15vh 20px" }}><LoginCard /></main> : <>
         <Splash still={still} />
         <nav aria-label="Main">
           <div className="wrap">
             <strong>BTL</strong>
-            <div>
-              <a className="hide" href="#features">Features</a>
-              {user ? <a href="/dashboard">Open dashboard</a> : <a href="#login" onClick={toLogin}>Login</a>}
-            </div>
+            <NavLinks user={user} onLogin={toLogin} still={still} />
           </div>
           <motion.div className="bar" style={{ scaleX: scrollYProgress }} />
         </nav>
@@ -146,7 +144,7 @@ export default function LandingPage() {
           </section>
           <LoginSection still={still} />
         </main>
-        <footer>Beyond The Life<br /><button className="link" onClick={() => ref.current.scrollTo({ top: 0 })}>Back to top</button></footer>
+        <Footer progress={scrollYProgress} still={still} onTop={() => ref.current.scrollTo({ top: 0 })} />
       </>}
     </div>
   );
