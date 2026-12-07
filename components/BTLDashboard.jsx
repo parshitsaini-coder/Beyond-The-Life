@@ -6342,7 +6342,7 @@ function computeLifeScore(state, colorOverride) {
   else if (score >= 70) { label = "Solid Momentum"; emoji = "💪"; color = C.accent; }
   else if (score >= 50) { label = "Building Up"; emoji = "🌱"; color = "#4a7c59"; }
   else if (score >= 30) { label = "Finding Your Rhythm"; emoji = "🧭"; color = C.blue; }
-  else { label = "Fresh Start"; emoji = "🌙"; color = "#38bdf8"; } // sky blue: stays visible on dark + light panels
+  else { label = "Fresh Start"; emoji = "🌙"; color = "#ffffff"; } // white
   return { score, label, emoji, color: colorOverride || color };
 }
 
