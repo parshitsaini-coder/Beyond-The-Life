@@ -60,32 +60,54 @@ const ICON_HOVER = {
 };
 
 function Logo({ reduce }) {
+  /* BTL mark = the site icon (B + amber dot, same glyph as app/icon.svg) in a glass disc:
+     B draws itself in, the dot pops and pings, an amber conic ring orbits, click = spin + burst. */
   const [spin, setSpin] = useState(0);
+  const [burst, setBurst] = useState(0);
+  const draw = (delay) => (reduce ? { pathLength: 1 } : { pathLength: [0, 1], transition: { duration: 1.1, delay, ease: [0.22, 1, 0.36, 1] } });
   return (
     <motion.button
       type="button"
-      aria-label="BTL"
-      onClick={() => setSpin((s) => s + 360)}
+      aria-label="Beyond The Life"
+      onClick={() => { setSpin((n) => n + 360); setBurst((n) => n + 1); }}
       whileHover={{ scale: 1.1 }}
-      whileTap={{ scale: 0.9 }}
+      whileTap={{ scale: 0.92 }}
       style={{
         width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center",
-        background: "transparent", border: "none", cursor: "pointer", position: "relative",
+        background: "transparent", border: "none", cursor: "pointer", position: "relative", padding: 0,
       }}
     >
       <span className="btl-sb-logo-halo" aria-hidden />
+      <span className="btl-sb-logo-ring" aria-hidden />
       <motion.span
         animate={{ rotate: spin }}
         transition={{ type: "spring", stiffness: 70, damping: 14 }}
-        style={{ display: "flex" }}
+        className="btl-sb-logo-disc"
       >
-        <svg
-          className={reduce ? "" : "btl-sb-logo-svg"}
-          width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden
-        >
-          <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
+        <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden style={{ overflow: "visible" }}>
+          <motion.path
+            d="M20 46 V18 H34 A9 9 0 0 1 34 36 H20 M27 36 H36 A9 9 0 0 1 36 46 H20"
+            stroke="#fffcf2" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round"
+            initial={reduce ? false : { pathLength: 0 }} animate={draw(0.15)}
+            className={reduce ? "" : "btl-sb-logo-b"}
+          />
+          <motion.circle
+            cx="46" cy="20" r="4.4" fill="#fca311"
+            initial={reduce ? false : { scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+            transition={{ delay: reduce ? 0 : 0.9, type: "spring", stiffness: 420, damping: 12 }}
+            style={{ transformOrigin: "46px 20px", filter: "drop-shadow(0 0 5px #fca311)" }}
+          />
+          {!reduce && <circle className="btl-sb-logo-ping" cx="46" cy="20" r="4.4" fill="none" stroke="#fca311" strokeWidth="1.6" />}
         </svg>
       </motion.span>
+      {!reduce && (
+        <motion.span
+          key={burst} aria-hidden
+          initial={{ opacity: burst ? 0.9 : 0, scale: 0.6 }} animate={{ opacity: 0, scale: 2.1 }}
+          transition={{ duration: 0.7, ease: "easeOut" }}
+          style={{ position: "absolute", inset: 4, borderRadius: "50%", border: "2px solid #fca311", pointerEvents: "none" }}
+        />
+      )}
     </motion.button>
   );
 }
@@ -608,8 +630,22 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
 
           /* ---- logo ---- */
           .btl-sb-logo-halo { position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.35), transparent 70%); filter: blur(6px); animation: btl-sb-pulse 3.2s ease-in-out infinite; }
-          .btl-sb-logo-svg { filter: drop-shadow(0 0 6px rgba(255,255,255,.9)); animation: btl-sb-logo-rot 22s linear infinite; }
-          @keyframes btl-sb-logo-rot { to { transform: rotate(360deg); } }
+          .btl-sb-logo-halo { background: radial-gradient(circle, rgba(252,163,17,.42), transparent 70%) !important; }
+          .btl-sb-logo-disc {
+            position: relative; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.22), rgba(37,36,34,.92) 62%);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 14px rgba(0,0,0,.45), 0 0 12px rgba(252,163,17,.25);
+          }
+          .btl-sb-logo-ring {
+            position: absolute; inset: 2px; border-radius: 50%; padding: 1.5px; pointer-events: none;
+            background: conic-gradient(from var(--btl-a), transparent 0 55%, #fca311 80%, #ffe2a8 95%, transparent);
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+            animation: btl-sb-logo-orbit 3.6s linear infinite;
+          }
+          @keyframes btl-sb-logo-orbit { to { --btl-a: 360deg; } }
+          .btl-sb-logo-b { filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
+          .btl-sb-logo-ping { transform-origin: 46px 20px; animation: btl-sb-logo-ping 2.4s ease-out 1.6s infinite; }
+          @keyframes btl-sb-logo-ping { 0% { transform: scale(1); opacity: .9; } 70%, 100% { transform: scale(3); opacity: 0; } }
           @keyframes btl-sb-pulse { 0%,100% { opacity: .45; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.15); } }
 
           /* ---- buttons ---- */
@@ -695,7 +731,7 @@ export default function DesktopSidebar({ active, onSelect, friendBadge = 0 }) {
           @media (prefers-reduced-motion: reduce) { .btl-lo-edge, .btl-lo-glow, .btl-lo-ring, .btl-lo-shine, .btl-lo-ember { animation: none !important; } }
 
           @media (prefers-reduced-motion: reduce) {
-            .btl-sb-aurora, .btl-sb-sweep, .btl-sb-mote, .btl-sb-edge, .btl-sb-logo-halo, .btl-sb-logo-svg, .btl-sb-label-dot, .btl-sb-badge-ping { animation: none !important; }
+            .btl-sb-aurora, .btl-sb-sweep, .btl-sb-mote, .btl-sb-edge, .btl-sb-logo-halo, .btl-sb-logo-ring, .btl-sb-logo-ping, .btl-sb-label-dot, .btl-sb-badge-ping { animation: none !important; }
             .btl-sb-mote, .btl-sb-sweep { display: none; }
           }
           @media (prefers-reduced-transparency: reduce) {

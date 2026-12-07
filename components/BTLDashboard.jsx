@@ -44,6 +44,7 @@ import {
 import { useViewMode, writeTabletFlag } from "@/components/tabletMode";
 import RadialPanel from "@/components/RadialPanel";
 import DesktopSidebar from "@/components/DesktopSidebar";
+import { LsStyles, LsPill, LsTitle, LsFiltersPopover, LsThemePopover, stripHtml, wordCount, photoCount, relativeDay } from "@/components/LifeStoryUI";
 import CategoryWorkspace from "@/components/CategoryWorkspace";
 import {
   WaterReminderWidget, WaterRingModal, normalizeWater, waterMarkDone, waterDayKey, notifyWaterDue,
@@ -12267,7 +12268,7 @@ function insertAtCaretRemovingTrigger(editableEl, node) {
    textarea) so an inline 📷 chip can sit exactly where you typed "@" and
    still be clickable to open that photo — nothing gets pushed below the
    text or shown as a separate thumbnail strip. */
-function LifeStoryDayBlock({ iso, entry, isToday, theme, onChangeHtml, onAddImage, onRemoveImage, blockRef, cardBg, plain }) {
+function LifeStoryDayBlock({ iso, entry, isToday, theme, onChangeHtml, onAddImage, onRemoveImage, blockRef, cardBg, plain, index = 0 }) {
   const t = theme || LIFE_STORY_DEFAULT_THEME;
   const isDark = /^#/.test(t.textColor) && (() => {
     const hex = t.textColor.replace("#", "");
@@ -12408,14 +12409,22 @@ function LifeStoryDayBlock({ iso, entry, isToday, theme, onChangeHtml, onAddImag
     // date, left-aligned, with the story text directly underneath it —
     // no gradient border, no background box, no centered pill.
     return (
-      <div ref={blockRef} style={{ marginBottom: 22, textAlign: "left" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10.5, fontWeight: 800, color: C.dark, marginBottom: 6 }}>
-          <CalendarDays size={11} /> {formatStoryDate(iso)}
+      <div ref={blockRef} className="ls-entry ls-rise" style={{ "--i": Math.min(index, 10), marginBottom: 14, padding: "10px 14px 12px 18px", textAlign: "left", width: "100%", boxSizing: "border-box" }}>
+        <span className="ls-bar" aria-hidden />
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+          <span style={{
+            display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10.5, fontWeight: 900, color: t.textColor, borderRadius: 999, padding: "3px 10px",
+            background: isDark ? "rgba(255,255,255,0.10)" : "rgba(252,163,17,0.14)", border: "1px solid rgba(252,163,17,0.45)",
+          }}><CalendarDays size={11} color="#fca311" /> {formatStoryDate(iso)}</span>
+          <span style={{ fontSize: 9.5, fontWeight: 700, color: t.textColor, opacity: 0.55 }}>{relativeDay(iso)}</span>
+          <span style={{ flex: 1 }} />
+          {photoCount(entry) > 0 && <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 9, fontWeight: 800, color: t.textColor, opacity: 0.6 }}><Camera size={10} />{photoCount(entry)}</span>}
+          {wordCount(entry?.html) > 0 && <span style={{ fontSize: 9, fontWeight: 800, color: t.textColor, opacity: 0.5 }}>{wordCount(entry?.html)} words</span>}
         </div>
         {entry?.html ? (
           <div
             onClick={handleChipClick}
-            style={{ fontSize: t.fontSize, fontWeight: t.bold ? 700 : 400, lineHeight: 1.6, color: t.textColor, fontFamily: t.fontFamily, whiteSpace: "pre-wrap", wordBreak: "break-word", textAlign: "left" }}
+            style={{ fontSize: t.fontSize, fontWeight: t.bold ? 700 : 400, lineHeight: 1.7, color: t.textColor, fontFamily: t.fontFamily, whiteSpace: "pre-wrap", wordBreak: "break-word", textAlign: "left", width: "100%" }}
             dangerouslySetInnerHTML={{ __html: entry.html }}
           />
         ) : (
@@ -13059,6 +13068,7 @@ function LifeStoryTab({ state, update, onClose }) {
   const [jumpOpen, setJumpOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [todayPopupOpen, setTodayPopupOpen] = useState(false);
+  const [lsFilters, setLsFilters] = useState({ query: "", month: "all", photos: false });
   const feedRef = useRef(null);
   const blockRefs = useRef({});
   const hideToggleRef = useRef(null);
@@ -13073,6 +13083,18 @@ function LifeStoryTab({ state, update, onClose }) {
   // "past-day entry card" area. Today's entry now lives only in the
   // glass popup, opened from the header toggle.
   const pastDates = useMemo(() => dates.filter((d) => d !== today), [dates, today]);
+  // Filters popover → narrows what the feed shows (text search, month, photos only).
+  const visiblePast = useMemo(() => {
+    const q = lsFilters.query.trim().toLowerCase();
+    return pastDates.filter((iso) => {
+      const e = entries[iso];
+      if (lsFilters.month !== "all" && iso.slice(0, 7) !== lsFilters.month) return false;
+      if (lsFilters.photos && photoCount(e) === 0) return false;
+      if (q && !(stripHtml(e?.html || "") + " " + formatStoryDate(iso)).toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [pastDates, entries, lsFilters]);
+  const lsActiveFilters = (lsFilters.query.trim() ? 1 : 0) + (lsFilters.month !== "all" ? 1 : 0) + (lsFilters.photos ? 1 : 0);
 
   useEffect(() => {
     // land on today's entry when the tab opens, like a chat scrolled to latest
@@ -13154,77 +13176,49 @@ function LifeStoryTab({ state, update, onClose }) {
   }
 
   return (
-    <div style={{ border: `1px solid ${C.text}`, borderRadius: 10, background: "#fff", display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderBottom: `1px solid ${C.text}`, borderRadius: "10px 10px 0 0", flexWrap: "wrap", rowGap: 6 }}>
-        <motion.div whileHover={{ x: -2 }} whileTap={{ scale: 0.9 }} onClick={onClose} style={{ cursor: "pointer", display: "flex", alignItems: "center" }}>
-          <ArrowLeft size={15} color={C.dark} />
+    <div style={{ border: "1px solid rgba(37,36,34,.16)", borderRadius: 16, background: "#fff", display: "flex", flexDirection: "column", height: "100%", position: "relative", boxShadow: "0 10px 34px -10px rgba(37,36,34,.28)" }}>
+      <LsStyles />
+      <div className="ls-header" style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", borderRadius: "16px 16px 0 0", flexWrap: "wrap", rowGap: 8, position: "relative", zIndex: 5 }}>
+        <motion.div whileHover={{ x: -3 }} whileTap={{ scale: 0.88 }} onClick={onClose} style={{ cursor: "pointer", display: "flex", alignItems: "center", width: 28, height: 28, justifyContent: "center", borderRadius: "50%", border: "1px solid rgba(37,36,34,.12)", background: "#fff" }}>
+          <ArrowLeft size={14} color={C.dark} />
         </motion.div>
-        <Pencil size={14} color={C.dark} />
-        <span style={{ fontSize: 13, fontWeight: 800, color: C.dark }}>Life Story</span>
-
-        <motion.button
-          ref={hideToggleRef}
-          whileHover={{ y: -1 }} whileTap={{ scale: 0.9 }}
-          onClick={() => setTodayPopupOpen((v) => !v)}
-          title={todayPopupOpen ? "Close today's entry" : "Open today's entry"}
-          style={{
-            border: `1px solid ${todayPopupOpen ? C.accent : C.text}`, borderRadius: 999, padding: "4px 9px", background: todayPopupOpen ? "#fff7ea" : "#fff",
-            display: "flex", alignItems: "center", gap: 4, cursor: "pointer", fontSize: 10, fontWeight: 800, color: todayPopupOpen ? C.accent : C.dark,
-          }}
-        >
-          <BookOpen size={11} /> {todayPopupOpen ? "close" : "today"}
-        </motion.button>
+        <LsTitle />
+        <LsPill innerRef={hideToggleRef} icon={BookOpen} label={todayPopupOpen ? "close" : "today"} active={todayPopupOpen}
+          title={todayPopupOpen ? "Close today's entry" : "Open today's entry"} onClick={() => setTodayPopupOpen((v) => !v)} />
 
         <div style={{ flex: 1 }} />
 
         <div style={{ position: "relative" }}>
-          <motion.button
-            whileHover={{ y: -1 }} whileTap={{ scale: 0.95 }} onClick={() => setJumpOpen((v) => !v)}
-            style={{ border: `1px solid ${C.text}`, borderRadius: 999, padding: "5px 11px", background: "#fff", display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 10.5, fontWeight: 800, color: C.dark }}
-          ><Filter size={12} /> filters</motion.button>
+          <LsPill icon={SlidersHorizontal} label="filters" active={jumpOpen} badge={lsActiveFilters} onClick={() => { setThemeOpen(false); setJumpOpen((v) => !v); }} />
           <AnimatePresence>
             {jumpOpen && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.92, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.92, y: -6 }}
-                transition={{ type: "spring", stiffness: 400, damping: 28 }}
-                style={{
-                  position: "absolute", top: "115%", right: 0, width: 190, maxHeight: 240, overflowY: "auto", zIndex: 50,
-                  ...lgFill(255,255,255,0.85, { flat: true }), 
-                  border: "1px solid rgba(255,255,255,0.85)", borderRadius: 12, boxShadow: `${LG.rimLight}, 0 16px 40px rgba(37,36,34,0.25)`, padding: 6,
-                }}
-              >
-                <div style={{ fontSize: 8.5, fontWeight: 800, color: "#a39c86", padding: "4px 6px" }}>JUMP TO DATE</div>
-                {[...dates].reverse().map((iso) => (
-                  <div key={iso} onClick={() => jumpTo(iso)}
-                    style={{ fontSize: 10.5, fontWeight: 700, color: C.dark, padding: "6px 8px", borderRadius: 8, cursor: "pointer" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(0,0,0,0.05)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                  >{iso === today ? "Today" : formatStoryDate(iso)}</div>
-                ))}
-              </motion.div>
+              <LsFiltersPopover
+                onClose={() => setJumpOpen(false)} today={today} entries={entries}
+                allDates={pastDates} visibleDates={visiblePast} filters={lsFilters} setFilters={setLsFilters} onJump={jumpTo}
+              />
             )}
           </AnimatePresence>
         </div>
 
         <div style={{ position: "relative" }}>
-          <motion.button
-            whileHover={{ y: -1 }} whileTap={{ scale: 0.95 }} onClick={() => setThemeOpen((v) => !v)}
-            style={{ border: `1px solid ${C.text}`, borderRadius: 999, padding: "5px 11px", background: "#fff", display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 10.5, fontWeight: 800, color: C.dark }}
-          ><Settings size={12} /> theme</motion.button>
+          <LsPill icon={Palette} label="theme" spin active={themeOpen} onClick={() => { setJumpOpen(false); setThemeOpen((v) => !v); }} />
           <AnimatePresence>
             {themeOpen && (
-              <LifeStoryThemeSettings theme={theme} onChange={setTheme} onClose={() => setThemeOpen(false)} />
+              <LsThemePopover
+                onClose={() => setThemeOpen(false)} theme={theme} onChange={setTheme}
+                presets={LIFE_STORY_THEME_PRESETS} fonts={LIFE_STORY_FONTS} defaults={LIFE_STORY_DEFAULT_THEME}
+              />
             )}
           </AnimatePresence>
         </div>
 
         {story.profile && (
           <motion.div
-            whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.96 }} onClick={() => setAccountOpen(true)}
+            whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={() => setAccountOpen(true)}
             title="Account settings"
-            style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", borderRadius: 999, padding: "2px 8px 2px 2px", border: "1px solid transparent" }}
+            style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", borderRadius: 999, padding: "2px 10px 2px 2px", border: "1px solid rgba(37,36,34,.12)", background: "linear-gradient(180deg,#fff,#f5f1e4)" }}
           >
-            <div style={{ width: 26, height: 26, borderRadius: "50%", background: story.profile.image ? `url(${story.profile.image}) center/cover` : C.dark, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 10, fontWeight: 800, position: "relative" }}>
+            <div style={{ width: 26, height: 26, borderRadius: "50%", background: story.profile.image ? `url(${story.profile.image}) center/cover` : C.dark, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 10, fontWeight: 800, position: "relative", boxShadow: "0 0 0 2px #fff, 0 0 0 3.5px #fca311" }}>
               {!story.profile.image && story.profile.name?.[0]?.toUpperCase()}
               {story.security?.password && (
                 <div style={{ position: "absolute", bottom: -2, right: -2, background: "#4a7c59", borderRadius: "50%", width: 12, height: 12, display: "flex", alignItems: "center", justifyContent: "center", border: "1.5px solid #fff" }}>
@@ -13235,26 +13229,36 @@ function LifeStoryTab({ state, update, onClose }) {
             <span style={{ fontSize: 11, fontWeight: 800, color: C.dark }}>{story.profile.name}</span>
           </motion.div>
         )}
-        <motion.div whileHover={{ scale: 1.1, rotate: 90 }} whileTap={{ scale: 0.9 }} onClick={onClose} style={{ cursor: "pointer", color: C.dark }}>
-          <X size={16} />
+        <motion.div whileHover={{ scale: 1.12, rotate: 90 }} whileTap={{ scale: 0.88 }} onClick={onClose} style={{ cursor: "pointer", color: C.dark, width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", border: "1px solid rgba(37,36,34,.12)", background: "#fff" }}>
+          <X size={14} />
         </motion.div>
       </div>
 
       <GenieFilterDefs />
-      <div style={{ flex: 1, position: "relative", padding: 16, background: theme.bgColor, overflow: "hidden" }}>
-        <div ref={feedRef} style={{ position: "absolute", inset: 0, overflowY: "auto", padding: 16 }}>
+      <div style={{ flex: 1, position: "relative", padding: 16, background: theme.bgColor, overflow: "hidden", borderRadius: "0 0 16px 16px" }}>
+        <div ref={feedRef} className="ls-scroll" style={{ position: "absolute", inset: 0, overflowY: "auto", padding: "18px 22px 90px" }}>
           {/* Past-day entries — no card/border/box at all, just the date
              then the story text underneath it, left-aligned. Today's
              entry lives only in the glass popup below. */}
-          <div ref={pastCardRef} style={{ maxWidth: 620, textAlign: "left" }}>
+          <div ref={pastCardRef} style={{ width: "100%", textAlign: "left" }}>
+            {lsActiveFilters > 0 && (
+              <div className="ls-rise" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, fontSize: 10.5, fontWeight: 800, color: theme.textColor, opacity: 0.85 }}>
+                <SlidersHorizontal size={12} /> Showing {visiblePast.length} of {pastDates.length} entries
+                <span onClick={() => setLsFilters({ query: "", month: "all", photos: false })} style={{ cursor: "pointer", color: "#fca311", textDecoration: "underline" }}>clear</span>
+              </div>
+            )}
             {pastDates.length === 0 ? (
               <div style={{ textAlign: "left", fontSize: 11, fontWeight: 700, color: "#a39c86", padding: "8px 0" }}>
                 No past entries yet — write today's first, then check back here tomorrow.
               </div>
+            ) : visiblePast.length === 0 ? (
+              <div className="ls-rise" style={{ textAlign: "center", padding: "50px 0", color: theme.textColor, opacity: 0.7, fontSize: 12, fontWeight: 700 }}>
+                <div style={{ fontSize: 32, marginBottom: 6 }}>🔎</div>No entries match these filters.
+              </div>
             ) : (
-              pastDates.map((iso) => (
+              visiblePast.map((iso, i) => (
                 <LifeStoryDayBlock
-                  key={iso} iso={iso} entry={entries[iso]} isToday={false} theme={theme} plain
+                  key={iso} iso={iso} entry={entries[iso]} isToday={false} theme={theme} plain index={i}
                   onChangeHtml={setEntryHtml(iso)} onAddImage={addImage(iso)} onRemoveImage={removeImage(iso)}
                   blockRef={(el) => { blockRefs.current[iso] = el; }}
                 />
