@@ -1,9 +1,5 @@
-import LandingPage from "@/components/LandingPage";
-
-export const metadata = {
-  title: "Beyond The Life — Design your life, beautifully",
-  description: "Goals, water, money, daily habits and life story — one animated dashboard.",
-};
+"use client";
+import LandingPage from "@/components/landing/LandingPage";
 
 export default function Home() {
   return <LandingPage />;
