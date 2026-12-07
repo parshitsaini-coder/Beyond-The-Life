@@ -8255,8 +8255,11 @@ function EarnMoneyNotesCard({ state, update, onOpenEarn, onOpenSpend, onImageFil
    Earn -> amount is shown read-only + an optional photo attach (no categories).
    Spend -> amount is shown read-only + a required animated category grid,
    then "Done" commits it. Both share an optional note field. */
-function MoneyEntryModal({ mode, amount, onClose, onConfirm }) {
+function MoneyEntryModal({ mode, onClose, onConfirm }) {
   const isEarn = mode === "earn";
+  const [amountStr, setAmountStr] = useState("");
+  const [amtError, setAmtError] = useState(false);
+  const amountNum = parseFloat(amountStr);
   const accent = isEarn ? "#4a7c59" : "#c0392b";
   const [category, setCategory] = useState(null);
   const [note, setNote] = useState("");
@@ -8286,8 +8289,9 @@ function MoneyEntryModal({ mode, amount, onClose, onConfirm }) {
   const canConfirm = !busy;
   const handleConfirm = () => {
     if (busy) return;
+    if (isNaN(amountNum) || amountNum <= 0) { setAmtError(true); return; }
     if (!isEarn && !category) { setCatError(true); return; }
-    onConfirm({ image: image || null, category: isEarn ? null : category, note: note.trim() });
+    onConfirm({ amount: amountNum, image: image || null, category: isEarn ? null : category, note: note.trim() });
   };
 
   // Shared photo dropzone — used by both Earn (optional attach) and now
@@ -8381,8 +8385,14 @@ function MoneyEntryModal({ mode, amount, onClose, onConfirm }) {
           margin: "10px 0 14px", textAlign: "center", padding: "10px 0", borderRadius: 12,
           background: `${accent}12`, border: `1px solid ${accent}30`,
         }}>
-          <div style={{ fontSize: 9, color: "#8a8579", fontWeight: 700 }}>{isEarn ? "Earning" : "Spending"}</div>
-          <div style={{ fontSize: 24, fontWeight: 900, color: accent }}>₹{amount.toFixed(0)}</div>
+          <div style={{ fontSize: 9, color: amtError ? "#c0392b" : "#8a8579", fontWeight: 700 }}>{amtError ? "⚠️ Pehle ek valid amount likhein" : isEarn ? "Earning amount" : "Spending amount"}</div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
+            <span style={{ fontSize: 24, fontWeight: 900, color: accent }}>₹</span>
+            <input autoFocus type="number" inputMode="decimal" placeholder="0" value={amountStr}
+              onChange={(e) => { setAmountStr(e.target.value); setAmtError(false); }}
+              onKeyDown={(e) => e.key === "Enter" && handleConfirm()}
+              style={{ width: 150, border: 0, outline: "none", background: "transparent", textAlign: "center", fontSize: 24, fontWeight: 900, color: accent, MozAppearance: "textfield" }} />
+          </div>
         </div>
 
         {isEarn ? (
@@ -16313,20 +16323,15 @@ function BTLDashboardInner() {
 
   // Clicking "Add" opens the glass MoneyEntryModal popup instead of committing
   // straight away — earn asks for an optional photo, spend requires a category.
-  const openMoneyModal = (mode) => {
-    const raw = mode === "earn" ? state.earnToday : state.spendToday;
-    const v = parseFloat(raw);
-    if (isNaN(v) || v <= 0) { alert("Pehle ek valid amount likhein."); return; }
-    setMoneyModal({ mode, amount: v });
-  };
+  const openMoneyModal = (mode) => setMoneyModal({ mode });
 
   // Fired by the popup's "Add Earning" / "Done" button — commits the totals,
   // the day's aggregate history (for the trend chart), and logs the individual
   // entry into moneyEntries (category/image/note) so Money Management can
   // show a category breakdown and a recent-activity feed.
-  const commitMoney = ({ image, category, note }) => {
-    if (!moneyModal) return;
-    const { mode, amount } = moneyModal;
+  const commitMoney = ({ amount, image, category, note }) => {
+    if (!moneyModal || !(amount > 0)) return;
+    const { mode } = moneyModal;
     update((s) => {
       const day = todayISO();
       const entry = {
@@ -17629,7 +17634,6 @@ function BTLDashboardInner() {
         {moneyModal && (
           <MoneyEntryModal
             mode={moneyModal.mode}
-            amount={moneyModal.amount}
             onClose={() => setMoneyModal(null)}
             onConfirm={commitMoney}
           />
