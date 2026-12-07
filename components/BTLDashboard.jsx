@@ -16841,6 +16841,26 @@ function BTLDashboardInner() {
            (class added in JSX), so phone + desktop never see these rules. Row 1: title, pills
            and the icon buttons; row 2: Earn / Spend side by side; row 3: streaks + rings spread
            evenly across the full width. ---- */
+        /* ---- Tablet mode: crisp Life Big Goals / Life Rules (this update) ----
+           Why they looked blurry ("low-quality video"): the widget card carries a permanent 3D
+           transform (perspective + rotateX/Y) AND these two cards run ~6 infinite decorative
+           animations inside (beam, sheen, comet, sparkles, scan, ping). On a scaled tablet/phone
+           viewport Chrome then rasterises that animated 3D layer at a low scale and stretches it.
+           Fix: while NOT arranging widgets, drop the 3D transform on these two cards and stop the
+           decoration (static look stays), and keep the text on a plain, un-transformed layer. */
+        .btl-tablet-active .btl-widget-card:has(.btl-tl-shell):not(:has(.btl-tablet-edit-shield)) { transform: none !important; will-change: auto !important; }
+        .btl-tablet-active .btl-tl-beam,
+        .btl-tablet-active .btl-tl-sheen,
+        .btl-tablet-active .btl-tl-first::before,
+        .btl-tablet-active .btl-tl-node-ring,
+        .btl-tablet-active .btl-tl-comet,
+        .btl-tablet-active .btl-tl-scan { animation: none !important; }
+        .btl-tablet-active .btl-tl-sheen,
+        .btl-tablet-active .btl-tl-first::before,
+        .btl-tablet-active .btl-tl-scan,
+        .btl-tablet-active .btl-tl-spark { display: none !important; }
+        .btl-tablet-active .btl-tl-row { transform: none !important; filter: none !important; }
+        .btl-tablet-active .btl-tl-text { transform: none !important; filter: none !important; will-change: auto !important; text-shadow: none !important; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
         .btl-tablet-header { gap: 8px 8px !important; margin-bottom: 10px !important; align-items: center !important; }
         .btl-tablet-header .btl-hd-spacer { display: none !important; }
         .btl-tablet-header .btl-hd-icons { order: 5; margin-left: auto; gap: 6px !important; }
