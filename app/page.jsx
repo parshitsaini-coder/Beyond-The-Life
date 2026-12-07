@@ -1,10 +1,10 @@
-import Landing from "@/components/landing/Landing";
+import LandingPage from "@/components/LandingPage";
 
 export const metadata = {
-  title: "Beyond The Life — goals, time, money and focus in one place",
-  description: "Plan your day, track your money and water, and stay focused. Sign in with Google and your dashboard follows you to every device.",
+  title: "Beyond The Life — Design your life, beautifully",
+  description: "Goals, water, money, daily habits and life story — one animated dashboard.",
 };
 
 export default function Home() {
-  return <Landing />;
+  return <LandingPage />;
 }
