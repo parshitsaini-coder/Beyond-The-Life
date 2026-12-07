@@ -87,12 +87,5 @@ function art(name, c, still) {
 export function Scene({ name, color, still }) {
   const ref = useRef(null);
   const seen = useInView(ref);
-  useEffect(() => {
-    const el = ref.current;
-    if (still || !window.matchMedia("(pointer:fine)").matches) return;
-    let dead = false;
-    import("vanilla-tilt").then(({ default: Tilt }) => { if (!dead) Tilt.init(el, { max: 8, glare: true, "max-glare": 0.2, speed: 600 }); });
-    return () => { dead = true; el.vanillaTilt?.destroy(); };
-  }, [still]);
   return <div ref={ref} className={seen ? "scene" : "scene paused"} aria-hidden="true">{art(name, color, still)}</div>;
 }

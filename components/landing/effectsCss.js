@@ -46,3 +46,28 @@ ${S} .btn:hover::after{transform:translateX(100%);transition:transform .7s}
 @keyframes wave{from{opacity:.15;transform:scale(.7)}to{opacity:1;transform:none}}
 @keyframes breathe{to{transform:scale(1.15)}}
 `;
+
+export const CARD_CSS = `
+${S} .hero{grid-template-columns:1fr 1fr;min-height:min(640px,calc(100% - 70px));padding-block:32px}
+${S} h1{font-size:clamp(34px,4.6vw,62px)}
+${S} .hero p{max-width:440px;font-size:16px}
+${S} .target{max-width:340px}
+${S} h2{font-size:clamp(26px,3vw,40px);text-align:center;margin-bottom:32px}
+${S} .light{padding:64px 0}
+${S} .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+${S} .fx-wrap{min-width:0}
+${S} .fx{position:relative;height:100%;padding:2px;overflow:hidden;border-radius:24px;box-shadow:0 18px 40px #25242233}
+${S} .fx:hover{box-shadow:0 24px 60px var(--c)}
+${S} .fx::before{content:"";position:absolute;inset:-60%;background:conic-gradient(transparent 55%,var(--c),#fffcf2,transparent 85%);animation:spin 4s linear infinite}
+${S} .fx-in{position:relative;height:100%;border-radius:22px;padding:22px;background:#252422;color:#fffcf2;overflow:hidden}
+${S} .fx-in::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(240px circle at var(--x,50%) var(--y,0),var(--c),transparent 70%);opacity:0;transition:opacity .3s}
+${S} .fx:hover .fx-in::after{opacity:.2}
+${S} .fx h3{font-size:22px;margin-bottom:6px;color:var(--c)}
+${S} .fx p{margin:0}
+${S} .fx ul{padding-left:18px;font-size:14px}
+${S} .fx .scene{min-height:200px;border-radius:18px;transition:transform .4s}
+${S} .fx:hover .scene{transform:scale(1.04)}
+${S} .fx .gifs{margin-top:12px}
+${S} .paused .fx::before{animation-play-state:paused}
+@media(max-width:820px){${S} .hero,${S} .grid{grid-template-columns:minmax(0,1fr)}${S} .target{max-width:240px}}
+`;

@@ -6,7 +6,8 @@ import { useAuth } from "@/lib/AuthContext";
 import { useAnimOff } from "@/lib/animPrefs";
 import LoginCard, { AuthCTA, BASE_CSS } from "./LoginCard";
 import { Splash, Sky, Marquee, Scene } from "./Effects";
-import { FX_CSS } from "./effectsCss";
+import FxCard from "./FxCard";
+import { FX_CSS, CARD_CSS } from "./effectsCss";
 
 const FEATURES = [
   ["Goals", "#ffb340", "Daily goals with subtasks and a streak for each one.", ["Swipe to complete", "Life goals and life rules", "Ribbon celebration at 100%"]],
@@ -68,7 +69,7 @@ export default function LandingPage() {
 
   return (
     <div ref={ref} className="btl-landing" data-no-contrast>
-      <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS + CARD_CSS }} />
       {app ? <main style={{ padding: "15vh 20px" }}><LoginCard /></main> : <>
         <Splash still={still} />
         <nav aria-label="Main">
@@ -110,19 +111,19 @@ export default function LandingPage() {
           <section id="features" className="light">
             <div className="wrap">
               <h2>Eight parts of your day, one place.</h2>
-              {FEATURES.map(([name, color, line, points]) => (
-                <motion.article key={name} className="feat" style={{ borderColor: color }}
-                  initial={still ? false : { y: 40 }} whileInView={{ y: 0 }} viewport={{ once: true }}
-                  transition={{ type: "spring", stiffness: 160, damping: 22 }}>
-                  <div><h3 style={{ fontSize: 32 }}>{name}</h3><p>{line}</p></div>
+              <div className="grid">
+              {FEATURES.map(([name, color, line, points], index) => (
+                <FxCard key={name} color={color} still={still} index={index}>
+                  <div><h3>{name}</h3><p>{line}</p></div>
                   <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul>
                   <Scene name={name} color={color} still={still} />
                   {name === "Fitness" && <div className="gifs">
                     {[["fitness/push-up", "Push-up"], ["fitness/plank", "Plank"], ["yoga/navasana-boat-pose", "Boat pose"]].map(([f, alt]) =>
                       <img key={f} src={`/${f}.gif`} alt={alt} loading="lazy" />)}
                   </div>}
-                </motion.article>
+                </FxCard>
               ))}
+              </div>
               <p>Use it on the web, install it as an app, or run it on Android.</p>
             </div>
           </section>
