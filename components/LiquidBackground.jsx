@@ -245,7 +245,23 @@ export default function LiquidBackground({ dark = false, colors, speed = 1 }) {
       timer = setTimeout(() => { delete root.dataset.btlScrolling; }, 140);
     };
     document.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    // Touch devices: pause the heavy animations the moment a finger lands, so the first swipe is never
+    // dropped while the main thread is busy; resume 400ms after the finger lifts.
+    const onTouchStart = () => {
+      if (root.dataset.btlScrolling !== "1") root.dataset.btlScrolling = "1";
+      clearTimeout(timer);
+    };
+    const onTouchEnd = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { delete root.dataset.btlScrolling; }, 400);
+    };
+    document.addEventListener("touchstart", onTouchStart, { passive: true, capture: true });
+    document.addEventListener("touchend", onTouchEnd, { passive: true, capture: true });
+    document.addEventListener("touchcancel", onTouchEnd, { passive: true, capture: true });
     return () => {
+      document.removeEventListener("touchstart", onTouchStart, { capture: true });
+      document.removeEventListener("touchend", onTouchEnd, { capture: true });
+      document.removeEventListener("touchcancel", onTouchEnd, { capture: true });
       document.removeEventListener("scroll", onScroll, { capture: true });
       clearTimeout(timer);
       delete root.dataset.btlScrolling;

@@ -16848,6 +16848,19 @@ function BTLDashboardInner() {
            viewport Chrome then rasterises that animated 3D layer at a low scale and stretches it.
            Fix: while NOT arranging widgets, drop the 3D transform on these two cards and stop the
            decoration (static look stays), and keep the text on a plain, un-transformed layer. */
+        /* ---- Tablet: smooth, never-stuck scrolling (this update) ----
+           1) Widget lists (Daily Goals, Time Table, Water log...) are .btl-scroll with
+              overscroll-behavior: contain. On touch that made a swipe that STARTS on a list get
+              stuck in it (or stop dead at its end) instead of scrolling the page. In tablet view
+              they now chain to the page like normal.
+           2) touch-action: pan-x pan-y on cards = both scroll directions always allowed and no
+              double-tap-zoom delay (edit mode keeps its own handles/shield rules).
+           3) the page scroller gets its own GPU layer + momentum scrolling. */
+        .btl-tablet-active .btl-widget-card .btl-scroll,
+        .btl-tablet-active .btl-widget-card [class*="scroll"] { overscroll-behavior: auto !important; }
+        .btl-tablet-active .btl-widget-card:not(:has(.btl-tablet-edit-shield)) { touch-action: pan-x pan-y; }
+        .btl-tablet-grid > .btl-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; will-change: scroll-position; scroll-behavior: auto; }
+        .btl-tablet-active .btl-scroll::-webkit-scrollbar { width: 0; height: 0; }
         /* Same fix for EVERY widget card (Water, Money, Timer, ...): no permanent 3D transform at rest. */
         .btl-tablet-active .btl-widget-card:not(:has(.btl-tablet-edit-shield)) { transform: none !important; will-change: auto !important; }
         /* Water + Money widgets: stop decorative glow/sheen/glint layers and the blur-glass inside them

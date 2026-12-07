@@ -263,7 +263,8 @@ export default function SideAmbientFx({ containerRef, colors, speed = 1, dark = 
       last = now;
       tReal += dt; tSim += dt * spd; frame++;
       if (frame % 24 === 0) measure(false);
-      draw(dt);
+      // Scroll smoothness: don't repaint the full-screen canvas while the page is being scrolled / touched.
+      if (document.documentElement.dataset.btlScrolling !== "1") draw(dt);
       if (frame === 2) canvas.style.opacity = "1";
       raf = requestAnimationFrame(tick);
     }
