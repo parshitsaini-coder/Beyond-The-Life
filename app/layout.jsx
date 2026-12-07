@@ -4,6 +4,7 @@ import InstallPrompt from "@/components/InstallPrompt";
 import { LG_CSS } from "@/components/liquidGlass";
 import { TIME_CHIP_CSS } from "@/components/timeChipCss";
 import ContrastGuard from "@/components/ContrastGuard";
+import { BootLoader } from "@/components/BTLLoadingScreen";
 
 export const metadata = {
   title: "Beyond The Life",
@@ -82,6 +83,7 @@ export default function RootLayout({ children }) {
       </head>
       <body className="btl-app-body" style={{ margin: 0, background: "#fffcf2", overflow: "hidden", height: "100vh" }}>
         <AuthProvider>{children}</AuthProvider>
+        <BootLoader />
         {/* Registers the service worker + shows the "Add to Home Screen"
             banner when the browser fires beforeinstallprompt. Both are
             client-only (no-ops during SSR/build), so this is zero-risk to
