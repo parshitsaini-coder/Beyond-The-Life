@@ -144,9 +144,9 @@ function Shell({ width = 340, onClose, title, icon: Icon, sub, children }) {
       />
       <motion.div
         key="panel"
-        initial={{ opacity: 0, scale: 0.88, y: -14, filter: "blur(6px)" }}
-        animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
-        exit={{ opacity: 0, scale: 0.92, y: -8, filter: "blur(4px)" }}
+        initial={{ opacity: 0, scale: 0.88, y: -14 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.92, y: -8 }}
         transition={{ type: "spring", stiffness: 420, damping: 30 }}
         style={{
           position: "absolute", top: "calc(100% + 10px)", right: 0, width, maxWidth: "min(92vw, " + width + "px)", zIndex: 60, transformOrigin: "top right",
