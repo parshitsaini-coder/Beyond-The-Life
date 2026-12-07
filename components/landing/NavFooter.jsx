@@ -65,3 +65,30 @@ export function Footer({ progress, still, onTop }) {
     </footer>
   );
 }
+
+export function Brand({ still, onClick }) {
+  return (
+    <motion.button type="button" className="brand" aria-label="Beyond The Life, back to top" onClick={onClick}
+      initial="hidden" animate="show" whileHover={still ? undefined : "hover"} whileTap={{ scale: 0.92 }}>
+      <motion.span className="mark" aria-hidden="true"
+        variants={{ hidden: still ? {} : { scale: 0, rotate: -180 }, show: { scale: 1, rotate: 0 }, hover: { rotateY: 360, scale: 1.15 } }}
+        transition={{ type: "spring", stiffness: 140, damping: 13 }}>
+        <svg viewBox="0 0 64 64" width="48" height="48">
+          <circle cx="32" cy="32" r="30" fill="#16150f" />
+          <motion.path d="M20 46V18H34A9 9 0 0 1 34 36H20M27 36H36A9 9 0 0 1 36 46H20" fill="none" stroke="#fffcf2" strokeWidth="5" strokeLinecap="round"
+            initial={still ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.3, delay: 0.3 }} />
+          <g className="orbit-dot"><circle cx="50" cy="14" r="5.5" fill="#fca311" /></g>
+        </svg>
+      </motion.span>
+      <span className="brand-text" aria-hidden="true">
+        <strong>
+          {["B", "T", "L"].map((ch, i) => (
+            <motion.span key={ch} variants={{ hidden: still ? {} : { y: 24, opacity: 0 }, show: { y: 0, opacity: 1 }, hover: { y: [0, -7, 0], opacity: 1 } }}
+              transition={{ duration: 0.45, delay: i * 0.1 }}>{ch}</motion.span>
+          ))}
+        </strong>
+        <small>Beyond The Life</small>
+      </span>
+    </motion.button>
+  );
+}

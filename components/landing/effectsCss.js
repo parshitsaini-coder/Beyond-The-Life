@@ -103,3 +103,37 @@ export const ROW_CSS = `
 .btl-landing .info .about{color:#d9d4c7;margin-top:10px}
 @media(max-width:820px){.btl-landing .fx-in{grid-template-columns:minmax(0,1fr);gap:18px;padding:16px}.btl-landing .fx-wrap:nth-child(even) .shot{order:0}}
 `;
+
+export const NAV_CSS = `
+.btl-landing .pill{display:flex;gap:6px;padding:5px;border-radius:999px;background:#fffcf20f;box-shadow:inset 0 1px 0 #fffcf240,0 8px 24px #0006}
+.btl-landing .pill a.nl{position:relative;isolation:isolate;margin:0;padding:0 18px;gap:8px;min-height:44px;border-radius:999px;font-weight:600}
+.btl-landing .pill a svg{transition:transform .35s}.btl-landing .pill a:hover svg{transform:rotate(-14deg) scale(1.3)}
+.btl-landing .hot{position:absolute;inset:0;z-index:-1;border-radius:999px;background:#fffcf226;box-shadow:0 0 18px #fca31166}
+.btl-landing .pill a.cta{color:#252422;overflow:hidden;background:linear-gradient(100deg,#fca311,#ffc04d,#ff8a5c,#fca311);background-size:300%;animation:flow 4s linear infinite}
+.btl-landing .pill a.cta .hot{background:#fffcf255}
+.btl-landing .foot{padding:48px 20px 120px;display:flex;flex-direction:column;align-items:center;gap:28px}
+.btl-landing .word-mark{margin:0;display:flex;flex-wrap:wrap;justify-content:center;font:800 clamp(30px,6vw,68px) Poppins,sans-serif;perspective:600px}
+.btl-landing .word-mark span{display:inline-block;cursor:default}
+.btl-landing .word-mark b{display:inline-block;animation:glow 3s ease-in-out infinite}
+.btl-landing .totop{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;color:#fffcf2;font:600 14px Inter,sans-serif;cursor:pointer}
+.btl-landing .dial{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;box-shadow:0 0 30px #fca31155}
+.btl-landing .dial>svg:first-child{position:absolute;inset:0}
+.btl-landing .dial>svg:last-child{animation:bob 1.4s ease-in-out infinite}
+.btl-landing #login{background:radial-gradient(ellipse 50% 48% at 62% 50%,#fca3112e,transparent)}
+@keyframes glow{0%,100%{color:#fffcf2;transform:none}50%{color:#fca311;transform:translateY(-6px)}}
+@keyframes bob{50%{transform:translateY(-7px)}}
+`;
+
+export const BRAND_CSS = `
+.btl-landing .brand{display:flex;align-items:center;gap:12px;padding:4px;background:none;border:0;border-radius:999px;color:#fffcf2;cursor:pointer;text-align:left}
+.btl-landing .mark{position:relative;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;overflow:hidden;box-shadow:0 0 22px #fca31166;animation:halo 2.4s ease-in-out infinite}
+.btl-landing .mark::before{content:"";position:absolute;inset:-30%;background:conic-gradient(transparent 40%,#fca311,#ff7ad9,#4dd0ff,transparent 92%);animation:spin 3s linear infinite}
+.btl-landing .mark svg{position:relative}
+.btl-landing .orbit-dot{transform-origin:32px 32px;animation:spin 6s cubic-bezier(.65,0,.35,1) infinite}
+.btl-landing .brand-text{display:flex;flex-direction:column;line-height:1.15}
+.btl-landing .brand-text strong{display:flex;font:800 22px Poppins,sans-serif;letter-spacing:.04em}
+.btl-landing .brand-text strong span{display:inline-block}
+.btl-landing .brand-text small{margin:0;font-size:11px;font-weight:600;white-space:nowrap;color:transparent;background:linear-gradient(90deg,#d9d4c7,#fca311,#fffcf2,#d9d4c7);background-size:300%;background-clip:text;-webkit-background-clip:text;animation:flow 4s linear infinite}
+@keyframes halo{50%{box-shadow:0 0 36px #fca311bb}}
+@media(max-width:380px){.btl-landing .brand-text small{display:none}}
+`;

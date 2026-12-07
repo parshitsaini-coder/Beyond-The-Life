@@ -8,9 +8,9 @@ import LoginCard, { AuthCTA, BASE_CSS } from "./LoginCard";
 import { Splash, Sky, Marquee } from "./Effects";
 import FxCard from "./FxCard";
 import FeatureShot from "./FeatureShot";
+import { NavLinks, Footer, Brand } from "./NavFooter";
 import LoginSection from "./LoginSection";
-import { BrandLogo, NavLinks, SiteFooter, NAVFOOT_CSS } from "./NavFooterFx";
-import { FX_CSS, CARD_CSS, ROW_CSS } from "./effectsCss";
+import { FX_CSS, CARD_CSS, ROW_CSS, NAV_CSS, BRAND_CSS } from "./effectsCss";
 
 const FEATURES = [
   ["Goals", "#ffb340", "Daily goals with subtasks and a streak for each one.", ["Swipe to complete", "Life goals and life rules", "Ribbon celebration at 100%"]],
@@ -82,14 +82,14 @@ export default function LandingPage() {
   };
 
   return (
-    <div ref={ref} className="btl-landing" data-no-contrast id="top">
-      <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS + CARD_CSS + ROW_CSS + NAVFOOT_CSS }} />
+    <div ref={ref} className="btl-landing" data-no-contrast>
+      <style dangerouslySetInnerHTML={{ __html: BASE_CSS + CSS + FX_CSS + CARD_CSS + ROW_CSS + NAV_CSS + BRAND_CSS }} />
       {app ? <main style={{ padding: "15vh 20px" }}><LoginCard /></main> : <>
         <Splash still={still} />
         <nav aria-label="Main">
           <div className="wrap">
-            <BrandLogo scrollRef={ref} still={still} />
-            <NavLinks scrollRef={ref} still={still} user={user} onLogin={toLogin} />
+            <Brand still={still} onClick={() => ref.current.scrollTo({ top: 0 })} />
+            <NavLinks user={user} onLogin={toLogin} still={still} />
           </div>
           <motion.div className="bar" style={{ scaleX: scrollYProgress }} />
         </nav>
@@ -144,7 +144,7 @@ export default function LandingPage() {
           </section>
           <LoginSection still={still} />
         </main>
-        <SiteFooter scrollRef={ref} still={still} />
+        <Footer progress={scrollYProgress} still={still} onTop={() => ref.current.scrollTo({ top: 0 })} />
       </>}
     </div>
   );
