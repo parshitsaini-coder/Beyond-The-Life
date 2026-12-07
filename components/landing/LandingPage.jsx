@@ -7,6 +7,7 @@ import { useAnimOff } from "@/lib/animPrefs";
 import LoginCard, { AuthCTA, BASE_CSS } from "./LoginCard";
 import { Splash, Sky, Marquee, Scene } from "./Effects";
 import FxCard from "./FxCard";
+import LoginSection from "./LoginSection";
 import { FX_CSS, CARD_CSS } from "./effectsCss";
 
 const FEATURES = [
@@ -127,7 +128,7 @@ export default function LandingPage() {
               <p>Use it on the web, install it as an app, or run it on Android.</p>
             </div>
           </section>
-          <section id="login"><LoginCard /></section>
+          <LoginSection still={still} />
         </main>
         <footer>Beyond The Life<br /><button className="link" onClick={() => ref.current.scrollTo({ top: 0 })}>Back to top</button></footer>
       </>}

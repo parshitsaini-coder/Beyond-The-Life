@@ -1,9 +1,10 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useAnimOff } from "@/lib/animPrefs";
 import LoginWarp from "./LoginWarp";
 import { WARP_CSS } from "./effectsCss";
+import { LOGIN_CSS } from "./loginCss";
 import { useRouter } from "next/navigation";
 import { useAuth, signInWithGoogle, signOutUser } from "@/lib/AuthContext";
 
@@ -74,12 +75,40 @@ export function AuthCTA({ id }) {
 }
 
 export default function LoginCard() {
+  const reduced = useReducedMotion();
+  const off = useAnimOff("all");
+  const still = reduced || off;
+  const tilt = useRef(null);
+  useEffect(() => {
+    const el = tilt.current;
+    if (still || !window.matchMedia("(pointer:fine)").matches) return;
+    let dead = false;
+    import("vanilla-tilt").then(({ default: Tilt }) => { if (!dead) Tilt.init(el, { max: 5, speed: 800, glare: true, "max-glare": 0.12 }); });
+    return () => { dead = true; el.vanillaTilt?.destroy(); };
+  }, [still]);
+  const spot = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--x", `${e.clientX - r.left}px`);
+    e.currentTarget.style.setProperty("--y", `${e.clientY - r.top}px`);
+  };
   return (
-    <div className="card login">
-      <h2>Welcome back to your life.</h2>
-      <AuthCTA id="google-login" />
-      <small>More sign-in options coming soon.</small>
-      <small>We only use your Google name, email and photo to create your private dashboard.</small>
+    <div className="login-box">
+      <div ref={tilt} className="login-shell">
+        <div className="card login" onPointerMove={spot}>
+          <svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="31" fill="#16150f" />
+            <motion.path d="M20 46V18H34A9 9 0 0 1 34 36H20M27 36H36A9 9 0 0 1 36 46H20" fill="none" stroke="#fffcf2" strokeWidth="5" strokeLinecap="round"
+              initial={still ? false : { pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 1.4 }} />
+            <motion.circle cx="50" cy="14" r="5" fill="#fca311" animate={still ? undefined : { scale: [1, 1.4, 1] }} transition={{ repeat: Infinity, duration: 2 }} />
+          </svg>
+          <h2>Welcome back to your life.</h2>
+          <p>One tap and your day is ready.</p>
+          <AuthCTA id="google-login" />
+          <div className="chips"><span>Free</span><span>Cloud sync</span><span>Private dashboard</span></div>
+          <small>We only use your Google name, email and photo to create your private dashboard.</small>
+          <small>More sign-in options coming soon.</small>
+        </div>
+      </div>
     </div>
   );
 }
@@ -104,4 +133,4 @@ export const BASE_CSS = WARP_CSS + `
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @media(prefers-reduced-motion:reduce){.btl-landing,.btl-landing *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-`;
+` + LOGIN_CSS;
