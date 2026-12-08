@@ -422,6 +422,138 @@ export function BarsView({ m }) {
   );
 }
 
+/* ------------------------------------------------------------------
+   GOALS → "14 days" chart (this update)
+   Custom chart (no recharts) so every bit of motion is transform/opacity only:
+     • gridlines draw in left→right, bars rise from the baseline with a 45ms stagger
+       (strong ease-out, 800ms — a once-per-view reveal, so it may be a little slower)
+     • today's bar is the state indicator: orange, soft breathing glow + a slow sheen
+     • bars are CSS *transitions*, so when today's % changes (you tick a goal) the bar
+       slides from where it is instead of restarting
+     • hover/focus: column band + bar widen, the others dim, tooltip springs up with
+       the day's Done %, Daily % and Extry %; hover is gated to real pointers, tap/keyboard
+       focus shows the same tooltip
+     • the dashed average line draws in after the bars land
+     • prefers-reduced-motion: final state immediately, only opacity fades remain
+   ------------------------------------------------------------------ */
+const GHB_CSS = `
+.ghb{--ease-out:cubic-bezier(.23,1,.32,1);position:relative;height:100%;display:grid;grid-template-columns:34px 1fr;grid-template-rows:1fr 20px;padding-top:10px;box-sizing:border-box}
+.ghb-y{grid-column:1;grid-row:1;position:relative;font-size:9px;font-weight:600;opacity:.6}
+.ghb-y span{position:absolute;right:8px;transform:translateY(50%);font-variant-numeric:tabular-nums}
+.ghb-plot{grid-column:2;grid-row:1;position:relative;min-width:0}
+.ghb-grid{position:absolute;left:0;right:0;height:1px;background:rgba(128,128,128,.22);transform:scaleX(0);transform-origin:left center;transition:transform .8s var(--ease-out) var(--gd,0ms)}
+.ghb.on .ghb-grid{transform:scaleX(1)}
+.ghb-cols{position:absolute;inset:0;display:grid;grid-template-columns:repeat(14,1fr)}
+.ghb-col{position:relative;display:flex;justify-content:center;outline:none;cursor:default;-webkit-tap-highlight-color:transparent}
+.ghb-band{position:absolute;inset:0 2px;border-radius:9px;background:rgba(128,128,128,.13);opacity:0;transition:opacity .16s ease-out}
+.ghb-bar{position:relative;width:64%;height:100%;border-radius:7px 7px 0 0;overflow:hidden;background:#d7d3cc;opacity:0;transform-origin:50% 100%;transition:opacity .45s ease-out var(--d,0ms),transform .2s var(--ease-out)}
+.ghb.on .ghb-bar{opacity:1}
+.ghb-fill{position:absolute;inset:0;border-radius:7px 7px 0 0;background:${INK};opacity:.9;transform:translateY(100%);transition:transform .8s var(--ease-out) var(--fd,0ms);will-change:transform}
+.ghb-fill.today{background:linear-gradient(180deg,${ACC},#c97a00);opacity:1}
+.ghb-fill.today::after{content:"";position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.5),rgba(255,255,255,0));transform:translateY(-130%);animation:ghbSheen 4.8s ease-in-out 2s infinite;will-change:transform}
+.ghb-glow{position:absolute;left:-2px;right:-2px;bottom:0;height:70%;border-radius:10px 10px 0 0;background:radial-gradient(ellipse at 50% 100%,rgba(252,163,17,.55),rgba(252,163,17,0) 70%);opacity:0;pointer-events:none}
+.ghb.on .ghb-glow{animation:ghbGlow 2.8s ease-in-out 1.1s infinite alternate}
+.ghb-x{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(14,1fr);font-size:9px;font-weight:600;opacity:.62}
+.ghb-x span{text-align:center;white-space:nowrap;padding-top:6px;opacity:0;transition:opacity .4s ease-out var(--d,0ms)}
+.ghb.on .ghb-x span{opacity:1}
+.ghb-x span.today{color:#c97a00;font-weight:900;opacity:1}
+.ghb-avg{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed currentColor;opacity:.42;transform:scaleX(0);transform-origin:left center;transition:transform 1s var(--ease-out) 1s;pointer-events:none}
+.ghb.on .ghb-avg{transform:scaleX(1)}
+.ghb-chip{position:absolute;right:0;font-size:9px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(128,128,128,.2);transform:translateY(calc(-100% - 4px));opacity:0;transition:opacity .4s ease-out 1.5s;pointer-events:none;white-space:nowrap}
+.ghb.on .ghb-chip{opacity:1}
+.ghb-tip{position:absolute;top:4px;left:50%;z-index:6;min-width:104px;padding:8px 10px;border-radius:11px;background:${INK};color:#fffcf2;box-shadow:0 10px 26px rgba(0,0,0,.28);pointer-events:none;opacity:0;transform:translate(-50%,6px) scale(.96);transform-origin:50% 100%;transition:opacity .14s ease-out,transform .2s var(--ease-out)}
+.ghb-tip.l{left:0;transform:translate(0,6px) scale(.96);transform-origin:0 100%}
+.ghb-tip.r{left:auto;right:0;transform:translate(0,6px) scale(.96);transform-origin:100% 100%}
+.ghb-tip .d{font-size:9.5px;font-weight:700;opacity:.7;display:flex;align-items:center;gap:6px}
+.ghb-tip .d i{font-style:normal;font-size:8px;font-weight:900;padding:1px 6px;border-radius:999px;background:${ACC};color:${INK}}
+.ghb-tip .v{font-size:19px;font-weight:900;line-height:1.15;margin-top:2px;font-variant-numeric:tabular-nums}
+.ghb-tip .s{font-size:9.5px;opacity:.72;margin-top:2px;white-space:nowrap}
+.ghb-col:focus-visible .ghb-band,.ghb-col:focus .ghb-band{opacity:1}
+.ghb-col:focus .ghb-tip,.ghb-col:focus-visible .ghb-tip{opacity:1;transform:translate(-50%,0) scale(1)}
+.ghb-col:focus .ghb-tip.l,.ghb-col:focus-visible .ghb-tip.l,.ghb-col:focus .ghb-tip.r,.ghb-col:focus-visible .ghb-tip.r{transform:translate(0,0) scale(1)}
+@media (hover:hover) and (pointer:fine){
+  .ghb-cols:hover .ghb-col:not(:hover) .ghb-bar{opacity:.5}
+  .ghb-col:hover .ghb-band{opacity:1}
+  .ghb-col:hover .ghb-bar{transform:scaleX(1.12)}
+  .ghb-col:hover .ghb-tip{opacity:1;transform:translate(-50%,0) scale(1)}
+  .ghb-col:hover .ghb-tip.l,.ghb-col:hover .ghb-tip.r{transform:translate(0,0) scale(1)}
+}
+@keyframes ghbGlow{from{opacity:.25}to{opacity:.85}}
+@keyframes ghbSheen{0%{transform:translateY(-130%)}34%,100%{transform:translateY(340%)}}
+@media (prefers-reduced-motion:reduce){
+  .ghb *{animation:none!important}
+  .ghb-fill,.ghb-grid,.ghb-avg{transition:opacity .25s linear!important;transform:none!important}
+  .ghb-glow{opacity:.45!important}
+}
+`;
+
+export function GoalsBarsChart({ m, reduce }) {
+  const days = m.d14;
+  const [ready, setReady] = useState(!!reduce);
+  const [intro, setIntro] = useState(!reduce);
+  useEffect(() => {
+    if (reduce) { setReady(true); setIntro(false); return; }
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setReady(true)); });
+    const t = setTimeout(() => setIntro(false), 2000);
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(t); };
+  }, [reduce]);
+
+  const vals = days.map((d) => Math.round(clampPct(d.total)));
+  const avg = Math.round(vals.reduce((a, b) => a + b, 0) / (vals.length || 1));
+  const TICKS = [0, 25, 50, 75, 100];
+
+  return (
+    <div className={`ghb${ready ? " on" : ""}`} role="group" aria-label={`Goal completion over the last 14 days, average ${avg} percent`}>
+      <style>{GHB_CSS}</style>
+      <div className="ghb-y" aria-hidden="true">
+        {TICKS.map((t) => <span key={t} style={{ bottom: `${t}%` }}>{t}</span>)}
+      </div>
+      <div className="ghb-plot">
+        {TICKS.map((t, i) => (
+          <div key={t} className="ghb-grid" aria-hidden="true" style={{ bottom: `${t}%`, "--gd": intro ? `${i * 70}ms` : "0ms" }} />
+        ))}
+        {avg >= 4 && (
+          <div aria-hidden="true">
+            <div className="ghb-avg" style={{ bottom: `${avg}%` }} />
+            <div className="ghb-chip" style={{ bottom: `${avg}%` }}>avg {avg}%</div>
+          </div>
+        )}
+        <div className="ghb-cols">
+          {days.map((d, i) => {
+            const v = vals[i];
+            const edge = i <= 1 ? " l" : i >= 12 ? " r" : "";
+            const note = d.has || d.isToday ? `Daily ${Math.round(d.daily)}% · Extry ${Math.round(d.extry)}%` : "No goals logged";
+            return (
+              <div
+                key={d.iso} className="ghb-col" tabIndex={0} role="img"
+                aria-label={`${niceDate(d.iso)}${d.isToday ? " (today)" : ""}: ${v} percent of goals done`}
+                style={{ "--d": intro ? `${i * 30}ms` : "0ms", "--fd": intro ? `${180 + i * 45}ms` : "0ms" }}
+              >
+                <div className="ghb-band" />
+                {d.isToday && <div className="ghb-glow" style={{ height: `${Math.min(100, v + 18)}%` }} />}
+                <div className="ghb-bar">
+                  <div className={`ghb-fill${d.isToday ? " today" : ""}`} style={{ transform: ready ? `translateY(${100 - v}%)` : "translateY(100%)" }} />
+                </div>
+                <div className={`ghb-tip${edge}`}>
+                  <div className="d">{niceDate(d.iso)}{d.isToday && <i>Today</i>}</div>
+                  <div className="v">{v}%<span style={{ fontSize: 10, fontWeight: 700, opacity: 0.65 }}> done</span></div>
+                  <div className="s">{note}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="ghb-x" aria-hidden="true">
+        {days.map((d, i) => (
+          <span key={d.iso} className={d.isToday ? "today" : ""} style={{ "--d": intro ? `${300 + i * 30}ms` : "0ms", visibility: (i % 2 === 0 && i !== 12) || d.isToday ? "visible" : "hidden" }}>{d.label}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TrendView({ m }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -595,7 +727,7 @@ function AnalyticsPanel({ m, panelStyle, reduce, onOpenTab }) {
       <div style={{ flex: 1, minHeight: 280, marginTop: 10, position: "relative" }}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={view} style={{ position: "absolute", inset: 0 }} initial={{ opacity: 0, y: 12, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease: EASE }}>
-            {view === "bars" && <BarsView m={m} />}
+            {view === "bars" && <GoalsBarsChart m={m} reduce={reduce} />}
             {view === "trend" && <TrendView m={m} />}
             {view === "heat" && <HeatView m={m} />}
             {view === "week" && <WeekView m={m} />}

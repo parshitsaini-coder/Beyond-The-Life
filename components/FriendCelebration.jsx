@@ -53,7 +53,99 @@ const GLASSIC_TOKENS = {
   ringTrack: "rgba(28,28,30,0.1)",
   earnColor: "#2e7d32",
   spendColor: "#c0392b",
+  line: "rgba(0,0,0,0.08)",
+  bubble: "rgba(0,0,0,0.06)",
+  faintIcon: "rgba(28,28,30,0.3)",
+  seg: "rgba(0,0,0,0.05)",
+  doneTint: "rgba(46,125,50,0.12)",
+  chatBg: `${LG.sheenLight}, linear-gradient(160deg, rgba(255,255,255,0.7), rgba(238,240,243,0.62))`,
+  chatBorder: "1px solid rgba(255,255,255,0.85)",
+  chatShadow: "0 30px 70px rgba(163,177,198,0.45), 0 2px 0 rgba(255,255,255,0.9) inset",
+  err: "#c0392b",
+  shine: "rgba(255,255,255,0.7)",
 };
+
+/* ---- Theme-aware Liquid Glass (this update) ----
+   The tokens above are only the light defaults. At render time FriendCelebration
+   calls buildGlassic() with the active theme's background + text colour and copies
+   the result onto GLASSIC_TOKENS (same "fresh module value per render pass" trick
+   the dashboard uses for its glass options), so every existing
+   `GLASSIC_TOKENS.x` call site follows the theme — dark theme => dark glass with
+   light text, light theme => frosted light glass with dark text. */
+const GLASSIC_TOKENS_LIGHT_BASE = { ...GLASSIC_TOKENS };
+function fcParse(c) {
+  if (typeof c !== "string") return null;
+  const t = c.trim();
+  let m = t.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (m) {
+    let h = m[1];
+    if (h.length === 3) h = h.split("").map((x) => x + x).join("");
+    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+  }
+  m = t.match(/^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)/i);
+  return m ? { r: +m[1], g: +m[2], b: +m[3] } : null;
+}
+/* A theme bg can be a gradient string — take its first real colour. */
+function fcFirstColor(str) {
+  if (typeof str !== "string") return null;
+  const m = str.match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^)]*\)/);
+  return m ? fcParse(m[0]) : null;
+}
+const fcLum = ({ r, g, b }) => {
+  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const fcContrast = (a, b) => { const x = fcLum(a), y = fcLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const fcMix = (a, b, t) => ({ r: Math.round(a.r + (b.r - a.r) * t), g: Math.round(a.g + (b.g - a.g) * t), b: Math.round(a.b + (b.b - a.b) * t) });
+const fcRgba = (c, al = 1) => `rgba(${c.r},${c.g},${c.b},${al})`;
+const fcHex = (c) => "#" + [c.r, c.g, c.b].map((v) => v.toString(16).padStart(2, "0")).join("");
+
+function buildGlassic(baseBg, baseText) {
+  const W = { r: 255, g: 255, b: 255 }, K = { r: 0, g: 0, b: 0 };
+  const bg = fcFirstColor(baseBg) || { r: 37, g: 36, b: 34 };
+  const dark = (0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b) / 255 < 0.5;
+  let txt = fcFirstColor(baseText);
+  const auto = dark ? { r: 244, g: 240, b: 228 } : { r: 28, g: 28, b: 30 };
+  if (!txt || fcContrast(txt, bg) < 4.5) txt = auto;
+  const glows = (a1, a2) =>
+    `radial-gradient(70% 55% at 12% 8%, rgba(252,163,17,${a1}), rgba(252,163,17,0) 62%), radial-gradient(60% 50% at 92% 92%, rgba(152,193,217,${a2}), rgba(152,193,217,0) 64%)`;
+  if (dark) {
+    const top = fcMix(bg, W, 0.07), bot = fcMix(bg, K, 0.35);
+    return {
+      dark,
+      tokens: {
+        pageBg: `${glows(0.2, 0.15)}, linear-gradient(160deg, ${fcHex(top)} 0%, ${fcHex(fcMix(top, bot, 0.55))} 55%, ${fcHex(bot)} 100%)`,
+        text: fcHex(txt), muted: fcRgba(txt, 0.64), faint: fcRgba(txt, 0.4),
+        cardBg: `${LG.sheenDark}, rgba(255,255,255,0.075)`,
+        cardBorder: "1px solid rgba(255,255,255,0.22)",
+        cardShadow: `${LG.rimDark}, ${LG.liftDark}`,
+        innerBg: `${LG.sheenDark}, rgba(255,255,255,0.06)`,
+        innerBorder: "1px solid rgba(255,255,255,0.12)",
+        chipBg: "rgba(255,255,255,0.10)",
+        inputBg: `${LG.sheenDark}, rgba(255,255,255,0.07)`,
+        inputBorder: "1px solid rgba(255,255,255,0.22)",
+        ringTrack: "rgba(255,255,255,0.14)",
+        earnColor: "#4ade80", spendColor: "#ff8a7a",
+        line: "rgba(255,255,255,0.12)", bubble: "rgba(255,255,255,0.10)", faintIcon: fcRgba(txt, 0.38),
+        seg: "rgba(255,255,255,0.06)", doneTint: "rgba(74,222,128,0.14)",
+        chatBg: `${LG.sheenDark}, ${fcRgba(fcMix(bg, K, 0.3), 0.78)}`,
+        chatBorder: "1px solid rgba(255,255,255,0.2)",
+        chatShadow: `${LG.rimDark}, 0 30px 80px rgba(0,0,0,0.55)`,
+        err: "#ff8a8a", shine: "rgba(255,255,255,0.24)",
+      },
+    };
+  }
+  const top = fcMix(bg, W, 0.55), bot = fcMix(bg, K, 0.07);
+  return {
+    dark,
+    tokens: {
+      ...GLASSIC_TOKENS_LIGHT_BASE,
+      pageBg: `${glows(0.16, 0.26)}, linear-gradient(160deg, ${fcHex(top)} 0%, ${fcHex(bg)} 55%, ${fcHex(bot)} 100%)`,
+      text: fcHex(txt), muted: fcRgba(txt, 0.58), faint: fcRgba(txt, 0.34),
+      ringTrack: fcRgba(txt, 0.1), faintIcon: fcRgba(txt, 0.32),
+    },
+  };
+}
 
 /* ============================================================
    FRIEND CELEBRATION
@@ -288,7 +380,7 @@ function FriendHubView({ user, friendships, incoming, outgoing, onSelectFriend, 
 
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto", marginTop: 22, display: "flex", flexDirection: "column", gap: 22 }} className="btl-scroll">
         {/* invite */}
-        <div style={{
+        <div className="fc-glass" style={{
           background: ft.glassic ? GLASSIC_TOKENS.cardBg : `${LG.sheenDark}, rgba(255,255,255,0.08)`,
           
           
@@ -412,7 +504,7 @@ function FriendHubView({ user, friendships, incoming, outgoing, onSelectFriend, 
                       </motion.button>
                     </div>
                     {st && !st.ok && (
-                      <div style={{ fontSize: 10, fontWeight: 700, color: ft.glassic ? "#c0392b" : "#f4a261" }}>{STATUS_MSG[st.reason] || STATUS_MSG.error}</div>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: ft.glassic ? GLASSIC_TOKENS.err : "#f4a261" }}>{STATUS_MSG[st.reason] || STATUS_MSG.error}</div>
                     )}
                   </motion.div>
                 );
@@ -429,7 +521,7 @@ function FriendHubView({ user, friendships, incoming, outgoing, onSelectFriend, 
           {friendships.length === 0 && <div style={{ fontSize: 11, color: ft.glassic ? GLASSIC_TOKENS.faint : "rgba(255,255,255,0.4)" }}>Abhi tak koi friend nahi — upar se invite bhejein.</div>}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 12, paddingBottom: 10 }}>
             {friendships.map((f) => (
-              <motion.div key={f.id} whileHover={{ y: -4, scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => onSelectFriend(f)}
+              <motion.div key={f.id} className="fc-glass" whileHover={{ y: -4, scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => onSelectFriend(f)}
                 style={{
                   cursor: "pointer", borderRadius: 14, padding: "14px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8,
                   background: ft.glassic ? GLASSIC_TOKENS.cardBg : `${LG.sheenDark}, rgba(255,255,255,0.08)`,
@@ -473,7 +565,7 @@ function DoneCheck({ done, size = 12 }) {
           </motion.span>
         ) : (
           <motion.span key="undone" style={{ display: "flex" }} initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.7, opacity: 0 }}>
-            <Circle size={size} color={ft.glassic ? "rgba(28,28,30,0.3)" : "rgba(255,255,255,0.35)"} />
+            <Circle size={size} color={ft.glassic ? GLASSIC_TOKENS.faintIcon : "rgba(255,255,255,0.35)"} />
           </motion.span>
         )}
       </AnimatePresence>
@@ -527,7 +619,7 @@ function GoalMiniList({ title, items, accent, row }) {
         {items.map((g) => (
           <BubbleRow key={g.id} accent={acc}>
             <motion.div layout
-              animate={{ background: g.done ? (ft.glassic ? "rgba(46,125,50,0.12)" : "rgba(46,125,50,0.16)") : "rgba(0,0,0,0)" }}
+              animate={{ background: g.done ? (ft.glassic ? GLASSIC_TOKENS.doneTint : "rgba(46,125,50,0.16)") : "rgba(0,0,0,0)" }}
               transition={{ duration: 0.35 }}
               style={{ display: "flex", alignItems: "center", gap: 6, fontSize: Math.round(10.5 * ft.scale), fontWeight: ft.bold ? 700 : 400, color: ft.text, opacity: g.done ? 0.55 : 1, borderRadius: 6, padding: "2px 4px" }}>
               <DoneCheck done={g.done} />
@@ -569,7 +661,7 @@ function TimeTableMiniList({ items, accent, row }) {
         {list.map((t) => (
           <BubbleRow key={t.id || t.time + t.text} accent={acc}>
             <motion.div layout
-              animate={{ background: t.done ? (ft.glassic ? "rgba(46,125,50,0.12)" : "rgba(46,125,50,0.16)") : "rgba(0,0,0,0)" }}
+              animate={{ background: t.done ? (ft.glassic ? GLASSIC_TOKENS.doneTint : "rgba(46,125,50,0.16)") : "rgba(0,0,0,0)" }}
               transition={{ duration: 0.35 }}
               style={{ display: "flex", alignItems: "center", gap: 6, fontSize: Math.round(10 * ft.scale), fontWeight: ft.bold ? 700 : 400, color: ft.text, opacity: t.done ? 0.55 : 1, borderRadius: 6, padding: "2px 4px" }}>
               <span style={{ fontSize: Math.round(8.5 * ft.scale), fontWeight: 800, opacity: 0.55, minWidth: 44, flexShrink: 0 }}>{formatTime12(t.time)}</span>
@@ -627,7 +719,7 @@ function ViewTabs({ value, onChange, accent }) {
   return (
     <div style={{
       display: "flex", gap: 2, padding: 3, borderRadius: 999, flexShrink: 0,
-      background: ft.glassic ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.06)",
+      background: ft.glassic ? GLASSIC_TOKENS.seg : "rgba(255,255,255,0.06)",
     }}>
       {VS_VIEW_TABS.map((t) => {
         const active = value === t.id;
@@ -659,6 +751,7 @@ function PlayerColumn({ side, name, photoURL, totalEarn, totalSpend, stats, dail
   return (
     <motion.div
       initial={{ opacity: 0, x: side === "me" ? -20 : 20 }} animate={{ opacity: 1, x: 0 }}
+      className="fc-glass"
       transition={{ delay: 0.1, type: "spring", stiffness: 200, damping: 22 }}
       style={{
         borderRadius: 18, padding: 16, display: "flex", flexDirection: "column", gap: 12, minHeight: 0,
@@ -869,19 +962,20 @@ function FriendChatModal({ user, friend, fsId, onClose }) {
         className="btl-chat-card"
         onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.92, y: 14 }}
+        className="fc-glass"
         transition={{ type: "spring", stiffness: 300, damping: 28 }}
         style={{
           width: "min(420px, 92vw)", height: "min(560px, 82vh)",
-          background: ft.glassic ? `${LG.sheenLight}, linear-gradient(160deg, rgba(255,255,255,0.7), rgba(238,240,243,0.62))` : `${LG.sheenDark}, rgba(37,36,34,0.62)`,
+          background: ft.glassic ? GLASSIC_TOKENS.chatBg : `${LG.sheenDark}, rgba(37,36,34,0.62)`,
           
           
-          border: ft.glassic ? "1px solid rgba(255,255,255,0.85)" : "1px solid rgba(255,255,255,0.18)",
+          border: ft.glassic ? GLASSIC_TOKENS.chatBorder : "1px solid rgba(255,255,255,0.18)",
           borderRadius: 22,
-          boxShadow: ft.glassic ? "0 30px 70px rgba(163,177,198,0.45), 0 2px 0 rgba(255,255,255,0.9) inset" : `${LG.rimDark}, 0 30px 80px rgba(0,0,0,0.5)`,
+          boxShadow: ft.glassic ? GLASSIC_TOKENS.chatShadow : `${LG.rimDark}, 0 30px 80px rgba(0,0,0,0.5)`,
           display: "flex", flexDirection: "column", overflow: "hidden",
         }}
       >
-        <div style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 10, borderBottom: ft.glassic ? "1px solid rgba(0,0,0,0.08)" : "1px solid rgba(255,255,255,0.12)", flexShrink: 0 }}>
+        <div style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 10, borderBottom: ft.glassic ? `1px solid ${GLASSIC_TOKENS.line}` : "1px solid rgba(255,255,255,0.12)", flexShrink: 0 }}>
           <Avatar name={friend?.name} photoURL={friend?.photoURL} size={34} />
           <div style={{ fontSize: Math.round(13 * ft.scale), fontWeight: ft.bold ? 900 : 900, color: ft.text, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{friend?.name}</div>
           <motion.button whileHover={{ rotate: 90, scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={onClose}
@@ -898,7 +992,7 @@ function FriendChatModal({ user, friend, fsId, onClose }) {
               <motion.div key={m.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                 style={{
                   alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "78%",
-                  background: mine ? "linear-gradient(135deg,#fca311,#e07a5f)" : (ft.glassic ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.1)"),
+                  background: mine ? "linear-gradient(135deg,#fca311,#e07a5f)" : (ft.glassic ? GLASSIC_TOKENS.bubble : "rgba(255,255,255,0.1)"),
                   color: mine ? "#fff" : (ft.glassic ? GLASSIC_TOKENS.text : "#fff"),
                   borderRadius: mine ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
                   padding: "8px 12px", fontSize: 12, wordBreak: "break-word",
@@ -914,7 +1008,7 @@ function FriendChatModal({ user, friend, fsId, onClose }) {
           className="btl-chat-inputbar"
           style={{
             display: "flex", gap: 8, padding: 12, flexShrink: 0,
-            borderTop: ft.glassic ? "1px solid rgba(0,0,0,0.08)" : "1px solid rgba(255,255,255,0.12)",
+            borderTop: ft.glassic ? `1px solid ${GLASSIC_TOKENS.line}` : "1px solid rgba(255,255,255,0.12)",
             transform: kbOffset ? `translateY(-${kbOffset}px)` : undefined,
           }}
         >
@@ -955,7 +1049,7 @@ function FriendChatModal({ user, friend, fsId, onClose }) {
 
 /* ---------------- root ---------------- */
 
-export default function FriendCelebration({ user, myState, myStats, onClose, theme, onOpenThemeSettings }) {
+export default function FriendCelebration({ user, myState, myStats, onClose, theme, baseTheme, onOpenThemeSettings }) {
   const [phase, setPhase] = useState("intro"); // intro | hub | vsIntro | vs
   const phaseRef = useRef(phase);
   useEffect(() => { phaseRef.current = phase; }, [phase]);
@@ -1008,7 +1102,13 @@ export default function FriendCelebration({ user, myState, myStats, onClose, the
   const fsId = user && activeFriend ? friendshipId(user.uid, activeFriend.otherUid) : null;
 
   const ft = normalizeScopeTheme(theme);
-  const glassic = !!ft.liquidGlassic;
+  /* Glass follows the theme: a colour picked for Friend Celebration wins, otherwise the dashboard's
+     own theme colours are used. With no custom Friend look and a LIGHT dashboard theme, glass turns on
+     automatically so the dark-only default card style never ends up unreadable on a light page. */
+  const built = buildGlassic(ft.bg || baseTheme?.bg, ft.text || baseTheme?.text);
+  const customLook = !!(ft.bg || ft.text);
+  const glassic = !!ft.liquidGlassic || (!customLook && !built.dark);
+  if (glassic) Object.assign(GLASSIC_TOKENS, built.tokens);
   const friendTheme = {
     bg: glassic ? GLASSIC_TOKENS.pageBg : (ft.bg || FRIEND_THEME_DEFAULT.bg),
     text: glassic ? GLASSIC_TOKENS.text : (ft.text || FRIEND_THEME_DEFAULT.text),
@@ -1023,11 +1123,36 @@ export default function FriendCelebration({ user, myState, myStats, onClose, the
     <FriendThemeCtx.Provider value={friendTheme}>
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-      style={{ position: "absolute", inset: 0, zIndex: 95, background: friendTheme.bg, overflow: "hidden", fontFamily: friendTheme.fontFamily }}
+      style={{ position: "absolute", inset: 0, zIndex: 95, background: friendTheme.bg, overflow: "hidden", fontFamily: friendTheme.fontFamily, "--fc-shine": glassic ? GLASSIC_TOKENS.shine : "rgba(255,255,255,0.22)" }}
     >
+      <i aria-hidden className="fc-orb fc-orb-a" />
+      <i aria-hidden className="fc-orb fc-orb-b" />
       <style>{`
         @keyframes btlFriendSpin { to { transform: rotate(360deg); } }
         .btl-spin { animation: btlFriendSpin 0.9s linear infinite; }
+
+        /* ---------------- Liquid glass shine (this update) ----------------
+           Only transform/opacity animate, so it stays smooth. */
+        .fc-glass { overflow: hidden; }
+        .fc-glass:where(:not([style*="position"])) { position: relative; }
+        .fc-glass::before {
+          content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+          background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0) 40%);
+        }
+        .fc-glass::after {
+          content: ""; position: absolute; top: -25%; bottom: -25%; left: 0; width: 36%; pointer-events: none;
+          background: linear-gradient(100deg, rgba(255,255,255,0), var(--fc-shine, rgba(255,255,255,0.25)), rgba(255,255,255,0));
+          transform: translateX(-190%) skewX(-18deg); will-change: transform;
+          animation: fcShine 7.5s ease-in-out infinite;
+        }
+        .fc-glass:hover::after { animation-duration: 1.6s; }
+        @keyframes fcShine { 0%, 60% { transform: translateX(-190%) skewX(-18deg); } 100% { transform: translateX(430%) skewX(-18deg); } }
+        .fc-orb { position: absolute; border-radius: 50%; pointer-events: none; will-change: transform; }
+        .fc-orb-a { width: 460px; height: 460px; left: -120px; top: -140px; background: radial-gradient(circle, rgba(252,163,17,0.22), rgba(252,163,17,0) 68%); animation: fcDriftA 18s ease-in-out infinite alternate; }
+        .fc-orb-b { width: 520px; height: 520px; right: -160px; bottom: -180px; background: radial-gradient(circle, rgba(152,193,217,0.22), rgba(152,193,217,0) 68%); animation: fcDriftB 22s ease-in-out infinite alternate; }
+        @keyframes fcDriftA { to { transform: translate(140px, 90px) scale(1.12); } }
+        @keyframes fcDriftB { to { transform: translate(-130px, -80px) scale(1.1); } }
+        @media (prefers-reduced-motion: reduce) { .fc-glass::after, .fc-orb { animation: none !important; } }
 
         /* ---------------- Step 8 — VS screen mobile stack ----------------
            Desktop: .btl-vs-grid keeps its inline "1fr 1fr" (untouched).

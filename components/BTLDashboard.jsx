@@ -17398,6 +17398,7 @@ function BTLDashboardInner() {
             myStats={{ dailyPct, extryPct, overallPct, streak: state.streak, lifeScore: headerLifeScore }}
             onClose={() => setFriendOpen(false)}
             theme={theme.friendCelebration}
+            baseTheme={{ bg: theme.dashboard.bg || dashTheme.bg, text: theme.dashboard.text || dashTheme.text }}
             onOpenThemeSettings={() => openSettings({ mode: "theme", section: "friendCelebration" })}
           />
         )}
