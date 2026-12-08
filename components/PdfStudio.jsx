@@ -130,7 +130,7 @@ export default function PdfStudioModal({ state, user, onClose }) {
       <motion.div
         onClick={() => !busy && onClose()}
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-        style={{ position: "fixed", inset: 0, zIndex: 9000, background: "radial-gradient(circle at 50% 30%, rgba(60,40,140,0.5), rgba(5,6,16,0.82))", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}
+        style={{ position: "fixed", inset: 0, zIndex: 9000, background: "radial-gradient(circle at 50% 30%, rgba(70,70,80,0.45), rgba(4,4,6,0.86))", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}
       />
       <div style={{ position: "fixed", inset: 0, zIndex: 9001, display: "flex", alignItems: "center", justifyContent: "center", padding: "3vh 3vw", pointerEvents: "none" }} className={reduce ? "pdfs-reduce" : ""}>
         <motion.div
@@ -140,22 +140,22 @@ export default function PdfStudioModal({ state, user, onClose }) {
           style={{
             pointerEvents: "auto", width: "min(920px, 100%)", maxHeight: "94vh", display: "flex", flexDirection: "column", position: "relative", overflow: "hidden",
             borderRadius: 26, color: "#eef1ff", fontFamily: "Inter, system-ui, sans-serif", transformPerspective: 1200,
-            background: "linear-gradient(160deg, rgba(24,26,52,0.96), rgba(12,13,30,0.97))",
+            background: "linear-gradient(160deg, rgba(26,26,29,0.97), rgba(10,10,12,0.98))",
             border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 40px 100px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.14)",
           }}
         >
           {/* ambient glows */}
           <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
-            <div style={{ position: "absolute", width: 380, height: 380, left: -120, top: -140, borderRadius: "50%", background: `radial-gradient(circle, ${th.a}55, transparent 70%)`, animation: "pdfs-pulse 6s ease-in-out infinite" }} />
-            <div style={{ position: "absolute", width: 420, height: 420, right: -160, bottom: -180, borderRadius: "50%", background: `radial-gradient(circle, ${th.c}88, transparent 70%)`, animation: "pdfs-pulse 7s ease-in-out infinite 1s" }} />
+            <div style={{ position: "absolute", width: 380, height: 380, left: -120, top: -140, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,255,255,0.10), transparent 70%)", animation: "pdfs-pulse 6s ease-in-out infinite" }} />
+            <div style={{ position: "absolute", width: 420, height: 420, right: -160, bottom: -180, borderRadius: "50%", background: "radial-gradient(circle, rgba(160,160,175,0.12), transparent 70%)", animation: "pdfs-pulse 7s ease-in-out infinite 1s" }} />
           </div>
 
           {/* header */}
           <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 14, padding: "18px 22px", borderBottom: "1px solid rgba(255,255,255,0.08)", flexShrink: 0 }}>
             <div style={{ position: "relative", width: 46, height: 46, flexShrink: 0 }}>
-              <div aria-hidden style={{ position: "absolute", inset: -3, borderRadius: 16, background: `conic-gradient(from 0deg, ${th.a}, ${th.b}, ${th.c}, ${th.a})`, animation: "pdfs-spin 5s linear infinite", filter: "blur(5px)", opacity: 0.8 }} />
-              <div style={{ position: "relative", width: 46, height: 46, borderRadius: 14, background: `linear-gradient(135deg, ${th.a}, ${th.c})`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "inset 0 1px 0 rgba(255,255,255,.4)" }}>
-                <FileText size={22} color="#fff" style={{ animation: "pdfs-float 3.2s ease-in-out infinite" }} />
+              <div aria-hidden style={{ position: "absolute", inset: -3, borderRadius: 16, background: `conic-gradient(from 0deg, #ffffff, #71717a, #27272a, #ffffff)`, animation: "pdfs-spin 5s linear infinite", filter: "blur(5px)", opacity: 0.8 }} />
+              <div style={{ position: "relative", width: 46, height: 46, borderRadius: 14, background: "linear-gradient(135deg, #ffffff, #a1a1aa)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "inset 0 1px 0 rgba(255,255,255,.8)" }}>
+                <FileText size={22} color="#0b0b0d" style={{ animation: "pdfs-float 3.2s ease-in-out infinite" }} />
               </div>
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -180,8 +180,8 @@ export default function PdfStudioModal({ state, user, onClose }) {
                 <div style={{ display: "flex", gap: 4, padding: 4, borderRadius: 14, background: "rgba(255,255,255,0.06)", marginBottom: 12 }}>
                   {["7D", "30D", "90D", "Month", "All"].map((p) => (
                     <button key={p} type="button" onClick={() => applyPreset(p)}
-                      style={{ position: "relative", flex: 1, border: "none", background: "none", color: preset === p ? "#fff" : "rgba(226,232,255,0.6)", fontSize: 11, fontWeight: 800, padding: "7px 0", cursor: "pointer", borderRadius: 10 }}>
-                      {preset === p && <motion.span layoutId="pdfs-preset" transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 10, background: `linear-gradient(135deg, ${th.a}, ${th.c})`, boxShadow: `0 4px 14px ${th.a}66` }} />}
+                      style={{ position: "relative", flex: 1, border: "none", background: "none", color: preset === p ? "#0b0b0d" : "rgba(235,235,240,0.62)", fontSize: 11, fontWeight: 800, padding: "7px 0", cursor: "pointer", borderRadius: 10 }}>
+                      {preset === p && <motion.span layoutId="pdfs-preset" transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 10, background: "#ffffff", boxShadow: "0 4px 14px rgba(255,255,255,0.25)" }} />}
                       <span style={{ position: "relative" }}>{p === "Month" ? "This month" : p === "All" ? "All time" : p}</span>
                     </button>
                   ))}
@@ -196,7 +196,7 @@ export default function PdfStudioModal({ state, user, onClose }) {
                     </label>
                   ))}
                 </div>
-                <div style={{ marginTop: 10, fontSize: 11.5, fontWeight: 700, color: dates.length ? th.b : "#ff8a8a" }}>
+                <div style={{ marginTop: 10, fontSize: 11.5, fontWeight: 700, color: dates.length ? "#e4e4e7" : "#ff8a8a" }}>
                   {dates.length ? <><motion.span key={dates.length} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} style={{ display: "inline-block" }}>{dates.length}</motion.span> day{dates.length === 1 ? "" : "s"} selected</> : "“To” must be on or after “From”"}
                 </div>
               </motion.div>
@@ -206,15 +206,15 @@ export default function PdfStudioModal({ state, user, onClose }) {
                 <div style={{ display: "flex", gap: 4, padding: 4, borderRadius: 14, background: "rgba(255,255,255,0.06)" }}>
                   {Object.entries(PDF_QUALITY).map(([k, v]) => (
                     <button key={k} type="button" onClick={() => setQuality(k)}
-                      style={{ position: "relative", flex: 1, border: "none", background: "none", color: quality === k ? "#fff" : "rgba(226,232,255,0.6)", fontSize: 11, fontWeight: 800, padding: "8px 0", cursor: "pointer", borderRadius: 10 }}>
-                      {quality === k && <motion.span layoutId="pdfs-quality" transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 10, background: `linear-gradient(135deg, ${th.a}, ${th.c})`, boxShadow: `0 4px 14px ${th.a}66` }} />}
+                      style={{ position: "relative", flex: 1, border: "none", background: "none", color: quality === k ? "#0b0b0d" : "rgba(235,235,240,0.62)", fontSize: 11, fontWeight: 800, padding: "8px 0", cursor: "pointer", borderRadius: 10 }}>
+                      {quality === k && <motion.span layoutId="pdfs-quality" transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 10, background: "#ffffff", boxShadow: "0 4px 14px rgba(255,255,255,0.25)" }} />}
                       <span style={{ position: "relative" }}>{v.label}</span>
                     </button>
                   ))}
                 </div>
                 <div style={{ display: "flex", gap: 4, marginTop: 8, height: 5 }}>
                   {Object.keys(PDF_QUALITY).map((k, i) => (
-                    <motion.span key={k} animate={{ background: i <= Object.keys(PDF_QUALITY).indexOf(quality) ? th.b : "rgba(255,255,255,0.1)" }} style={{ flex: 1, borderRadius: 4 }} />
+                    <motion.span key={k} animate={{ background: i <= Object.keys(PDF_QUALITY).indexOf(quality) ? "#e4e4e7" : "rgba(255,255,255,0.1)" }} style={{ flex: 1, borderRadius: 4 }} />
                   ))}
                 </div>
                 <AnimatePresence mode="wait">
@@ -230,7 +230,7 @@ export default function PdfStudioModal({ state, user, onClose }) {
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
                   {Object.entries(PDF_THEMES).map(([k, v]) => (
                     <motion.button key={k} type="button" onClick={() => setTheme(k)} whileHover={{ y: -3 }} whileTap={{ scale: 0.93 }}
-                      style={{ border: theme === k ? "2px solid #fff" : "2px solid transparent", borderRadius: 13, padding: 0, cursor: "pointer", background: "none", overflow: "hidden", boxShadow: theme === k ? `0 6px 18px ${v.a}77` : "none" }}>
+                      style={{ border: theme === k ? "2px solid #fff" : "2px solid transparent", borderRadius: 13, padding: 0, cursor: "pointer", background: "none", overflow: "hidden", boxShadow: theme === k ? "0 6px 18px rgba(255,255,255,0.2)" : "none" }}>
                       <div style={{ height: 38, background: `linear-gradient(135deg, ${v.a}, ${v.c})` }} />
                       <div style={{ fontSize: 9.5, fontWeight: 800, padding: "4px 0", color: theme === k ? "#fff" : "rgba(226,232,255,0.6)", background: "rgba(255,255,255,0.06)" }}>{v.label}</div>
                     </motion.button>
@@ -242,7 +242,7 @@ export default function PdfStudioModal({ state, user, onClose }) {
             {/* right column: categories */}
             <div style={{ flex: "2 1 400px", minWidth: 0, maxWidth: "100%" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 9 }}>
-                <div style={{ ...label10, marginBottom: 0 }}><Layers size={12} /> Categories <span style={{ color: th.b }}>{sel.length}/{PDF_CATEGORIES.length}</span></div>
+                <div style={{ ...label10, marginBottom: 0 }}><Layers size={12} /> Categories <span style={{ color: "#fff" }}>{sel.length}/{PDF_CATEGORIES.length}</span></div>
                 <motion.button type="button" onClick={() => setSel(allOn ? [] : PDF_CATEGORIES.map((c) => c.id))} whileTap={{ scale: 0.93 }}
                   style={{ border: "1px solid rgba(255,255,255,0.16)", background: "rgba(255,255,255,0.06)", color: "#fff", borderRadius: 99, fontSize: 10.5, fontWeight: 800, padding: "5px 12px", cursor: "pointer" }}>
                   {allOn ? "Clear all" : "Select all"}
@@ -259,24 +259,24 @@ export default function PdfStudioModal({ state, user, onClose }) {
                       whileHover={{ y: -4, scale: 1.02 }} whileTap={{ scale: 0.97 }}
                       style={{
                         position: "relative", textAlign: "left", cursor: "pointer", color: "#fff", borderRadius: 18, padding: 13, overflow: "hidden", fontFamily: "inherit",
-                        border: `1.5px solid ${on ? c.color : "rgba(255,255,255,0.1)"}`,
-                        background: on ? `linear-gradient(145deg, ${c.color}30, ${c.color}0d)` : "rgba(255,255,255,0.04)",
-                        boxShadow: on ? `0 8px 26px ${c.color}33, inset 0 1px 0 rgba(255,255,255,.12)` : "none",
+                        border: `1.5px solid ${on ? "#ffffff" : "rgba(255,255,255,0.1)"}`,
+                        background: on ? "linear-gradient(145deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04))" : "rgba(255,255,255,0.04)",
+                        boxShadow: on ? "0 8px 26px rgba(255,255,255,0.10), inset 0 1px 0 rgba(255,255,255,.18)" : "none",
                         transition: "border-color .25s, background .25s, box-shadow .25s",
                       }}>
                       {on && <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(110deg, transparent 30%, rgba(255,255,255,.14) 50%, transparent 70%)", animation: "pdfs-shine 3.6s ease-in-out infinite", animationDelay: `${i * 0.2}s` }} />}
                       <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                         <motion.span animate={{ rotate: on ? [0, -10, 8, 0] : 0, scale: on ? [1, 1.18, 1] : 1 }} transition={{ duration: 0.45 }}
-                          style={{ width: 38, height: 38, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", background: on ? `linear-gradient(135deg, ${c.color}, ${c.color}aa)` : "rgba(255,255,255,0.08)", boxShadow: on ? `0 4px 14px ${c.color}77` : "none" }}>
-                          <Ic size={18} color="#fff" />
+                          style={{ width: 38, height: 38, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", background: on ? "#ffffff" : "rgba(255,255,255,0.08)", boxShadow: on ? "0 4px 14px rgba(255,255,255,0.28)" : "none" }}>
+                          <Ic size={18} color={on ? "#0b0b0d" : "#e4e4e7"} />
                         </motion.span>
-                        <span style={{ width: 22, height: 22, borderRadius: 7, border: `1.5px solid ${on ? c.color : "rgba(255,255,255,0.25)"}`, background: on ? c.color : "transparent", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                          <AnimatePresence>{on && <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={{ type: "spring", stiffness: 500, damping: 22 }} style={{ display: "flex" }}><Check size={14} color="#fff" strokeWidth={3} /></motion.span>}</AnimatePresence>
+                        <span style={{ width: 22, height: 22, borderRadius: 7, border: `1.5px solid ${on ? "#ffffff" : "rgba(255,255,255,0.25)"}`, background: on ? "#ffffff" : "transparent", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          <AnimatePresence>{on && <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={{ type: "spring", stiffness: 500, damping: 22 }} style={{ display: "flex" }}><Check size={14} color="#0b0b0d" strokeWidth={3} /></motion.span>}</AnimatePresence>
                         </span>
                       </div>
                       <div style={{ position: "relative", fontSize: 13, fontWeight: 800, marginTop: 10 }}>{c.label}</div>
                       <div style={{ position: "relative", fontSize: 10.5, color: "rgba(226,232,255,0.58)", marginTop: 2 }}>{c.short}</div>
-                      <div style={{ position: "relative", marginTop: 8, display: "inline-block", fontSize: 10, fontWeight: 800, padding: "3px 9px", borderRadius: 99, background: n ? `${c.color}2e` : "rgba(255,255,255,0.07)", color: n ? "#fff" : "rgba(226,232,255,0.45)" }}>
+                      <div style={{ position: "relative", marginTop: 8, display: "inline-block", fontSize: 10, fontWeight: 800, padding: "3px 9px", borderRadius: 99, background: n ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.07)", color: n ? "#fff" : "rgba(235,235,240,0.45)" }}>
                         {n ? `${n} ${unit}${n === 1 ? "" : "s"} of data` : "no data in range"}
                       </div>
                     </motion.button>
@@ -287,7 +287,7 @@ export default function PdfStudioModal({ state, user, onClose }) {
           </div>
 
           {/* footer / generate */}
-          <div style={{ position: "relative", padding: "14px 22px 18px", borderTop: "1px solid rgba(255,255,255,0.08)", flexShrink: 0, background: "rgba(8,9,22,0.5)" }}>
+          <div style={{ position: "relative", padding: "14px 22px 18px", borderTop: "1px solid rgba(255,255,255,0.08)", flexShrink: 0, background: "rgba(0,0,0,0.35)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
               <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                 <AnimatePresence mode="wait" initial={false}>
@@ -301,12 +301,12 @@ export default function PdfStudioModal({ state, user, onClose }) {
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 800, marginBottom: 6 }}><span>{label}</span><span>{pct}%</span></div>
                       <div style={{ height: 8, borderRadius: 99, background: "rgba(255,255,255,0.1)", overflow: "hidden" }}>
                         <motion.div animate={{ width: `${pct}%` }} transition={{ ease: "easeOut", duration: 0.35 }}
-                          style={{ height: "100%", borderRadius: 99, background: `repeating-linear-gradient(115deg, ${th.a}, ${th.a} 10px, ${th.b} 10px, ${th.b} 20px)`, backgroundSize: "28px 100%", animation: "pdfs-stripes .8s linear infinite" }} />
+                          style={{ height: "100%", borderRadius: 99, background: `repeating-linear-gradient(115deg, #ffffff, #ffffff 10px, #a1a1aa 10px, #a1a1aa 20px)`, backgroundSize: "28px 100%", animation: "pdfs-stripes .8s linear infinite" }} />
                       </div>
                     </motion.div>
                   ) : (
                     <motion.div key="done" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 800, color: "#7dffb0" }}>Your PDF is ready · {sizeLabel}</div>
+                      <div style={{ fontSize: 12.5, fontWeight: 800, color: "#ffffff" }}>Your PDF is ready · {sizeLabel}</div>
                       <div style={{ fontSize: 11, color: "rgba(226,232,255,0.55)", marginTop: 2 }}>Downloaded as {result?.name}</div>
                     </motion.div>
                   )}
@@ -323,17 +323,17 @@ export default function PdfStudioModal({ state, user, onClose }) {
               <motion.button type="button" onClick={generate} disabled={!valid || busy}
                 whileHover={valid && !busy ? { y: -2, scale: 1.02 } : undefined} whileTap={valid && !busy ? { scale: 0.96 } : undefined}
                 style={{
-                  position: "relative", overflow: "hidden", border: "none", borderRadius: 16, padding: "13px 26px", color: "#fff", fontSize: 13.5, fontWeight: 900, fontFamily: "inherit",
+                  position: "relative", overflow: "hidden", border: "none", borderRadius: 16, padding: "13px 26px", color: valid ? "#0b0b0d" : "#fff", fontSize: 13.5, fontWeight: 900, fontFamily: "inherit",
                   cursor: valid && !busy ? "pointer" : "not-allowed", display: "inline-flex", alignItems: "center", gap: 9, flex: "0 0 auto",
-                  background: valid ? `linear-gradient(135deg, ${th.a}, ${th.c})` : "rgba(255,255,255,0.12)", opacity: valid ? 1 : 0.6,
-                  boxShadow: valid ? `0 10px 30px ${th.a}66, inset 0 1px 0 rgba(255,255,255,.35)` : "none",
+                  background: valid ? "#ffffff" : "rgba(255,255,255,0.12)", opacity: valid ? 1 : 0.6,
+                  boxShadow: valid ? "0 10px 30px rgba(255,255,255,0.22), inset 0 1px 0 rgba(255,255,255,.9)" : "none",
                 }}>
-                {valid && !busy && <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%)", animation: "pdfs-shine 2.8s ease-in-out infinite" }} />}
+                {valid && !busy && <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(110deg, transparent 30%, rgba(0,0,0,.12) 50%, transparent 70%)", animation: "pdfs-shine 2.8s ease-in-out infinite" }} />}
                 <span style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 9 }}>
                   {busy ? <motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.9, ease: "linear" }} style={{ display: "flex" }}><Sparkles size={16} /></motion.span> : <Download size={16} />}
                   {busy ? "Building…" : phase === "done" ? "Download again" : phase === "error" ? "Retry" : "Generate PDF"}
                 </span>
-                {phase === "done" && <Burst color={th.b} key={result?.url} />}
+                {phase === "done" && <Burst color="#d4d4d8" key={result?.url} />}
               </motion.button>
             </div>
           </div>
