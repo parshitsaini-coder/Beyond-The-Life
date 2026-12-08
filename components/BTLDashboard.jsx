@@ -34,6 +34,7 @@ import MoneyProWidgets from "@/components/MoneyPro";
 import { MoneyManagementView } from "@/components/MoneyHub";
 import MoneyQuickCard from "@/components/MoneyQuickCard";
 import MoneyEntryModal from "@/components/MoneyEntryModal";
+import PdfStudioModal from "@/components/PdfStudio";
 import {
   AN, DARK_ROOT_STYLE, DARK_BG_HEX, AnalyticsThemeProvider, useAnalyticsTheme, useAnalyticsDark,
   AnalyticsDecor, AnalyticsThemeToggle, TiltBox, AnCount, BorderBeam, darkSafeColors,
@@ -7104,6 +7105,7 @@ function AnalyticsTabInner({ state, user, onClose, onOpenMoneyManagement }) {
   const { dark } = useAnalyticsTheme();
   const [showShare, setShowShare] = useState(false);
   const [showPastData, setShowPastData] = useState(false);
+  const [showPdfStudio, setShowPdfStudio] = useState(false);
   const atRaw = normalizeScopeTheme(state.theme?.analytics);
   // Dark mode owns the surface + base text; font/size/bold choices still apply.
   const at = dark ? { ...atRaw, bg: DARK_BG_HEX, text: "" } : atRaw;
@@ -7329,6 +7331,7 @@ function AnalyticsTabInner({ state, user, onClose, onOpenMoneyManagement }) {
         ><BarChart3 size={14} color={ac.header || "var(--an-a)"} /></motion.span>
         <span className={ac.header ? undefined : "an-shimmer-text"} style={{ fontSize: 13.5, fontWeight: 900, letterSpacing: -0.1, color: ac.header || undefined }}>Analytics & Insights</span>
         <div style={{ flex: 1 }} />
+        <AnPill onClick={() => setShowPdfStudio(true)} title="Export a designed PDF report">📄 PDF</AnPill>
         <AnStyleButton />
         <AnalyticsThemeToggle />
         <AnPill onClick={() => setShowPastData(true)}>📁 Past Data</AnPill>
@@ -7344,6 +7347,7 @@ function AnalyticsTabInner({ state, user, onClose, onOpenMoneyManagement }) {
 
       <AnimatePresence>
         {showPastData && <PastDataModal state={state} user={user} onClose={() => setShowPastData(false)} />}
+        {showPdfStudio && <PdfStudioModal state={state} user={user} onClose={() => setShowPdfStudio(false)} />}
       </AnimatePresence>
 
       <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", padding: 14, position: "relative", zIndex: 1 }} className="btl-scroll an-scroll">
